@@ -2,7 +2,6 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
-	创建字形ID分配器,
 	合并分类器,
 	合并拼写运算,
 	type 基本部件数据,
@@ -22,17 +21,17 @@ import {
 	type 配置,
 	默认退化配置,
 } from "hanzi-chai";
-import { dump } from "js-yaml";
+import { dump, load } from "js-yaml";
 import 方案, {
 	严格前缀白名单,
 	同笔主根,
 	同笔键,
-	形似强归并,
-	形似归并,
+	启用严格前缀小集合限制,
 	核心基本字根集,
 	生成声母归并,
 	自洽完整正根集,
 } from "./config.ts";
+import { 读取额外字根 } from "./extra.ts";
 import { 比较笔画顺序 } from "./report.ts";
 
 const 小集合 = "aoeiuv;/";
@@ -72,7 +71,8 @@ type 候选 = { 笔画: number[]; 字根: string[] };
 type 部件输入 = { id: number; 单元: 单元[]; 候选: 候选[]; 拆分: number[][] };
 type 字输入 = { 字: string; 字形: number; 声母: string[] };
 export type 飞花输入 = {
-	版本: 3;
+	版本: 4;
+	归并顺序: number[];
 	同笔主根?: [string, string, string];
 	局部约束: number[][][];
 	初始拆分: number[];
@@ -83,6 +83,130 @@ export type 飞花输入 = {
 	字: 字输入[];
 	字根字: { 字形: number; 字根: string[]; 重复: number }[];
 };
+
+function 读取形似归并(额外字根: ReadonlyMap<number, 基本部件数据>) {
+	const 配置 = load(
+		readFileSync(new URL("./merge.yaml", import.meta.url), "utf8"),
+	);
+	if (
+		!配置 ||
+		typeof 配置 !== "object" ||
+		!("启用字源形似强归并" in 配置) ||
+		typeof 配置.启用字源形似强归并 !== "boolean" ||
+		!("归并" in 配置) ||
+		!Array.isArray(配置.归并)
+	)
+		throw Error("merge.yaml 需要字源强归并开关和归并列表");
+
+	const 原因表 = new Set([
+		"字源",
+		"同笔重复",
+		"认同",
+		"整体轮廓一致",
+		"笔画按类一致",
+	]);
+	const 字形 = /^[0-9a-f]{5}$/;
+	const 形似强归并 = new Map<string, string>();
+	const 形似归并 = new Map<string, string[]>();
+	const 原可选目标 = new Set<string>();
+	const 新增字根 = new Set<string>();
+	const 全部边 = new Map<string, { 强: boolean; 目标: string[] }>();
+	const 区段 = ["强归并", "可选归并", "新增可选归并", "额外可选归并"];
+	const 表 = new Map<string, Record<string, unknown>>();
+	for (const [序, 值] of (配置.归并 as unknown[]).entries()) {
+		if (
+			!值 ||
+			typeof 值 !== "object" ||
+			!("源" in 值) ||
+			typeof 值.源 !== "string" ||
+			!字形.test(值.源) ||
+			!区段.some((区) => 区 in 值) ||
+			Object.keys(值).some((名) => 名 !== "源" && !区段.includes(名))
+		)
+			throw Error(`merge.yaml 第 ${序 + 1} 行源根登记无效`);
+		if (表.has(值.源)) throw Error(`merge.yaml 重复登记源根：${值.源}`);
+		表.set(值.源, 值 as Record<string, unknown>);
+	}
+	for (const 区 of 区段)
+		for (const [源ID, 值] of 表) {
+			if (!(区 in 值)) continue;
+			const 条目 = 值[区];
+			if (!Array.isArray(条目) || !条目.length)
+				throw Error(`merge.yaml ${源ID} 的${区}须为非空列表`);
+			for (const [序, 条] of (条目 as unknown[]).entries()) {
+				const 位置 = `merge.yaml ${源ID} ${区}第 ${序 + 1} 条`;
+				if (
+					!条 ||
+					typeof 条 !== "object" ||
+					!("目标" in 条) ||
+					typeof 条.目标 !== "string" ||
+					!(字形.test(条.目标) || /^[1-5]$/.test(条.目标)) ||
+					!("原因" in 条) ||
+					typeof 条.原因 !== "string" ||
+					!原因表.has(条.原因)
+				)
+					throw Error(`${位置}的字形 ID、基础笔画或归并原因无效`);
+				for (const id of [源ID, 条.目标]) {
+					if (id.startsWith("f") && !额外字根.has(Number.parseInt(id, 16)))
+						throw Error(`${位置}引用了 extra.yaml 未登记的字根：${id}`);
+				}
+				const 是新增 = 区 === "新增可选归并" || 区 === "额外可选归并";
+				if (
+					是新增 &&
+					(!字形.test(条.目标) || 条.原因 === "字源" || 条.原因 === "同笔重复")
+				)
+					throw Error(`${位置}须使用部件字形，原因须为认同、按类或轮廓`);
+				if (
+					区 === "额外可选归并" &&
+					![源ID, 条.目标].some((id) => id.startsWith("f"))
+				)
+					throw Error(`${位置}至少有一端须是已登记的额外字根`);
+				const 源 = `字形-${源ID}`;
+				const 目标 = 字形.test(条.目标) ? `字形-${条.目标}` : 条.目标;
+				const 已有 = 全部边.get(源);
+				if (已有?.目标.includes(目标))
+					throw Error(`${位置}重复登记：${源} → ${目标}`);
+				if (已有 && (区 === "强归并" || 已有.强))
+					throw Error(`${位置}的源根有强归并，只能登记一个目标：${源}`);
+				const 边 = 已有 ?? { 强: 区 === "强归并", 目标: [] };
+				边.目标.push(目标);
+				全部边.set(源, 边);
+				if (
+					区 === "强归并" &&
+					(条.原因 !== "字源" || 配置.启用字源形似强归并)
+				) {
+					形似强归并.set(源, 目标);
+				} else {
+					const 可选 = 形似归并.get(源) ?? [];
+					可选.push(目标);
+					形似归并.set(源, 可选);
+					if (是新增) {
+						新增字根.add(源);
+						新增字根.add(目标);
+					} else 原可选目标.add(目标);
+				}
+			}
+		}
+
+	// 退出字根时登记顺序，保证所有候选目标都排在源根之前。
+	const 归并顺序 = new Set<string>();
+	const 路径 = new Set<string>();
+	function 访问(名称: string) {
+		if (归并顺序.has(名称)) return;
+		if (路径.has(名称)) {
+			const 链 = [...路径];
+			throw Error(
+				`merge.yaml 形似归并成环：${[...链.slice(链.indexOf(名称)), 名称].join(" → ")}`,
+			);
+		}
+		路径.add(名称);
+		for (const 目标 of 全部边.get(名称)?.目标 ?? []) 访问(目标);
+		路径.delete(名称);
+		归并顺序.add(名称);
+	}
+	for (const 名称 of 全部边.keys()) 访问(名称);
+	return { 形似强归并, 形似归并, 归并顺序, 原可选目标, 新增字根 };
+}
 
 function 检查键域(方案: 配置) {
 	const 键盘 = 确保存在(方案.form, "缺少 form");
@@ -105,11 +229,17 @@ function 生成初始安排(
 	字根: ReadonlyMap<string, 根>,
 	必要字根: ReadonlySet<string>,
 	键盘: NonNullable<配置["form"]>,
+	初始小集合: ReadonlySet<string>,
 ) {
 	const 必要根列表 = [...必要字根].map((名) =>
 		确保存在(字根.get(名), `缺少必要字根：${名}`),
 	);
-	const 允许键 = new Map(必要根列表.map((根) => [根.名称, 键域[根.落键]]));
+	const 允许键 = new Map(
+		必要根列表.map((根) => [
+			根.名称,
+			初始小集合.has(根.名称) ? 小集合 : 键域[根.落键],
+		]),
+	);
 	// 强归并链上的所有字根都使用链终点的键位。
 	let 有变化 = true;
 	while (有变化) {
@@ -177,21 +307,10 @@ function 解析初始键(
 	type 问题 = { 字根: string[]; 说明: string };
 	type 解析结果 = string | 问题;
 	const 结果表 = new Map<string, 解析结果>();
-	const 解析中 = new Set<string>();
 	function 解析(根: 根): 解析结果 {
 		const 已有 = 结果表.get(根.名称);
 		if (已有 !== undefined) return 已有;
-		if (解析中.has(根.名称)) {
-			const 路径 = [...解析中];
-			const 环 = 路径.slice(路径.indexOf(根.名称));
-			return {
-				字根: 环,
-				说明: `初始归并成环：${[...环, 根.名称].join(" → ")}`,
-			};
-		}
-		解析中.add(根.名称);
 		const 结果 = 解析安排(根);
-		解析中.delete(根.名称);
 		结果表.set(根.名称, 结果);
 		return 结果;
 	}
@@ -260,7 +379,10 @@ function 解析初始键(
 	return 初始键;
 }
 
-function 形似强归并闭包(字根: Iterable<string>): Set<string> {
+function 形似强归并闭包(
+	字根: Iterable<string>,
+	形似强归并: ReadonlyMap<string, string>,
+): Set<string> {
 	const 闭包 = new Set(字根);
 	let 大小 = 0;
 	while (大小 !== 闭包.size) {
@@ -604,7 +726,7 @@ function 检查重排归并(
 	}
 	if (冲突.length)
 		console.warn(
-			`警告：字根笔顺重排冲突（${冲突.length} 对），可在 config.ts 中固定归并到同一主根：\n${冲突.join("\n")}`,
+			`警告：字根笔顺重排冲突（${冲突.length} 对），可在 merge.yaml 中固定归并到同一主根：\n${冲突.join("\n")}`,
 		);
 }
 
@@ -659,28 +781,13 @@ function 穷举候选(件: 部件, 单元列表: 单元[]) {
 	);
 }
 
-function 是相离或端点相接的严格前缀(件: 部件, 笔画: number[]): boolean {
+function 是相离或相接的严格前缀(件: 部件, 笔画: number[]): boolean {
 	const 笔数 = 笔画.length;
 	if (笔数 === 件.笔画数() || !笔画.every((笔, i) => 笔 === i)) return false;
 	for (const 甲 of 笔画) {
-		const 甲曲线数 = 件.笔画列表[甲].curveList.length;
 		for (let 乙 = 笔数; 乙 < 件.笔画数(); 乙++) {
-			const 乙曲线数 = 件.笔画列表[乙].curveList.length;
-			const 合法 = 件.拓扑.关系矩阵[甲][乙].every((关系, i) => {
-				if (关系.type === "交") return false;
-				if (关系.type !== "连") return true;
-				const 甲曲线 = Math.floor(i / 乙曲线数);
-				const 乙曲线 = i % 乙曲线数;
-				// 折笔的内部转折点是曲线端点，但不是笔画端点。
-				const 甲端点 =
-					(关系.first === "前" && 甲曲线 === 0) ||
-					(关系.first === "后" && 甲曲线 === 甲曲线数 - 1);
-				const 乙端点 =
-					(关系.second === "前" && 乙曲线 === 0) ||
-					(关系.second === "后" && 乙曲线 === 乙曲线数 - 1);
-				return 甲端点 && 乙端点;
-			});
-			if (!合法) return false;
+			if (件.拓扑.关系矩阵[甲][乙].some((关系) => 关系.type === "交"))
+				return false;
 		}
 	}
 	return true;
@@ -863,12 +970,32 @@ export function 准备飞花(): 飞花输入 {
 		分析缓存.set(形.id, 结果);
 		return 结果;
 	}
-	const 取字形 = (id: number) =>
-		融合(确保存在(字库.获取字形(id), `缺少字形：${根名(id)}`));
+	function 取共享字形(id: number) {
+		const 形 = 字库.获取字形(id);
+		return 形 && 融合(形);
+	}
+	const 额外 = 读取额外字根(取共享字形, 笔形签名);
+	const 自定义 = 额外.字形表;
+	const { 形似强归并, 形似归并, 归并顺序, 原可选目标, 新增字根 } =
+		读取形似归并(自定义);
+	function 取字形(id: number): 字形 {
+		const 笔形 = 自定义.get(id);
+		if (笔形 === undefined)
+			return 确保存在(取共享字形(id), `缺少字形：${根名(id)}`);
+		const 形 = 分析缓存.get(id) ?? new 部件(笔形);
+		分析缓存.set(id, 形);
+		return 形;
+	}
+	for (const 名 of 新增字根) {
+		const id = Number.parseInt(名.slice(3), 16);
+		const 形 = 字库.获取字形(id);
+		if (!自定义.has(id) && (!形 || !是部件(形)))
+			throw Error(`merge.yaml 的新增可选归并须在部件之间：${名}`);
+	}
 	const 键盘 = 检查键域(方案);
 	const 分类器 = 合并分类器(方案.analysis?.classifier);
 	const 基础笔画 = new Set(["1", "2", "3", "4", "5"]);
-	const 全形签名 = new Map<number, string>();
+	const 全形签名 = new Map([...额外.签名表].map(([键, id]) => [id, 键]));
 	function 签名(件: 部件): string {
 		let 值 = 全形签名.get(件.id);
 		if (值 === undefined) {
@@ -887,7 +1014,7 @@ export function 准备飞花(): 飞花输入 {
 		...同笔主根,
 		...形似强归并.keys(),
 		...形似强归并.values(),
-		...[...形似归并.values()].flat(),
+		...原可选目标,
 	]);
 	for (const 名 of 标注字根) {
 		if (基础笔画.has(名)) continue;
@@ -982,7 +1109,9 @@ export function 准备飞花(): 飞花输入 {
 	for (const { 件, 候选 } of 所有候选) {
 		for (const 项 of 候选) {
 			if (项.笔画.length === 件.笔画数()) 整件签名.set(件.id, 项.签名);
-			if (项.笔画.length > 1 && !认同类.has(项.签名))
+			if (项.笔画.length <= 1) continue;
+			const 类 = 认同类.get(项.签名);
+			if (!类 || (!额外.正式字形.has(类.件.id) && 额外.正式字形.has(件.id)))
 				认同类.set(项.签名, { 件, 笔画: 项.笔画, 已有: [] });
 		}
 	}
@@ -993,24 +1122,34 @@ export function 准备飞花(): 飞花输入 {
 		const 类 = 认同类.get(签名(形));
 		if (类) 类.已有.push(id);
 	}
-	const 分配ID = 创建字形ID分配器(
-		[...字库.字形迭代器()].map(([id]) => id),
-		0xf0000,
-		0xfffff,
-	);
-	const 自定义 = new Map<number, 基本部件数据>();
-	for (const [键, 类] of [...认同类].sort(([a], [b]) => a.localeCompare(b))) {
+	const 编号分类 = 合并分类器();
+	const 待登记 = [];
+	for (const [键, 类] of 认同类) {
 		if (认同.has(键)) continue;
-		const id = 类.已有.length ? Math.min(...类.已有) : 分配ID();
+		const id =
+			额外.签名表.get(键) ??
+			(类.已有.length ? Math.min(...类.已有) : undefined);
+		if (id !== undefined) {
+			认同.set(键, 根名(id));
+			continue;
+		}
+		if (!额外.正式字形.has(类.件.id))
+			throw Error(`额外字根缺少可登记的共享字库宿主：${根名(类.件.id)}`);
+		const 笔顺 = 类.笔画
+			.map((i) => 编号分类[类.件.笔画列表[i].feature])
+			.join("");
+		待登记.push({ 键, 类, 笔顺 });
+	}
+	待登记.sort(
+		(甲, 乙) =>
+			甲.类.笔画.length - 乙.类.笔画.length ||
+			甲.笔顺.localeCompare(乙.笔顺) ||
+			甲.键.localeCompare(乙.键),
+	);
+	for (const { 键, 类 } of 待登记) {
+		const id = 额外.分配(类.件, 类.笔画, 键);
+		全形签名.set(id, 键);
 		认同.set(键, 根名(id));
-		if (!类.已有.length)
-			自定义.set(id, {
-				id,
-				type: "component",
-				operator: undefined,
-				references: undefined,
-				strokes: 类.笔画.map((i) => 类.件.矢量图形[i]),
-			});
 	}
 	const 合法部件: 部件输入[] = 所有候选.map(({ 件, 候选 }) => {
 		const 字根候选 = 候选.map(({ 笔画, 签名 }) => ({
@@ -1030,12 +1169,13 @@ export function 准备飞花(): 飞花输入 {
 	});
 	const 核心 = 形似强归并闭包(
 		[...核心基本字根集].map((名) => 同形附形.get(名) ?? 名),
+		形似强归并,
 	);
 	for (const 名 of 核心) {
 		if (!基础笔画.has(名) && !是部件(取字形(Number.parseInt(名.slice(3), 16))))
 			throw Error(`核心基本字根必须是部件：${名}`);
 	}
-	const 必要字根 = 形似强归并闭包([...完整正根, ...核心]);
+	const 必要字根 = 形似强归并闭包([...完整正根, ...核心], 形似强归并);
 	for (const [名, 主根] of 同形附形) {
 		if (必要字根.has(主根) && !必要字根.has(名))
 			throw Error(`同形附形必须沿固定归并链到达主根：${名} → ${主根}`);
@@ -1070,7 +1210,7 @@ export function 准备飞花(): 飞花输入 {
 				!核心.has(名) &&
 				!严格前缀白名单.has(名) &&
 				!小集合前缀.has(名) &&
-				是相离或端点相接的严格前缀(件, 笔画)
+				是相离或相接的严格前缀(件, 笔画)
 			)
 				小集合前缀.add(名);
 		}
@@ -1092,22 +1232,21 @@ export function 准备飞花(): 飞花输入 {
 	);
 	const 通过筛查 = new Map([...备选].filter(([键]) => !证明.危险.has(键)));
 
-	const 取根字形 = (名: string) => {
-		const id = Number.parseInt(名.slice(3), 16);
-		const 笔形 = 自定义.get(id);
-		if (笔形 === undefined) return 取字形(id);
-		const 形 = 分析缓存.get(id) ?? new 部件(笔形);
-		分析缓存.set(id, 形);
-		return 形;
-	};
+	const 取根字形 = (名: string) => 取字形(Number.parseInt(名.slice(3), 16));
 	const 同笔初始键 = new Map<string, string>(
 		同笔主根.map((名, i) => [名, 同笔键[i]]),
 	);
 	const 键域表 = new Map<string, 根["落键"]>();
+	// 两种键域从相同的可行拆分起跑。
+	const 初始小集合 = new Set<string>();
 	for (const 名 of 必要字根) {
 		const 主根 = 同形附形.get(名) ?? 名;
+		const 是小集合前缀 = 小集合前缀.has(主根);
+		if (是小集合前缀) 初始小集合.add(名);
 		const 落键 =
-			核心.has(主根) || 小集合前缀.has(主根) || 同笔初始键.has(主根)
+			核心.has(主根) ||
+			同笔初始键.has(主根) ||
+			(启用严格前缀小集合限制 && 是小集合前缀)
 				? "小集合"
 				: 是部件(取根字形(主根))
 					? "全集合"
@@ -1122,7 +1261,7 @@ export function 准备飞花(): 飞花输入 {
 		if (形似强归并.has(名)) throw Error(`同笔主根必须使用专用键位安排：${名}`);
 	}
 
-	// 保留能沿形似强归并链落到小集合的备选根。被剔除或成环的目标无法启用。
+	// 保留能沿形似强归并链落到小集合的备选根。
 	const 可用字根 = new Set([...必要字根, ...通过筛查.values()]);
 	const 可落小集合 = new Set(基础笔画);
 	for (const 名 of 可用字根) {
@@ -1211,7 +1350,7 @@ export function 准备飞花(): 飞花输入 {
 			: null;
 		字根.set(名, { 名称: 名, 落键, 核心: 核心.has(名), 初始, 空间 });
 	}
-	生成初始安排(字根, 全部必要字根, 键盘);
+	生成初始安排(字根, 全部必要字根, 键盘, 初始小集合);
 	const 初始键 = 解析初始键(字根, 全部必要字根, 键盘);
 	const 重排根 = new Map<string, 部件>();
 	for (const 名 of 字根.keys()) {
@@ -1277,8 +1416,13 @@ export function 准备飞花(): 飞花输入 {
 		部件输入列表,
 		所有候选.map(({ 件 }) => 件),
 	);
+	const 归并顺位 = new Map([...归并顺序].map((名, 位) => [名, 位 + 1]));
 	const 输入: 飞花输入 = {
-		版本: 3,
+		版本: 4,
+		归并顺序: [...字根.keys()]
+			.map((名, 位) => ({ 名, 位 }))
+			.sort((甲, 乙) => (归并顺位.get(甲.名) ?? 0) - (归并顺位.get(乙.名) ?? 0))
+			.map(({ 位 }) => 位),
 		同笔主根: [...同笔主根],
 		局部约束: 约束,
 		初始拆分: 选择初始拆分(部件输入列表, 初始键, 约束),
@@ -1307,6 +1451,7 @@ export function 准备飞花(): 飞花输入 {
 			影响,
 		})),
 	);
+	额外.保存();
 	mkdirSync(输出目录, { recursive: true });
 	writeFileSync(
 		resolve(输出目录, "generated.yaml"),

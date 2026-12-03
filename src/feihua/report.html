@@ -75,6 +75,7 @@ label{display:flex;align-items:center;gap:5px}.count,.hint{font-size:12px;color:
 <input id="query" type="search" aria-label="搜索" aria-describedby="hint" placeholder="搜索字、字形 ID 或编码">
 <select id="kind" aria-label="字形类型"><option value="all">全部字</option><option value="部件">部件字</option><option value="复合体">复合体字</option></select>
 <label id="collision-control"><input id="collisions" type="checkbox">只看重码字</label>
+<label id="compact-control"><input id="compact" type="checkbox">只看精简集</label>
 <label id="collision-filter" hidden>形码元素差异<select id="collision-difference"><option value="all">全部重码组</option><option value="">第 2–4 位元素一样</option></select></label>
 <label id="trivial-control" hidden title="隐藏完整基本拆分只有一个根的部件"><input id="hide-trivial" type="checkbox" checked>隐藏平凡拆分</label>
 <span class="count" id="count" aria-live="polite"></span>
@@ -91,6 +92,7 @@ const 颜色="{{palette}}";
 const 拆分颜色="{{split-palette}}";
 const 索引=new Map(数据.字形.map(项=>[项.id,项]));
 const 部件索引=new Map(数据.部件顺序.map(id=>[id,索引.get(id)]));
+const 精简集=new Set(数据.精简集);
 const 转义=值=>String(值).replace(/[&<>"']/g,字=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[字]));
 const 笔画符号={'1':'⼀','2':'⼁','3':'⼃','4':'⼂','5':'乙','横':'⼀','竖':'⼁','撇':'⼃','点':'⼂','折':'乙'};
 function 图标(名,色){const 径=数据.字根图[名];return 径?`<svg viewBox="0 0 100 100" fill="none" stroke="${色}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" aria-label="${转义(名)}">${径.map(线=>`<path d="${转义(线)}"/>`).join('')}</svg>`:`<span class="stroke-symbol" style="color:${色}">${转义(笔画符号[名]||名)}</span>`;}
@@ -123,9 +125,10 @@ function 重码卡片(组){
  return `<section class="collision-group" style="--columns:${列数}"><div class="collision-head"><h2 class="code">${转义(组.编码)}</h2><span class="collision-detail">${组.成员.length} 字 · ${位置说明(形码差异(组))}</span></div><div class="grid collision-members">${卡片}</div></section>`;
 }
 const 查询=document.getElementById('query'),类型=document.getElementById('kind'),重码=document.getElementById('collisions'),差异=document.getElementById('collision-difference'),隐藏平凡=document.getElementById('hide-trivial'),卡片区=document.getElementById('cards');
+const 精简=document.getElementById('compact');
 const 差异选项=['2','3','4','23','24','34','234'];
 for(const 值 of 差异选项)差异.add(new Option(位置说明([...值]),值));
-const 状态={characters:{词:'',页:0,重码:false,差异:'all',类型:'all',定位:''},components:{词:'',隐藏平凡:true}};
+const 状态={characters:{词:'',页:0,重码:false,精简:false,差异:'all',类型:'all',定位:''},components:{词:'',隐藏平凡:true}};
 let 当前='characters';
 const 搜索=new Map(数据.字形.map(项=>{
  const 字形=[项.id,项.名称,...项.别名,...项.完整拆分.map(根=>根.名称),...项.roots.map(根=>根.name)].join(' ').toLowerCase();
@@ -144,6 +147,7 @@ function 绘制(){
  const 笔顺筛选=基本?笔顺正则(原词):undefined;
  const 按组=!基本&&状.重码;
  const 分页=!基本&&!按组;
+ const 只看精简=分页&&状.精简;
  const 匹配字形=项=>搜索.get(项.id)[按组?'字形':'全部'].includes(词);
  const 匹配类型=项=>状.类型==='all'||项.类别===状.类型;
  let 结果;
@@ -155,7 +159,7 @@ function 绘制(){
   结果=[...部件索引.values()].filter(项=>(!状.隐藏平凡||项.完整拆分.length>1)&&
    (笔顺筛选===undefined?匹配字形(项):笔顺筛选!==null&&项.笔顺!==undefined&&笔顺筛选.test(项.笔顺)));
  }else{
-  结果=数据.字形.filter(项=>(项.minimal.length||项.id===状.定位)&&匹配类型(项)&&匹配字形(项));
+  结果=数据.字形.filter(项=>(项.id===状.定位||(项.minimal.length&&(!只看精简||精简集.has(项.id))))&&匹配类型(项)&&匹配字形(项));
  }
  const 每页=24,页数=Math.max(1,Math.ceil(结果.length/每页));
  if(分页)状.页=Math.min(状.页,页数-1);
@@ -165,11 +169,13 @@ function 绘制(){
  查询.setAttribute('aria-invalid',String(笔顺筛选===null));
  类型.hidden=基本;
  document.getElementById('collision-control').hidden=基本;
+ document.getElementById('compact-control').hidden=!分页;
  document.getElementById('collision-filter').hidden=!按组;
  document.getElementById('trivial-control').hidden=!基本;
  隐藏平凡.checked=状态.components.隐藏平凡;
  类型.value=状态.characters.类型;
  重码.checked=状态.characters.重码;
+ 精简.checked=状态.characters.精简;
  差异.value=状态.characters.差异;
  卡片区.className=按组?'collision-groups':`grid ${基本?'components-grid':'characters-grid'}`;
  const 单位=按组?'重码组':基本?'部件':'字';
@@ -177,7 +183,7 @@ function 绘制(){
  document.getElementById('count').textContent=`${结果.length} ${按组?'组':基本?'个部件':'个字'}`;
  document.getElementById('hint').textContent=按组?'忽略第 1 位声母。第 2–4 位只比较字根间的归并，共用声母锚点仍分别比较。':基本?
   (笔顺筛选===null?'笔顺正则无效，请检查括号或斜杠是否成对。':'笔顺正则示例：^1234$。1 横、2 竖、3 撇、4 点、5 折。'):
-  '显示字的实际取码；重码按 minimal 字集去重的字—声母全码统计。';
+  只看精简?'保留全部部件字，以及覆盖全部正部和余部的复合体字。':'显示字的实际取码；重码按 minimal 字集去重的字—声母全码统计。';
  document.getElementById('summary').textContent=基本?`${数据.统计.部件数} 个部件 · 完整基本拆分`:`${数据.统计.minimal字数} 个 minimal 字 · ${数据.指标.重码} 选重 · ${数据.统计.重码组数} 组重码`;
  document.getElementById('view').setAttribute('aria-labelledby',`${当前}-tab`);
  document.querySelectorAll('[data-mode]').forEach(钮=>{const 选中=钮.dataset.mode===当前;钮.setAttribute('aria-selected',String(选中));钮.tabIndex=选中?0:-1;});
@@ -190,6 +196,7 @@ function 绘制(){
 查询.addEventListener('input',()=>{状态[当前].词=查询.value;if(当前==='characters'){状态.characters.页=0;状态.characters.定位='';}绘制();});
 类型.addEventListener('change',()=>{状态.characters.类型=类型.value;状态.characters.页=0;绘制();});
 重码.addEventListener('change',()=>{状态.characters.重码=重码.checked;状态.characters.页=0;绘制();});
+精简.addEventListener('change',()=>{状态.characters.精简=精简.checked;状态.characters.页=0;绘制();});
 差异.addEventListener('change',()=>{状态.characters.差异=差异.value;状态.characters.页=0;绘制();});
 隐藏平凡.addEventListener('change',()=>{状态.components.隐藏平凡=隐藏平凡.checked;绘制();});
 document.querySelectorAll('[data-mode]').forEach(钮=>{

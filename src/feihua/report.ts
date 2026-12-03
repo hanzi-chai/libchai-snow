@@ -17,6 +17,53 @@ export function 比较笔画顺序(
 	return 甲.id.localeCompare(乙.id);
 }
 
+type 复合体候选 = { id: string; 正部: number; 余部: string };
+
+export function 生成精简集(
+	部件: readonly string[],
+	复合体: readonly 复合体候选[],
+): string[] {
+	const 按正部 = new Map<number, 复合体候选[]>();
+	const 余部首字 = new Map<string, 复合体候选>();
+	for (const 字 of 复合体) {
+		const 同正部 = 按正部.get(字.正部) ?? [];
+		同正部.push(字);
+		按正部.set(字.正部, 同正部);
+		if (!余部首字.has(字.余部)) 余部首字.set(字.余部, 字);
+	}
+
+	// 每个复合体连接一个正部和一个余部。沿增广路调整配对，求最大匹配。
+	const 匹配 = new Map<string, 复合体候选>();
+	function 增广(同正部: readonly 复合体候选[], 已查余部: Set<string>): boolean {
+		for (const 字 of 同正部) {
+			if (已查余部.has(字.余部)) continue;
+			已查余部.add(字.余部);
+			const 原匹配 = 匹配.get(字.余部);
+			if (!原匹配 || 增广(按正部.get(原匹配.正部) ?? [], 已查余部)) {
+				匹配.set(字.余部, 字);
+				return true;
+			}
+		}
+		return false;
+	}
+	for (const 同正部 of 按正部.values()) 增广(同正部, new Set());
+
+	// 最大匹配加上每个未匹配顶点的一条边，得到最小边覆盖。
+	const 保留 = new Set<string>();
+	const 已匹配正部 = new Set<number>();
+	for (const 字 of 匹配.values()) {
+		保留.add(字.id);
+		已匹配正部.add(字.正部);
+	}
+	for (const [正部, [首字]] of 按正部)
+		if (!已匹配正部.has(正部)) 保留.add(首字.id);
+	for (const [余部, 首字] of 余部首字) if (!匹配.has(余部)) 保留.add(首字.id);
+	return [
+		...部件,
+		...复合体.filter((字) => 保留.has(字.id)).map((字) => 字.id),
+	];
+}
+
 export type 报告元素 = {
 	label: string;
 	name: string;
@@ -61,6 +108,7 @@ export type 报告 = {
 	};
 	字根图: Record<string, string[]>;
 	部件顺序: string[];
+	精简集: string[];
 	字形: 报告字形[];
 	重码组: {
 		编码: string;

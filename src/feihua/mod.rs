@@ -1,5 +1,7 @@
 //! 飞花专用增量编码与并行退火。预处理证明结构不变，热循环只处理整数索引。
 mod consistency;
+mod fast;
+pub use fast::默认小集合根数上限;
 use chai::config::{安排 as 配置安排, 广义码位, 求解器配置, 配置};
 use consistency::冲突索引;
 use rand::{Rng, SeedableRng, rngs::SmallRng};
@@ -41,6 +43,8 @@ fn 是小集合(键: u8) -> bool {
 struct 输入 {
     同笔主根: Option<[String; 3]>,
     版本: u32,
+    #[serde(default)]
+    归并顺序: Vec<usize>,
     初始拆分: Vec<usize>,
     局部约束: Option<Vec<Vec<Vec<usize>>>>,
     配置: Value,
@@ -133,18 +137,43 @@ impl 根 {
     fn 是备选(&self) -> bool {
         self.空间.first() == Some(&布局::关闭)
     }
+    fn 取键(&self, 安排: usize, 键位: &[u8]) -> Option<u8> {
+        let 键 = match self.空间[安排] {
+            布局::关闭 => return Some(0),
+            布局::键(键) | 布局::声(键, _) => 键,
+            布局::归并(目标) => 键位[目标],
+        };
+        self.落键.包含(键).then_some(键)
+    }
 }
 
 struct 归并索引 {
     下游: Vec<Vec<usize>>,
     联动: Vec<Vec<usize>>,
+    顺序: Vec<usize>,
+    顺位: Vec<usize>,
 }
 impl 归并索引 {
-    fn 新建(根列表: &[根]) -> Self {
+    fn 新建(根列表: &[根], 顺序: Vec<usize>) -> 结果<Self> {
+        检查(顺序.len() == 根列表.len(), "归并顺序未覆盖全部字根")?;
+        let mut 顺位 = vec![usize::MAX; 根列表.len()];
+        for (位, &根) in 顺序.iter().enumerate() {
+            let 原位 = 顺位
+                .get_mut(根)
+                .ok_or_else(|| 报错("归并顺序中的字根索引越界"))?;
+            检查(*原位 == usize::MAX, "归并顺序中有重复字根")?;
+            *原位 = 位;
+        }
         let mut 下游 = vec![Vec::new(); 根列表.len()];
         for (r, 根) in 根列表.iter().enumerate() {
             for &安排 in &根.空间 {
                 if let 布局::归并(目标) = 安排 {
+                    if 顺位[目标] >= 顺位[r] {
+                        return Err(报错(format!(
+                            "归并顺序须先列目标：{} → {}",
+                            根.名称, 根列表[目标].名称
+                        )));
+                    }
                     下游[目标].push(r);
                 }
             }
@@ -187,68 +216,12 @@ impl 归并索引 {
                 联动.push(可变);
             }
         }
-        Self { 下游, 联动 }
-    }
-}
-#[derive(Clone, Copy)]
-enum 解析标记 {
-    已知,
-    待解析,
-    解析中,
-}
-struct 键位解析器 {
-    标记: Vec<解析标记>,
-    路径: Vec<usize>,
-}
-impl 键位解析器 {
-    fn 新建(根数: usize) -> Self {
-        Self {
-            标记: vec![解析标记::已知; 根数],
-            路径: Vec::new(),
-        }
-    }
-
-    fn 解析(
-        &mut self, 根列表: &[根], 安排: &[usize], 待根: &[usize], 键位: &mut [u8],
-        变化: &mut Vec<(usize, u8)>,
-    ) -> Result<(), usize> {
-        for &r in 待根 {
-            self.标记[r] = 解析标记::待解析;
-        }
-        let 结果 = 待根.iter().try_for_each(|&起点| {
-            self.路径.clear();
-            let mut r = 起点;
-            let 键 = loop {
-                match self.标记[r] {
-                    解析标记::已知 => break 键位[r],
-                    解析标记::解析中 => return Err(r),
-                    解析标记::待解析 => {}
-                }
-                self.标记[r] = 解析标记::解析中;
-                self.路径.push(r);
-                match 根列表[r].空间[安排[r]] {
-                    布局::关闭 => break 0,
-                    布局::键(键) | 布局::声(键, _) => break 键,
-                    布局::归并(目标) => r = 目标,
-                }
-            };
-            for &r in self.路径.iter().rev() {
-                let 根 = &根列表[r];
-                if 根.空间[安排[r]] != 布局::关闭 && !根.落键.包含(键) {
-                    return Err(r);
-                }
-                if 键位[r] != 键 {
-                    变化.push((r, 键位[r]));
-                    键位[r] = 键;
-                }
-                self.标记[r] = 解析标记::已知;
-            }
-            Ok(())
-        });
-        for &r in 待根 {
-            self.标记[r] = 解析标记::已知;
-        }
-        结果
+        Ok(Self {
+            下游,
+            联动,
+            顺序,
+            顺位,
+        })
     }
 }
 
@@ -286,6 +259,7 @@ pub struct 决策 {
 pub struct 指标 {
     pub 重码: usize,
     pub 小集合组数: usize,
+    pub 小集合根数: usize,
     pub 补集合例外组数: usize,
     pub 分数: f64,
 }
@@ -305,12 +279,13 @@ impl Default for 预算 {
     }
 }
 impl 预算 {
-    fn 评分(self, 重码: usize, 小: usize, 补: usize) -> 指标 {
+    fn 评分(self, 重码: usize, 小: usize, 补: usize, 小根: usize) -> 指标 {
         let 超小 = 小.saturating_sub(self.小集合) as f64;
         let 超补 = 补.saturating_sub(self.补集合) as f64;
         指标 {
             重码,
             小集合组数: 小,
+            小集合根数: 小根,
             补集合例外组数: 补,
             分数: 重码 as f64 + self.惩罚 * (超小 * 超小 + 超补 * 超补),
         }
@@ -381,8 +356,8 @@ impl 上下文 {
         });
         let 输入: 输入 = serde_json::from_slice(&字节)?;
         检查(
-            输入.版本 == 3,
-            "局部一致性需要版本 3 输入，请重新运行 prepare.ts",
+            输入.版本 == 4,
+            "归并顺序需要版本 4 输入，请重新运行 prepare.ts",
         )?;
         let 冲突 = 冲突索引::新建(
             输入.部件.iter().map(|件| 件.拆分.len()),
@@ -582,7 +557,12 @@ impl 上下文 {
             初始安排.push(空间.iter().position(|键| 初始.as_slice() == [*键]).ok_or_else(|| 报错("零声母初始键不在空间内"))?);
             根列表.push(根 { 名称: "声-0".into(), 落键: 键域::补集合, 核心: false, 空间 });
         }
-        let 归并 = 归并索引::新建(&根列表);
+        let mut 归并顺序 = 输入.归并顺序;
+        if let Some(r) = 零声母 {
+            // 零声母是追加的独立键位决策，先于引用它的字根求值。
+            归并顺序.insert(0, r);
+        }
+        let 归并 = 归并索引::新建(&根列表, 归并顺序)?;
         let 部件索引: FxHashMap<_, _> = 输入
             .部件
             .iter()
@@ -1225,18 +1205,15 @@ impl 上下文 {
             }
             i += 1;
         }
-        if 工作
-            .解析
-            .解析(
-                &self.根,
-                &状态.决策.安排,
-                &工作.待根,
-                &mut 状态.键,
-                &mut 工作.键,
-            )
-            .is_err()
-        {
-            return false;
+        工作.待根.sort_unstable_by_key(|&r| self.归并.顺位[r]);
+        for &r in &工作.待根 {
+            let Some(键) = self.根[r].取键(状态.决策.安排[r], &状态.键) else {
+                return false;
+            };
+            if 状态.键[r] != 键 {
+                工作.键.push((r, 状态.键[r]));
+                状态.设键(r, 键);
+            }
         }
         if !self.同笔键合法(&状态.键) {
             return false;
@@ -1355,6 +1332,7 @@ struct 状态 {
     计数: Vec<u32>,
     重码: usize,
     小组: usize,
+    小根: usize,
     补组: usize,
 }
 impl 状态 {
@@ -1375,6 +1353,7 @@ impl 状态 {
             计数: vec![0; 编码空间],
             重码: 0,
             小组: 0,
+            小根: 0,
             补组: 0,
         };
         for (i, (根, &安排)) in 模型.根.iter().zip(&状态.决策.安排).enumerate() {
@@ -1387,21 +1366,13 @@ impl 状态 {
                 }
             }
         }
-        let 所有根: Vec<_> = (0..模型.根.len()).collect();
-        键位解析器::新建(模型.根.len())
-            .解析(
-                &模型.根,
-                &状态.决策.安排,
-                &所有根,
-                &mut 状态.键,
-                &mut Vec::new(),
-            )
-            .map_err(|r| {
-                报错(format!(
-                    "字根 {} 的归并成环、目标未启用或超出允许键域",
-                    模型.根[r].名称
-                ))
-            })?;
+        for &r in &模型.归并.顺序 {
+            let 根 = &模型.根[r];
+            状态.键[r] = 根
+                .取键(状态.决策.安排[r], &状态.键)
+                .ok_or_else(|| 报错(format!("字根 {} 的归并目标未启用或超出允许键域", 根.名称)))?;
+        }
+        状态.小根 = 状态.键.iter().filter(|&&键| 是小集合(键)).count();
         检查(模型.同笔键合法(&状态.键), "同笔三组必须一对一占用 v;/")?;
         for (i, 候选) in 模型.候选.iter().enumerate() {
             let 可用 = 候选.根.iter().copied().find(|&r| 是小集合(状态.键[r]));
@@ -1465,8 +1436,13 @@ impl 状态 {
         }
         Ok(状态)
     }
+    // 键位已经沿归并链解析。父根跨区时，每个跟随它的成员都会经过这里。
+    fn 设键(&mut self, 根: usize, 键: u8) {
+        self.小根 = self.小根 - usize::from(是小集合(self.键[根])) + usize::from(是小集合(键));
+        self.键[根] = 键;
+    }
     fn 指标(&self, 预算: 预算) -> 指标 {
-        预算.评分(self.重码, self.小组, self.补组)
+        预算.评分(self.重码, self.小组, self.补组, self.小根)
     }
     fn 部件编码(&self, 模型: &上下文, 件: usize) -> [u8; 3] {
         let mut 码 = [0; 3];
@@ -1525,6 +1501,7 @@ impl 状态 {
                 && self.码 == 全量.码
                 && self.计数 == 全量.计数
                 && self.重码 == 全量.重码
+                && self.小根 == 全量.小根
                 && self.小组 == 全量.小组
                 && self.补组 == 全量.补组,
             "增量状态与全量重算不一致",
@@ -1539,7 +1516,6 @@ struct 工作区 {
     选根: Vec<(usize, usize)>,
     重复: Vec<(usize, u8)>,
     键: Vec<(usize, u8)>,
-    解析: 键位解析器,
     部件码: Vec<(usize, [u8; 3])>,
     编码: Vec<(usize, u32)>,
     根标记: Vec<u32>,
@@ -1560,7 +1536,6 @@ impl 工作区 {
             选根: Vec::new(),
             重复: Vec::new(),
             键: Vec::new(),
-            解析: 键位解析器::新建(模型.根.len()),
             部件码: Vec::new(),
             编码: Vec::new(),
             根标记: vec![0; 模型.根.len()],
@@ -1633,7 +1608,7 @@ impl 工作区 {
             状态.部件码[i] = 值;
         }
         for &(i, 值) in self.键.iter().rev() {
-            状态.键[i] = 值;
+            状态.设键(i, 值);
         }
         for &(i, 值) in self.选根.iter().rev() {
             状态.决策.选根[i] = 值;
@@ -1671,7 +1646,7 @@ impl 随机 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn 小模型() -> 上下文 {
+    pub(super) fn 小模型() -> 上下文 {
         let a = 键号("a").unwrap();
         let o = 键号("o").unwrap();
         let b = 键号("b").unwrap();
@@ -1721,7 +1696,7 @@ mod tests {
                 空间: vec![布局::归并(2)],
             },
         ];
-        let 归并 = 归并索引::新建(&根);
+        let 归并 = 归并索引::新建(&根, vec![0, 1, 3, 4, 2, 5]).unwrap();
         let mut 模型 = 上下文 {
             零声母: None,
             同笔主根: None,
@@ -1823,6 +1798,7 @@ mod tests {
         let 模型 = 小模型();
         let mut 状态 = 状态::新建(&模型, 模型.初始.clone(), true).unwrap();
         assert_eq!(状态.重码, 1);
+        let 原根数 = 状态.小根;
         let 原决策 = 状态.决策.clone();
         let 原组 = (状态.小组, 状态.补组);
         let mut 工作 = 工作区::新建(&模型);
@@ -1833,10 +1809,14 @@ mod tests {
         assert_eq!(状态.决策.拆分[0], 1);
         assert_eq!(状态.决策.选根[0], 无根);
         assert_eq!(状态.重码, 0);
+        // 根 2 和沿链归并的根 5 一同离开 B，仅释放一组名额。
+        assert_eq!(状态.小根 + 2, 原根数);
+        assert_eq!(状态.小组 + 1, 原组.0);
         状态.核验(&模型).unwrap();
         工作.回退(&mut 状态);
         (状态.小组, 状态.补组) = 原组;
         assert_eq!(状态.决策, 原决策);
+        assert_eq!(状态.小根, 原根数);
         状态.核验(&模型).unwrap();
     }
     #[test]
@@ -1901,7 +1881,7 @@ mod tests {
         模型.根部件.push(vec![]);
         模型.根字.push(vec![]);
         模型.初始.安排.push(0);
-        模型.归并 = 归并索引::新建(&模型.根);
+        模型.归并 = 归并索引::新建(&模型.根, (0..7).collect()).unwrap();
         let mut 状态 = 状态::新建(&模型, 模型.初始.clone(), true).unwrap();
         let mut 工作 = 工作区::新建(&模型);
         let mut 随机 = 随机::新建(24);
@@ -1933,28 +1913,23 @@ mod tests {
         状态.核验(&模型).unwrap();
     }
     #[test]
-    fn 候选双向归并允许但选中环及关闭目标会回滚() {
+    fn 归并到关闭目标会回滚() {
         let mut 模型 = 小模型();
-        let 双向 = 模型.根[4].空间.len();
-        模型.根[4].空间.extend([布局::归并(2), 布局::归并(3)]);
-        模型.归并 = 归并索引::新建(&模型.根);
+        let 归并到备选 = 模型.根[4].空间.len();
+        模型.根[4].空间.push(布局::归并(3));
+        模型.归并 = 归并索引::新建(&模型.根, vec![0, 1, 3, 4, 2, 5]).unwrap();
         let mut 状态 = 状态::新建(&模型, 模型.初始.clone(), true).unwrap();
         let mut 工作 = 工作区::新建(&模型);
         let mut 随机 = 随机::新建(28);
 
         工作.清空();
-        工作.改安排(&mut 状态, 2, 3);
-        工作.改安排(&mut 状态, 4, 双向);
+        工作.改安排(&mut 状态, 4, 归并到备选);
         assert!(!模型.更新(&mut 状态, &mut 工作, &mut 随机, false));
         工作.回退(&mut 状态);
         状态.核验(&模型).unwrap();
 
         工作.清空();
-        工作.改安排(&mut 状态, 4, 双向 + 1);
-        assert!(!模型.更新(&mut 状态, &mut 工作, &mut 随机, false));
-        工作.回退(&mut 状态);
-        工作.清空();
-        工作.改安排(&mut 状态, 4, 双向 + 1);
+        工作.改安排(&mut 状态, 4, 归并到备选);
         工作.改安排(&mut 状态, 3, 1);
         assert!(模型.更新(&mut 状态, &mut 工作, &mut 随机, true));
         状态.核验(&模型).unwrap();

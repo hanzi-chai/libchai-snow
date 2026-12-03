@@ -32,9 +32,9 @@ fn 后处理(输入: &Path, 目录: &Path, 预算: 预算) -> Result<(), 错误>
 }
 
 #[derive(Parser)]
-#[command(about = "冰雪飞花：增量编码与多线程模拟退火")]
+#[command(about = "冰雪飞花：编码、限时搜索与多线程退火")]
 struct 参数 {
-    /// 使用已有自包含输入；省略时先全量执行 prepare.ts
+    /// 自包含输入路径；fast 默认读取已生成的输入，其他命令默认先执行 prepare.ts
     #[arg(long = "tree-data", global = true)]
     输入: Option<PathBuf>,
     #[command(subcommand)]
@@ -56,6 +56,25 @@ enum 命令 {
         about = "独立多线程退火，保存最优结果并生成小鱼数据、拆分报告和字根图"
     )]
     优化(优化参数),
+    /// 从决策空间构造起点，限时输出组数、根数预算内的最佳快照和码表
+    #[command(name = "fast")]
+    限时 {
+        #[arg(long = "seconds", default_value_t = 60)]
+        秒: u32,
+        #[arg(short = 't', long = "threads")]
+        线程: Option<usize>,
+        #[arg(long = "seed", default_value_t = 42)]
+        种子: u64,
+        #[arg(long = "out")]
+        输出: Option<PathBuf>,
+        #[arg(long = "b-budget", default_value_t = 50)]
+        小集合: usize,
+        /// B 区全部启用根（含笔画及归并成员）的上限
+        #[arg(long = "b-root-budget", default_value_t = snow::feihua::默认小集合根数上限)]
+        小根上限: usize,
+        #[arg(long = "complement-budget", default_value_t = 30)]
+        补集合: usize,
+    },
     #[command(name = "bench", about = "运行真实退火循环测量步耗时，默认不写产物")]
     基准(优化参数),
 }
@@ -108,6 +127,16 @@ fn main() -> Result<(), 错误> {
     let 参数 = 参数::parse();
     let 输入 = if let Some(路径) = 参数.输入 {
         路径
+    } else if matches!(&参数.命令, 命令::限时 { .. }) {
+        let 默认 = PathBuf::from("output/feihua/input.json");
+        if !默认.is_file() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "请先运行 bun src/feihua/prepare.ts 生成输入，或用 --tree-data 指定已有输入",
+            )
+            .into());
+        }
+        默认
     } else {
         let 退出 = Command::new("bun").arg("src/feihua/prepare.ts").status()?;
         if !退出.success() {
@@ -120,6 +149,42 @@ fn main() -> Result<(), 错误> {
     println!("载入输入：{:.3} 秒", 开始.elapsed().as_secs_f64());
     let 是基准 = matches!(&参数.命令, 命令::基准(_));
     match 参数.命令 {
+        命令::限时 {
+            秒,
+            线程,
+            种子,
+            输出,
+            小集合,
+            小根上限,
+            补集合,
+        } => {
+            let 线程 =
+                线程.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
+            let 目录 = 输出.unwrap_or_else(|| {
+                PathBuf::from(format!(
+                    "output/feihua-optimization/fast-{}-{}",
+                    chrono::Local::now().format("%Y%m%d-%H%M%S-%3f"),
+                    std::process::id()
+                ))
+            });
+            let 预算 = 预算 {
+                小集合,
+                补集合,
+                ..预算::default()
+            };
+            let 解 = 上下文.限时搜索按根数(秒, 线程, 种子, 预算, 小根上限)?;
+            let 指标 = 上下文.编码(解, &目录, 预算)?;
+            println!(
+                "重码 {}，B {} 组 {} 根，补例外 {}，{} 线程，载入至导出 {:.3} 秒；输出 {}",
+                指标.重码,
+                指标.小集合组数,
+                指标.小集合根数,
+                指标.补集合例外组数,
+                线程,
+                开始.elapsed().as_secs_f64(),
+                目录.display()
+            );
+        }
         命令::编码 {
             决策, 输出, 预算
         } => {

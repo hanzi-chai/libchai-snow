@@ -27,8 +27,14 @@ import {
 	部件,
 } from "hanzi-chai";
 import { 查重排, 确保存在, 笔形签名, 重排特征, type 飞花输入 } from "./prepare.ts";
+import {
+	type 报告,
+	type 报告字形,
+	比较笔画顺序,
+	生成报告,
+	生成精简集,
+} from "./report.ts";
 import { 生成基本拆分分页图 } from "./report-pdf.ts";
-import { type 报告, type 报告字形, 比较笔画顺序, 生成报告 } from "./report.ts";
 
 const 用法 =
 	"bun src/feihua/postprocess.ts --solution <solution.json> [--tree-data output/feihua/input.json] [--encoder target/release/feihua] [--inkscape inkscape] [--b-budget 50] [--complement-budget 30] [--budget-penalty 1]\n固定输出至 output/feihua-current/：feihua-beta.json、report.html、report.json、root-chart.svg/png/pdf、component-splits.pdf 及当前解文件";
@@ -582,6 +588,7 @@ const 重码元素 = new Map<
 	{ 成员: Map<string, string>; 位置: Set<string>[] }
 >();
 const 部件排序键: { id: string; 笔画名称: 笔画名称[] }[] = [];
+const 精简候选: { id: string; 正部: number; 余部: string }[] = [];
 const 形名 = (id: number) => id.toString(16).padStart(5, "0");
 for (const id of [...目标字形].sort(
 	(甲, 乙) => Number(minimal.has(乙)) - Number(minimal.has(甲)) || 甲 - 乙,
@@ -669,6 +676,17 @@ for (const id of [...目标字形].sort(
 			id: 报告ID,
 			笔画名称: 结果.显示笔画.map((笔) => 笔.feature),
 		});
+	else if (主字.length) {
+		const { 正部, 余部 } = 确保存在(分部表.get(id), "缺少冻结分部");
+		// 三分结构余下的两个操作数保留原排列，横排与竖排分别覆盖。
+		精简候选.push({
+			id: 报告ID,
+			正部,
+			余部: JSON.stringify(
+				余部.length > 1 ? [形.结构描述字符, ...余部] : 余部,
+			),
+		});
+	}
 	报告字形表.push({
 		id: 报告ID,
 		名称: 原形索引.get(id)?.name ?? "",
@@ -719,6 +737,7 @@ const 报告数据: 报告 = {
 	},
 	字根图: Object.fromEntries([...根图, ...单笔图]),
 	部件顺序,
+	精简集: 生成精简集(部件顺序, 精简候选),
 	字形: 报告字形表,
 	重码组: [...重码表]
 		.sort(([甲码, 甲组], [乙码, 乙组]) =>
