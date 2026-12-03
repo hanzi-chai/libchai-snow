@@ -18,26 +18,48 @@ import {
 	应用拼写运算,
 	是部件,
 	type 模式,
-	type 笔画名称,
 	生成笔画路径,
+	type 笔画名称,
 	获取原始词典,
 	获取字库,
 	获取融合字形集合,
 	读取配置,
 	部件,
+	默认分类器,
 } from "hanzi-chai";
-import { 查重排, 确保存在, 笔形签名, 重排特征, type 飞花输入 } from "./prepare.ts";
+import { dump } from "js-yaml";
 import {
-	type 报告,
-	type 报告字形,
+	准备飞花,
+	查重排,
 	比较笔画顺序,
-	生成报告,
-	生成精简集,
-} from "./report.ts";
-import { 生成基本拆分分页图 } from "./report-pdf.ts";
+	确保存在,
+	笔形签名,
+	重排特征,
+} from "./prepare.ts";
+import { analyzeSolution, applyDecisionToMapping, loadData } from "./score.ts";
+
+const 报告配色 = {
+	initial: "#526077",
+	component1: "#527e00",
+	component2: "#1559d4",
+	component3: "#9c3489",
+	positive: "#c13e32",
+	remainder1: "#527e00",
+	remainder2: "#1559d4",
+};
+
+const 基本拆分配色 = [
+	报告配色.component1,
+	报告配色.component2,
+	报告配色.component3,
+	"#bc6100",
+	"#c13e32",
+	"#405365",
+	"#8a6800",
+];
 
 const 用法 =
-	"bun src/feihua/postprocess.ts --solution <solution.json> [--tree-data output/feihua/input.json] [--encoder target/release/feihua] [--inkscape inkscape] [--b-budget 50] [--complement-budget 30] [--budget-penalty 1]\n固定输出至 output/feihua-current/：feihua-beta.json、report.html、report.json、root-chart.svg/png/pdf、component-splits.pdf 及当前解文件";
+	"bun feihua/postprocess.ts --solution <solution.json> [--tree-data output/feihua/input.json] [--inkscape inkscape] [--b-budget 50] [--complement-budget 30] [--budget-penalty 1]\n固定输出至 output/feihua-current/：feihua-beta.json、report.html、report.json、root-chart.svg/png/pdf、component-splits.pdf 及当前解文件";
 if (process.argv.slice(2).includes("--help")) {
 	console.log(用法);
 	process.exit(0);
@@ -50,7 +72,6 @@ for (let i = 2; i < process.argv.length; i += 2) {
 		![
 			"--solution",
 			"--tree-data",
-			"--encoder",
 			"--inkscape",
 			"--b-budget",
 			"--complement-budget",
@@ -69,26 +90,55 @@ const 编码目录 = mkdtempSync(join(tmpdir(), "feihua-postprocess-"));
 process.on("exit", () => rmSync(编码目录, { recursive: true, force: true }));
 const 输入字节 = readFileSync(输入路径);
 const 快照字节 = readFileSync(快照路径);
-// 由 Rust 检查输入校验、索引、最少根约束，再生成本次的权威码表与键位配置。
-const 编码 = spawnSync(
-	resolve(参数.get("--encoder") ?? "target/release/feihua"),
-	[
-		"--tree-data",
-		输入路径,
-		"encode",
-		"--solution",
-		快照路径,
-		"--out",
-		编码目录,
-		...(
-			["--b-budget", "--complement-budget", "--budget-penalty"] as const
-		).flatMap((名) => (参数.has(名) ? [名, 确保存在(参数.get(名), 名)] : [])),
-	],
-	{ stdio: "inherit" },
+// 由独立评分模块 score.ts 核验索引、最少根与一致性约束。
+const 评分数据 = loadData(输入路径);
+const 评分解析 = analyzeSolution(快照路径, 评分数据);
+if (!评分解析.ok) throw Error(`快照校验失败：${评分解析.error}`);
+const { analysis } = 评分解析;
+// 从当前方案配置重建展示元数据（字形笔画、分部、词典等），并核对与 input.json 一致。
+const { 输入: 当前输入, 展示: 输入 } = 准备飞花(false);
+if (JSON.stringify(当前输入) !== 输入字节.toString("utf8")) {
+	throw Error("input.json 与当前方案配置不一致，请重新运行 prepare.ts");
+}
+const 小集合预算 = Number(参数.get("--b-budget") ?? "50");
+const 补集合预算 = Number(参数.get("--complement-budget") ?? "30");
+const 预算惩罚 = Number(参数.get("--budget-penalty") ?? "1");
+const 超小 = Math.max(0, analysis.小集合组数 - 小集合预算);
+const 超补 = Math.max(0, analysis.补集合例外组数 - 补集合预算);
+const 导出指标 = {
+	重码: analysis.重码,
+	小集合组数: analysis.小集合组数,
+	小集合根数: analysis.小集合根数,
+	补集合例外组数: analysis.补集合例外组数,
+	分数: analysis.重码 + 预算惩罚 * (超小 * 超小 + 超补 * 超补),
+};
+const 导出配置 = structuredClone(输入.配置);
+const 导出表 = 确保存在(导出配置.form, "缺少 form");
+applyDecisionToMapping(
+	评分数据,
+	analysis,
+	导出表.mapping as Record<string, unknown>,
 );
-if (编码.error) throw 编码.error;
-if (编码.status !== 0) throw Error("Rust 快照校验或编码失败");
-const 输入 = JSON.parse(输入字节.toString()) as 飞花输入;
+const 导出拆分 = 输入.部件.map((件, i) => ({
+	字形: `字形-${件.id.toString(16).padStart(5, "0")}`,
+	字根: 评分数据.部件[i].拆分[analysis.决策.拆分[i]].map(
+		(候) => 评分数据.根[analysis.决策.选根[候]].名称,
+	),
+	重复: analysis.决策.重复[i],
+}));
+const 导出码表 = `${analysis.码表行.map(([字序号, 码]) => `${输入.字[字序号].字}\t${码}`).join("\n")}\n`;
+writeFileSync(resolve(编码目录, "config.yaml"), dump(导出配置), "utf8");
+writeFileSync(
+	resolve(编码目录, "splits.json"),
+	JSON.stringify(导出拆分, null, 2),
+	"utf8",
+);
+writeFileSync(resolve(编码目录, "code.txt"), 导出码表, "utf8");
+writeFileSync(
+	resolve(编码目录, "分析.json"),
+	JSON.stringify(导出指标, null, 2),
+	"utf8",
+);
 function 记录(值: unknown): Record<string, unknown> {
 	if (typeof 值 !== "object" || 值 === null || Array.isArray(值))
 		throw Error("无效快照记录");
@@ -102,11 +152,16 @@ function 数组(值: unknown): number[] {
 		return 项;
 	});
 }
-const 原快照: unknown = JSON.parse(快照字节.toString());
-const 决策 = 记录(记录(原快照).决策);
-const 拆分 = 数组(决策.拆分);
-const 选根 = 数组(决策.选根);
-const 重复 = 数组(决策.重复);
+const 原解 = 记录(JSON.parse(快照字节.toString()));
+const 决策 =
+	"decision" in 原解 &&
+	typeof 原解.decision === "object" &&
+	原解.decision !== null
+		? 记录(原解.decision)
+		: 原解;
+const 拆分 = 数组(决策.splits);
+const 选根 = 数组(决策.selected_roots);
+const 重复 = 数组(决策.repeats);
 const 配置 = 读取配置(resolve(编码目录, "config.yaml"));
 const 字库 = 获取字库(配置);
 // 准包围是取码视角：显示仍保留原操作数的上下／三分排版。
@@ -231,7 +286,10 @@ const 键序 = ["AOEIUV;/", "BPMFDTNL", "GKHWJQXY", "ZCSR,."];
 const 全键 = 键序.join("").toLowerCase();
 const 是根名 = (名称: string) => /^字形-[0-9a-f]{5}$|^[1-5]$/.test(名称);
 const 归并缓存 = new Map<string, { 名称: string; 键: string }>();
-function 取归并终点(名: string, 链 = new Set<string>()): { 名称: string; 键: string } {
+function 取归并终点(
+	名: string,
+	链 = new Set<string>(),
+): { 名称: string; 键: string } {
 	const 旧 = 归并缓存.get(名);
 	if (旧 !== undefined) return 旧;
 	if (链.has(名)) throw Error(`归并成环：${名}`);
@@ -581,7 +639,7 @@ if (
 	[...重码表.values()].reduce((和, 同组) => 和 + 同组.length - 1, 0) !==
 	指标.重码
 )
-	throw Error("报告的重码统计与 Rust 不一致");
+	throw Error("报告的重码统计与独立评分不一致");
 const 报告字形表: 报告字形[] = [];
 const 重码元素 = new Map<
 	string,
@@ -629,9 +687,12 @@ for (const id of [...目标字形].sort(
 				};
 				组.成员.set(字, 形名(id));
 				for (const [位置, 项] of 行.elements.entries()) {
-					const 名 = 位置 === 0
-						? `声-${项.name === "零声母" ? "0" : 项.name}`
-						: 项.name.startsWith("字形-") ? 项.name : String(笔画名.indexOf(项.name) + 1);
+					const 名 =
+						位置 === 0
+							? `声-${项.name === "零声母" ? "0" : 项.name}`
+							: 项.name.startsWith("字形-")
+								? 项.name
+								: String(笔画名.indexOf(项.name) + 1);
 					组.位置[位置].add(取归并终点(名).名称);
 				}
 				重码元素.set(编码, 组);
@@ -656,7 +717,7 @@ for (const id of [...目标字形].sort(
 			);
 			const 预期 = 确保存在(权威码.get(字), "码表缺字");
 			if (实际.size !== 预期.size || [...实际].some((码) => !预期.has(码)))
-				throw Error(`展示与 Rust 码表不一致：${字}`);
+				throw Error(`展示与独立评分码表不一致：${字}`);
 			characters[字] = { paths: 结果.paths, roots: 结果.roots, rows };
 		}
 	}
@@ -682,9 +743,7 @@ for (const id of [...目标字形].sort(
 		精简候选.push({
 			id: 报告ID,
 			正部,
-			余部: JSON.stringify(
-				余部.length > 1 ? [形.结构描述字符, ...余部] : 余部,
-			),
+			余部: JSON.stringify(余部.length > 1 ? [形.结构描述字符, ...余部] : 余部),
 		});
 	}
 	报告字形表.push({
@@ -740,15 +799,22 @@ const 报告数据: 报告 = {
 	精简集: 生成精简集(部件顺序, 精简候选),
 	字形: 报告字形表,
 	重码组: [...重码表]
-		.sort(([甲码, 甲组], [乙码, 乙组]) =>
-			乙组.length - 甲组.length || (甲码 < 乙码 ? -1 : Number(甲码 > 乙码)),
+		.sort(
+			([甲码, 甲组], [乙码, 乙组]) =>
+				乙组.length - 甲组.length || (甲码 < 乙码 ? -1 : Number(甲码 > 乙码)),
 		)
 		.map(([编码, 同组]) => {
-			const { 成员, 位置 } = 确保存在(重码元素.get(编码), `报告缺少重码组：${编码}`);
+			const { 成员, 位置 } = 确保存在(
+				重码元素.get(编码),
+				`报告缺少重码组：${编码}`,
+			);
 			return {
 				编码,
-				差异位置: 位置.flatMap((元素, i) => 元素.size > 1 ? [i + 1] : []),
-				成员: 同组.map((字) => ({ id: 确保存在(成员.get(字), `重码组缺字：${字} ${编码}`), 字 })),
+				差异位置: 位置.flatMap((元素, i) => (元素.size > 1 ? [i + 1] : [])),
+				成员: 同组.map((字) => ({
+					id: 确保存在(成员.get(字), `重码组缺字：${字} ${编码}`),
+					字,
+				})),
 			};
 		}),
 };
@@ -799,7 +865,7 @@ try {
 	rmSync(写入锁, { recursive: true, force: true });
 }
 console.log(
-	`后处理完成：${权威码.size} 个 minimal 字、${报告字形表.length} 个字形，全部 minimal 编码与 Rust 一致。\n${输出目录}/feihua-beta.json\n${输出目录}/report.html\n${输出目录}/root-chart.png\n${输出目录}/component-splits.pdf`,
+	`后处理完成：${权威码.size} 个 minimal 字、${报告字形表.length} 个字形，全部 minimal 编码与独立评分一致。\n${输出目录}/feihua-beta.json\n${输出目录}/report.html\n${输出目录}/root-chart.png\n${输出目录}/component-splits.pdf`,
 );
 
 function 转换SVG(前缀: string, 格式: "png" | "pdf"): Buffer {
@@ -848,19 +914,29 @@ function 生成字根图() {
 		);
 
 	// 士、囗、雨、竹即使没有直接取码，也在图中显示。
-	const 白名单 = new Set(["字形-0020f", "字形-00259", "字形-0070c", "字形-04414"]);
+	const 白名单 = new Set([
+		"字形-0020f",
+		"字形-00259",
+		"字形-0070c",
+		"字形-04414",
+	]);
 	const 展示字根 = new Set(白名单);
 	for (const 字 of Object.values(characters)) {
 		for (const 根 of 字.roots) 展示字根.add(根.name);
 	}
 
-	const 同笔符号 = new Map((输入.同笔主根 ?? []).map((名, i) => [名, ["２", "３", "４"][i]]));
+	const 同笔符号 = new Map(
+		(输入.同笔主根 ?? []).map((名, i) => [名, ["２", "３", "４"][i]]),
+	);
 	for (const 名 of 展示字根) {
 		if (同笔符号.has(取归并终点(名).名称)) 展示字根.delete(名);
 	}
 	const 笔画顺位 = new Map(Object.keys(合并分类器()).map((笔, i) => [笔, i]));
 	const 小集合根 = [...展示字根]
-		.filter((名) => 名.startsWith("字形-") && 键序[0].toLowerCase().includes(取键(名)))
+		.filter(
+			(名) =>
+				名.startsWith("字形-") && 键序[0].toLowerCase().includes(取键(名)),
+		)
 		.map((id) => {
 			const 件 = 取形(Number.parseInt(id.slice(3), 16));
 			if (!是部件(件)) throw Error(`小集合字根应为部件：${id}`);
@@ -871,9 +947,10 @@ function 生成字根图() {
 	const 同类根 = new Map<string, typeof 小集合根>();
 	for (const 根 of 小集合根) {
 		const 已见 = 同类根.get(根.特征.分组) ?? [];
-		const 在前 = 已见.find((前) =>
-			前.笔画名称.some((笔, i) => 笔 !== 根.笔画名称[i]) &&
-			查重排(根.特征, 前.特征, 前.签名),
+		const 在前 = 已见.find(
+			(前) =>
+				前.笔画名称.some((笔, i) => 笔 !== 根.笔画名称[i]) &&
+				查重排(根.特征, 前.特征, 前.签名),
 		);
 		if (在前 && !白名单.has(根.id)) {
 			展示字根.delete(根.id);
@@ -918,10 +995,11 @@ function 生成字根图() {
 		分组.set(终点.名称, 组);
 	}
 	if (!分组.size) throw Error("配置中没有启用的字形字根");
-	// Rust 的预算按所有启用组计数，先核对，再筛选图中实际使用的成员。
+	// 预算按所有启用组计数，先核对，再筛选图中实际使用的成员。
 	const 启用组 = [...分组.values()];
 	if (
-		启用组.filter((组) => 键序[0].toLowerCase().includes(组.键)).length !== 指标.小集合组数 ||
+		启用组.filter((组) => 键序[0].toLowerCase().includes(组.键)).length !==
+			指标.小集合组数 ||
 		启用组.filter((组) => 组.无理).length !== 指标.补集合例外组数
 	)
 		throw Error("启用字根的组数与优化指标不一致");
@@ -986,10 +1064,7 @@ function 生成字根图() {
 		return 布局;
 	}
 	const 行高 = 键序.map((行) =>
-		Math.max(
-			156,
-			...[...行.toLowerCase()].map((键) => 取布局(键).高 + 66),
-		),
+		Math.max(156, ...[...行.toLowerCase()].map((键) => 取布局(键).高 + 66)),
 	);
 	const 图高 = 160 + 行高.reduce((和, 高) => 和 + 高, 0) + 间距 * 3 + 40;
 	// 过密的方案整体等比缩小；始终保持 A4 横版，字根组不拆到其他键格。
@@ -1022,20 +1097,35 @@ function 生成字根图() {
 			`<rect x="${横}" y="${纵}" width="${格宽}" height="${高}" rx="${圆角}" fill="${填色}" stroke="${边色}"/>`,
 		);
 	}
-	function 字形文字(横: number, 顶: number, 内容: string, 大小: number, 色: string, 字距 = 大小) {
-		片段.push(`<g aria-label="${逃逸(内容)}" fill="none" stroke="${色}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">`);
+	function 字形文字(
+		横: number,
+		顶: number,
+		内容: string,
+		大小: number,
+		色: string,
+		字距 = 大小,
+	) {
+		片段.push(
+			`<g aria-label="${逃逸(内容)}" fill="none" stroke="${色}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">`,
+		);
 		for (const [序, 字] of [...内容].entries()) {
 			const 单笔位 = 笔画.indexOf(字);
-			let 路径;
+			let 路径: string[];
 			if (单笔位 >= 0) {
 				路径 = 单笔图[单笔位][1];
 			} else {
-				const 如字符 = 字符.从码位创建(字.codePointAt(0)!);
+				const 码位 = 确保存在(字.codePointAt(0), "图中文字缺少码位");
+				const 如字符 = 字符.从码位创建(码位);
 				if (!如字符.ok) throw 如字符.error;
-				const 形 = 确保存在(显示字库.查询字符的字形(如字符.value)?.[0], `字库缺少图中文字：${字}`);
+				const 形 = 确保存在(
+					显示字库.查询字符的字形(如字符.value)?.[0],
+					`字库缺少图中文字：${字}`,
+				);
 				路径 = 生成笔画路径(形.图形盒子.获取笔画列表());
 			}
-			片段.push(`<svg x="${横 + 序 * 字距}" y="${顶}" width="${大小}" height="${大小}" viewBox="0 0 100 100">${路径.map((径) => `<path d="${逃逸(径)}"/>`).join("")}</svg>`);
+			片段.push(
+				`<svg x="${横 + 序 * 字距}" y="${顶}" width="${大小}" height="${大小}" viewBox="0 0 100 100">${路径.map((径) => `<path d="${逃逸(径)}"/>`).join("")}</svg>`,
+			);
 		}
 		片段.push("</g>");
 	}
@@ -1058,7 +1148,12 @@ function 生成字根图() {
 		17,
 		"#617380",
 	);
-	for (const [声, 标记] of [["z", "zh"], ["c", "ch"], ["s", "sh"], ["0", "零声母"]]) {
+	for (const [声, 标记] of [
+		["z", "zh"],
+		["c", "ch"],
+		["s", "sh"],
+		["0", "零声母"],
+	]) {
 		const 键 = 取键(`声-${声}`);
 		键笔画.set(键, [...(键笔画.get(键) ?? []), 标记]);
 	}
@@ -1085,7 +1180,13 @@ function 生成字根图() {
 				let 右端 = 横 + 格宽 - 15;
 				for (const 标记 of [...笔画标记].reverse()) {
 					if (笔画.includes(标记) || 标记 === "零声母") {
-						字形文字(右端 - 标记.length * 大小, 纵 + 34 - 大小, 标记, 大小, 色.字);
+						字形文字(
+							右端 - 标记.length * 大小,
+							纵 + 34 - 大小,
+							标记,
+							大小,
+							色.字,
+						);
 					} else {
 						文本(右端, 纵 + 32, 标记, 大小, 色.字, 'text-anchor="end"');
 					}
@@ -1100,8 +1201,7 @@ function 生成字根图() {
 					const 路径 = 取显示根图(名称);
 					const 格号 = 组.起格 + 序;
 					const 字横 = 横 + 正文左距 + (格号 % 每行根数) * 格距;
-					const 字纵 =
-						纵 + 正文顶距 + Math.floor(格号 / 每行根数) * 格距;
+					const 字纵 = 纵 + 正文顶距 + Math.floor(格号 / 每行根数) * 格距;
 					片段.push(
 						`<svg data-root="${名称}" x="${字横}" y="${字纵}" width="${字号}" height="${字号}" viewBox="0 0 100 100"><g fill="none" stroke="${组.无理 ? 配色.无理 : 色.字}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">${路径
 							.map((径) => `<path d="${逃逸(径)}"/>`)
@@ -1128,7 +1228,12 @@ function 生成字根图() {
 					const 顶 = 纵 + 正文顶距 + 位 * 格距;
 					字形文字(横 + 正文左距, 顶, 词, 字号, "#23384a", 格距);
 					if (位 === 行.length - 1)
-						文本(横 + 正文左距 + 词.length * 格距, 顶 + 字号 * 0.85, `× ${次数}`, 字号);
+						文本(
+							横 + 正文左距 + 词.length * 格距,
+							顶 + 字号 * 0.85,
+							`× ${次数}`,
+							字号,
+						);
 				}
 				片段.push("</g>");
 			}
@@ -1149,11 +1254,17 @@ function 生成字根图() {
 	for (const 符号 of [...同笔符号.values()].reverse()) {
 		const 成员 = 确保存在(同笔图例.get(符号), `缺少同笔图例：${符号}`);
 		const 起点 = 图例右端 - 28 - 成员.length * 26;
-		片段.push(`<g data-legend="${符号}" fill="none" stroke="${配色.B.字}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">`);
+		片段.push(
+			`<g data-legend="${符号}" fill="none" stroke="${配色.B.字}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">`,
+		);
 		文本(起点, 纵 + 21, 符号, 22, 配色.B.字, 'stroke="none"');
 		for (const [i, 名] of 成员.entries()) {
-			const 路径 = 取显示根图(名).map((径) => `<path d="${逃逸(径)}"/>`).join("");
-			片段.push(`<svg data-legend-root="${名}" x="${起点 + 28 + i * 26}" y="${纵 + 1}" width="24" height="24" viewBox="0 0 100 100">${路径}</svg>`);
+			const 路径 = 取显示根图(名)
+				.map((径) => `<path d="${逃逸(径)}"/>`)
+				.join("");
+			片段.push(
+				`<svg data-legend-root="${名}" x="${起点 + 28 + i * 26}" y="${纵 + 1}" width="24" height="24" viewBox="0 0 100 100">${路径}</svg>`,
+			);
 		}
 		片段.push("</g>");
 		图例右端 = 起点 - 24;
@@ -1169,4 +1280,230 @@ function 生成字根图() {
 		png: 转换SVG(前缀, "png"),
 		pdf: 转换SVG(前缀, "pdf"),
 	};
+}
+
+type 复合体候选 = { id: string; 正部: number; 余部: string };
+
+function 生成精简集(
+	部件: readonly string[],
+	复合体: readonly 复合体候选[],
+): string[] {
+	const 按正部 = new Map<number, 复合体候选[]>();
+	const 余部首字 = new Map<string, 复合体候选>();
+	for (const 字 of 复合体) {
+		const 同正部 = 按正部.get(字.正部) ?? [];
+		同正部.push(字);
+		按正部.set(字.正部, 同正部);
+		if (!余部首字.has(字.余部)) 余部首字.set(字.余部, 字);
+	}
+	const 匹配 = new Map<string, 复合体候选>();
+	function 增广(同正部: readonly 复合体候选[], 已查余部: Set<string>): boolean {
+		for (const 字 of 同正部) {
+			if (已查余部.has(字.余部)) continue;
+			已查余部.add(字.余部);
+			const 原匹配 = 匹配.get(字.余部);
+			if (!原匹配 || 增广(按正部.get(原匹配.正部) ?? [], 已查余部)) {
+				匹配.set(字.余部, 字);
+				return true;
+			}
+		}
+		return false;
+	}
+	for (const 同正部 of 按正部.values()) 增广(同正部, new Set());
+
+	const 保留 = new Set<string>();
+	const 已匹配正部 = new Set<number>();
+	for (const 字 of 匹配.values()) {
+		保留.add(字.id);
+		已匹配正部.add(字.正部);
+	}
+	for (const [正部, [首字]] of 按正部)
+		if (!已匹配正部.has(正部)) 保留.add(首字.id);
+	for (const [余部, 首字] of 余部首字) if (!匹配.has(余部)) 保留.add(首字.id);
+	return [
+		...部件,
+		...复合体.filter((字) => 保留.has(字.id)).map((字) => 字.id),
+	];
+}
+
+type 报告元素 = {
+	label: string;
+	name: string;
+	key: string;
+	colorRole: string;
+};
+type 报告字形 = {
+	id: string;
+	名称: string;
+	别名: string[];
+	minimal: string[];
+	类别: "部件" | "复合体";
+	笔顺?: string;
+	paths: string[];
+	roots: { strokes: number[]; name: string; colorRole: string }[];
+	作为部件的形码: string;
+	完整拆分: { 名称: string; 键: string; 笔画: number[] }[];
+	分部: { id: string; 正部: boolean }[];
+	行: {
+		字: string;
+		拼音: string;
+		编码: string;
+		元素: 报告元素[];
+		重码同组: string[];
+	}[];
+};
+type 报告 = {
+	版本: 1;
+	来源: string;
+	指标: {
+		重码: number;
+		小集合组数: number;
+		补集合例外组数: number;
+		分数: number;
+	};
+	统计: {
+		minimal字数: number;
+		字声母数: number;
+		字形数: number;
+		部件数: number;
+		重码组数: number;
+	};
+	字根图: Record<string, string[]>;
+	部件顺序: string[];
+	精简集: string[];
+	字形: 报告字形[];
+	重码组: {
+		编码: string;
+		差异位置: number[];
+		成员: { id: string; 字: string }[];
+	}[];
+};
+
+function 生成报告(数据: 报告): string {
+	const 模板 = readFileSync(new URL("./report.html", import.meta.url), "utf8");
+	return 模板
+		.replace('"{{data}}"', () =>
+			JSON.stringify(数据).replaceAll("<", "\\u003c"),
+		)
+		.replace('"{{palette}}"', () => JSON.stringify(报告配色))
+		.replace('"{{split-palette}}"', () => JSON.stringify(基本拆分配色));
+}
+
+function 生成基本拆分分页图(
+	数据: 报告,
+	部件排序键: readonly { id: string; 笔画名称: readonly 笔画名称[] }[],
+): string {
+	const 页宽 = 794;
+	const 页高 = 1122;
+	const 边距 = 28;
+	const 间距 = 5;
+	const 列数 = 6;
+	const 栏宽 = (页宽 - 边距 * 2 - 间距 * (列数 - 1)) / 列数;
+	const 部件大小 = 46;
+	const 字根大小 = 18;
+	const 根格宽 = 21;
+	const 根格高 = 21;
+	const 每行根数 = 3;
+	const 内容顶 = 26;
+	const 内容底 = 页高 - 28;
+	const 区标题高 = 26;
+	const 笔画顺位 = new Map(Object.keys(默认分类器).map((名, i) => [名, i]));
+	const 起笔名称 = ["横", "竖", "撇", "点", "折"];
+	const 转义 = (值: string) =>
+		值
+			.replaceAll("&", "&amp;")
+			.replaceAll("<", "&lt;")
+			.replaceAll(">", "&gt;")
+			.replaceAll('"', "&quot;");
+	const 图形 = (
+		横: number,
+		纵: number,
+		大小: number,
+		笔画: string[],
+		色: string[],
+	) =>
+		`<g transform="translate(${横} ${纵}) scale(${大小 / 100})" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">\n${笔画.map((径, i) => `<path d="${转义(径)}" stroke="${色[i]}"/>`).join("")}</g>`;
+	const 部件图解 = (项: 报告字形, 高: number, 字根图: 报告["字根图"]) => {
+		const 笔画色 = 项.paths.map(() => "#a4aab3");
+		const 根区高 = Math.ceil(项.完整拆分.length / 每行根数) * 根格高;
+		const 根区顶 = (高 - 根区高) / 2;
+		const 根格 = 项.完整拆分
+			.map((根, i) => {
+				const 色 = 基本拆分配色[i % 基本拆分配色.length];
+				for (const 笔 of 根.笔画) 笔画色[笔] = 色;
+				const 径 = 字根图[根.名称];
+				if (!径) throw Error(`基本拆分 PDF 缺少字根图形：${项.id} ${根.名称}`);
+				const 横 = 部件大小 + 6 + (i % 每行根数) * 根格宽;
+				const 纵 =
+					根区顶 + Math.floor(i / 每行根数) * 根格高 + (根格高 - 字根大小) / 2;
+				return 图形(
+					横,
+					纵,
+					字根大小,
+					径,
+					径.map(() => 色),
+				);
+			})
+			.join("");
+		return `${图形(0, (高 - 部件大小) / 2, 部件大小, 项.paths, 笔画色)}${根格}`;
+	};
+
+	const 字形 = new Map(数据.字形.map((项) => [项.id, 项]));
+	type 部件项 = (typeof 部件排序键)[number] & { 字形: 报告字形 };
+	const 部件区 = 起笔名称.map((): 部件项[] => []);
+	for (const 键 of 部件排序键) {
+		const 项 = 字形.get(键.id);
+		if (!项) throw Error(`基本拆分 PDF 缺少部件：${键.id}`);
+		if (项.完整拆分.length <= 1) continue;
+		const 起笔 = 默认分类器[键.笔画名称[0]];
+		if (!起笔) throw Error(`基本拆分 PDF 缺少首笔类别：${键.id}`);
+		部件区[起笔 - 1].push({ ...键, 字形: 项 });
+	}
+	const 页面: string[][] = [[]];
+	let 纵 = 内容顶;
+	for (const [区号, 区] of 部件区.entries()) {
+		区.sort((甲, 乙) => 比较笔画顺序(甲, 乙, 笔画顺位));
+		for (let 起点 = 0; 起点 < 区.length; 起点 += 列数) {
+			const 行 = 区.slice(起点, 起点 + 列数).map((项) => 项.字形);
+			const 最大根数 = Math.max(...行.map((项) => 项.完整拆分.length));
+			const 高 =
+				Math.max(部件大小, Math.ceil(最大根数 / 每行根数) * 根格高) + 5;
+			const 首行 = 起点 === 0;
+			if (纵 + 高 + (首行 ? 区标题高 : 0) > 内容底) {
+				页面.push([]);
+				纵 = 内容顶;
+			}
+			const 本页 = 页面[页面.length - 1];
+			if (首行) {
+				本页.push(
+					`<text x="${边距}" y="${纵 + 15}" font-size="14" font-weight="600" fill="#26394a">${起笔名称[区号]}起笔</text>`,
+				);
+				纵 += 区标题高;
+			}
+			for (const [列, 项] of 行.entries()) {
+				const 横 = 边距 + 列 * (栏宽 + 间距);
+				本页.push(
+					`<g id="split-${转义(项.id)}" transform="translate(${横} ${纵})">${部件图解(项, 高, 数据.字根图)}</g>`,
+				);
+			}
+			纵 += 高 + 间距;
+		}
+	}
+	const 页序 = (i: number) => i * (页高 + 12);
+	const 页标记 = 页面
+		.map(
+			(_, i) =>
+				`<inkscape:page id="page-${i + 1}" x="0" y="${页序(i)}" width="${页宽}" height="${页高}"/>`,
+		)
+		.join("\n");
+	const 内容 = 页面
+		.map(
+			(片段, i) =>
+				`<g transform="translate(0 ${页序(i)})">${片段.join("\n")}</g>`,
+		)
+		.join("\n");
+	return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="210mm" height="297mm" viewBox="0 0 ${页宽} ${页高}">
+<sodipodi:namedview id="view">${页标记}</sodipodi:namedview>
+<g font-family="PingFang SC, Noto Sans CJK SC, Source Han Sans SC, sans-serif">${内容}</g>
+</svg>\n`;
 }

@@ -3,9 +3,12 @@
 	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
 	"files": {
 		"includes": [
-			"src/**/*.ts",
-			"src/**/*.json",
-			"src/**/*.html",
+			"feihua/**/*.ts",
+			"feihua/**/*.json",
+			"feihua/**/*.html",
+			"qingyun/**/*.ts",
+			"snow2/**/*.ts",
+			"snow4/**/*.ts",
 			"scripts/**/*.ts",
 			"*.json"
 		]
@@ -22,7 +25,7 @@
 			"formatter": { "indentStyle": "space", "indentWidth": 2 }
 		},
 		{
-			"includes": ["src/feihua/units.json"],
+			"includes": ["feihua/units.json"],
 			"formatter": { "indentStyle": "space", "indentWidth": 2 },
 			"json": { "formatter": { "expand": "always" } }
 		}

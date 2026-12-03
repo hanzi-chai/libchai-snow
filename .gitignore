@@ -1,11 +1,10 @@
 node_modules
-target/
-Cargo.lock
+/target/
 output/
 output-*
 *.txt
 *.yaml
-!src/feihua/*.yaml
+!feihua/*.yaml
 .DS_Store
 *.json
 *.html
@@ -14,12 +13,12 @@ output-*
 *.png
 
 # 飞花人工维护标注；其他JSON仍为生成文件。
-!/src/feihua/units.json
+!/feihua/units.json
 !/biome.json
 !/package.json
 !/package-lock.json
 !/tsconfig.json
 
 # 飞花报告源码模板；生成报告统一写入 output/feihua/。
-!/src/feihua/report.html
-!/src/feihua/inspection.html
+!/feihua/report.html
+!/feihua/inspection.html
