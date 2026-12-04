@@ -29,14 +29,21 @@ import {
 } from "hanzi-chai";
 import { dump } from "js-yaml";
 import {
-	准备飞花,
-	查重排,
+	定位笔画 as 定位,
 	比较笔画顺序,
 	确保存在,
 	笔形签名,
-	重排特征,
-} from "./prepare.ts";
-import { analyzeSolution, applyDecisionToMapping, loadData } from "./score.ts";
+	type 笔画节点 as 节点,
+	路径标签,
+	转义XML,
+} from "../scripts/glyphs.ts";
+import { 准备飞花, 查重排, 重排特征 } from "./prepare.ts";
+import {
+	analyzeSolution,
+	applyDecisionToMapping,
+	loadData,
+	默认码长系数,
+} from "./score.ts";
 
 const 报告配色 = {
 	initial: "#526077",
@@ -97,7 +104,16 @@ if (!评分解析.ok) throw Error(`快照校验失败：${评分解析.error}`);
 const { analysis } = 评分解析;
 // 从当前方案配置重建展示元数据（字形笔画、分部、词典等），并核对与 input.json 一致。
 const { 输入: 当前输入, 展示: 输入 } = 准备飞花(false);
-if (JSON.stringify(当前输入) !== 输入字节.toString("utf8")) {
+const 冻结输入 = JSON.parse(输入字节.toString("utf8"));
+const 待核对 =
+	冻结输入.version === 5
+		? {
+				...当前输入,
+				version: 5,
+				chars: 当前输入.chars.map(({ frequency: _, ...字 }) => 字),
+			}
+		: 当前输入;
+if (JSON.stringify(待核对) !== JSON.stringify(冻结输入)) {
 	throw Error("input.json 与当前方案配置不一致，请重新运行 prepare.ts");
 }
 const 小集合预算 = Number(参数.get("--b-budget") ?? "50");
@@ -107,10 +123,16 @@ const 超小 = Math.max(0, analysis.小集合组数 - 小集合预算);
 const 超补 = Math.max(0, analysis.补集合例外组数 - 补集合预算);
 const 导出指标 = {
 	重码: analysis.重码,
+	字频序加权选重率: analysis.字频序加权选重率,
+	字频加权选重率: analysis.字频加权选重率,
+	平均码长: analysis.平均码长,
 	小集合组数: analysis.小集合组数,
 	小集合根数: analysis.小集合根数,
 	补集合例外组数: analysis.补集合例外组数,
-	分数: analysis.重码 + 预算惩罚 * (超小 * 超小 + 超补 * 超补),
+	分数:
+		analysis.字频序加权选重率 +
+		默认码长系数 * analysis.平均码长 +
+		预算惩罚 * (超小 * 超小 + 超补 * 超补),
 };
 const 导出配置 = structuredClone(输入.配置);
 const 导出表 = 确保存在(导出配置.form, "缺少 form");
@@ -127,6 +149,16 @@ const 导出拆分 = 输入.部件.map((件, i) => ({
 	重复: analysis.决策.重复[i],
 }));
 const 导出码表 = `${analysis.码表行.map(([字序号, 码]) => `${输入.字[字序号].字}\t${码}`).join("\n")}\n`;
+const 简码表 = new Map<string, Map<string, string>>();
+const 简码文本 = analysis.简码行
+	.map(([字序号, 全码, 简码]) => {
+		const { 字 } = 输入.字[字序号];
+		const 字码 = 简码表.get(字) ?? new Map<string, string>();
+		字码.set(全码, 简码);
+		简码表.set(字, 字码);
+		return `${字}\t${简码}\n`;
+	})
+	.join("");
 writeFileSync(resolve(编码目录, "config.yaml"), dump(导出配置), "utf8");
 writeFileSync(
 	resolve(编码目录, "splits.json"),
@@ -337,21 +369,6 @@ for (const 行 of readFileSync(resolve(编码目录, "code.txt"), "utf8")
 	权威码.set(字, 集);
 }
 
-type 节点 = { 形: 字形; 笔画: number[]; 子项: 节点[] };
-function 定位(形: 字形, 笔画: number[]): 节点 {
-	if (是部件(形)) return { 形, 笔画, 子项: [] };
-	const 子笔 = 形.部分列表.map((子) =>
-		Array<number>(子.图形盒子.获取笔画列表().length).fill(-1),
-	);
-	let 位 = 0;
-	for (const 块 of 形.笔画列表) {
-		const 映射 = 子笔[块.index];
-		for (let i = 块.from ?? 0; i <= (块.to ?? 映射.length - 1); i++)
-			映射[i] = 确保存在(笔画[位++], "复合体笔序超出字形");
-	}
-	if (位 !== 笔画.length) throw Error("复合体笔序不完整");
-	return { 形, 笔画, 子项: 形.部分列表.map((子, i) => 定位(子, 子笔[i])) };
-}
 function 显示笔序(分析: 节点, 显示: 节点): number[] {
 	const 对应 = Array<number>(分析.笔画.length).fill(-1);
 	const 已用 = new Set<number>();
@@ -627,17 +644,9 @@ for (const [字, 码集] of 权威码) {
 	}
 }
 for (const [码, 同组] of 重码表) if (同组.length < 2) 重码表.delete(码);
-const 指标 = JSON.parse(
-	readFileSync(resolve(编码目录, "分析.json"), "utf8"),
-) as {
-	重码: number;
-	小集合组数: number;
-	补集合例外组数: number;
-	分数: number;
-};
 if (
 	[...重码表.values()].reduce((和, 同组) => 和 + 同组.length - 1, 0) !==
-	指标.重码
+	导出指标.重码
 )
 	throw Error("报告的重码统计与独立评分不一致");
 const 报告字形表: 报告字形[] = [];
@@ -679,6 +688,7 @@ for (const id of [...目标字形].sort(
 		});
 		for (const 行 of rows) {
 			const 编码 = 行.elements.map((项) => 项.key).join("");
+			const 简码 = 主字.includes(字) ? 简码表.get(字)?.get(编码) : undefined;
 			const 同组 = 主字.includes(字) ? (重码表.get(编码) ?? []) : [];
 			if (同组.length) {
 				const 组 = 重码元素.get(编码) ?? {
@@ -701,6 +711,7 @@ for (const id of [...目标字形].sort(
 				字,
 				拼音: 行.pinyin,
 				编码,
+				简码,
 				元素: 行.elements.map(({ label, name, key, colorRole }) => ({
 					label,
 					name,
@@ -786,7 +797,7 @@ const 部件顺序 = 部件排序键.sort(比较笔画顺序).map(({ id }) => id
 const 报告数据: 报告 = {
 	版本: 1 as const,
 	来源: 当前快照路径,
-	指标,
+	指标: 导出指标,
 	统计: {
 		minimal字数: 权威码.size,
 		字声母数: [...权威码.values()].reduce((和, 集) => 和 + 集.size, 0),
@@ -822,7 +833,7 @@ const 小鱼数据 = {
 	version: 2,
 	name: "冰雪飞花 beta",
 	source: 当前快照路径,
-	metrics: 指标,
+	metrics: 导出指标,
 	characters,
 };
 const 字根产物 = 生成字根图();
@@ -831,6 +842,7 @@ writeFileSync(`${拆分页图}.svg`, 生成基本拆分分页图(报告数据, �
 const 产物: Record<string, string | Buffer> = {
 	"input.json": 输入字节,
 	"solution.json": 快照字节,
+	"short-code.txt": 简码文本,
 	"feihua-beta.json": JSON.stringify(小鱼数据),
 	"report.json": JSON.stringify(报告数据),
 	"report.html": 生成报告(报告数据),
@@ -900,18 +912,7 @@ function 生成字根图() {
 		灰: { 字: "#626b76", 底: "#f4f5f6", 边: "#d0d4d9" },
 		无理: "#c83e49",
 	};
-	const 逃逸 = (文本: string) =>
-		文本.replace(
-			/[&<>"']/g,
-			(字) =>
-				({
-					"&": "&amp;",
-					"<": "&lt;",
-					">": "&gt;",
-					'"': "&quot;",
-					"'": "&apos;",
-				})[字] ?? 字,
-		);
+	const 逃逸 = 转义XML;
 
 	// 士、囗、雨、竹即使没有直接取码，也在图中显示。
 	const 白名单 = new Set([
@@ -999,8 +1000,8 @@ function 生成字根图() {
 	const 启用组 = [...分组.values()];
 	if (
 		启用组.filter((组) => 键序[0].toLowerCase().includes(组.键)).length !==
-			指标.小集合组数 ||
-		启用组.filter((组) => 组.无理).length !== 指标.补集合例外组数
+			导出指标.小集合组数 ||
+		启用组.filter((组) => 组.无理).length !== 导出指标.补集合例外组数
 	)
 		throw Error("启用字根的组数与优化指标不一致");
 	const 同笔图例 = new Map<string, string[]>();
@@ -1124,7 +1125,7 @@ function 生成字根图() {
 				路径 = 生成笔画路径(形.图形盒子.获取笔画列表());
 			}
 			片段.push(
-				`<svg x="${横 + 序 * 字距}" y="${顶}" width="${大小}" height="${大小}" viewBox="0 0 100 100">${路径.map((径) => `<path d="${逃逸(径)}"/>`).join("")}</svg>`,
+				`<svg x="${横 + 序 * 字距}" y="${顶}" width="${大小}" height="${大小}" viewBox="0 0 100 100">${路径标签(路径)}</svg>`,
 			);
 		}
 		片段.push("</g>");
@@ -1203,9 +1204,7 @@ function 生成字根图() {
 					const 字横 = 横 + 正文左距 + (格号 % 每行根数) * 格距;
 					const 字纵 = 纵 + 正文顶距 + Math.floor(格号 / 每行根数) * 格距;
 					片段.push(
-						`<svg data-root="${名称}" x="${字横}" y="${字纵}" width="${字号}" height="${字号}" viewBox="0 0 100 100"><g fill="none" stroke="${组.无理 ? 配色.无理 : 色.字}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">${路径
-							.map((径) => `<path d="${逃逸(径)}"/>`)
-							.join("")}</g></svg>`,
+						`<svg data-root="${名称}" x="${字横}" y="${字纵}" width="${字号}" height="${字号}" viewBox="0 0 100 100"><g fill="none" stroke="${组.无理 ? 配色.无理 : 色.字}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">${路径标签(路径)}</g></svg>`,
 					);
 				}
 				片段.push("</g>");
@@ -1348,6 +1347,7 @@ type 报告字形 = {
 		字: string;
 		拼音: string;
 		编码: string;
+		简码?: string;
 		元素: 报告元素[];
 		重码同组: string[];
 	}[];
@@ -1355,12 +1355,7 @@ type 报告字形 = {
 type 报告 = {
 	版本: 1;
 	来源: string;
-	指标: {
-		重码: number;
-		小集合组数: number;
-		补集合例外组数: number;
-		分数: number;
-	};
+	指标: typeof 导出指标;
 	统计: {
 		minimal字数: number;
 		字声母数: number;

@@ -18,7 +18,6 @@ import {
 	type 字形拼写运算,
 	字集过滤查找表,
 	应用拼写运算,
-	拓扑,
 	是部件,
 	格式化字形ID,
 	type 模式,
@@ -35,6 +34,9 @@ import {
 	默认退化配置,
 } from "hanzi-chai";
 import { load } from "js-yaml";
+import { 比较笔画顺序, 确保存在, 笔形签名 } from "../scripts/glyphs.ts";
+
+export { 比较笔画顺序, 确保存在, 笔形签名 } from "../scripts/glyphs.ts";
 
 const 小集合 = "aoeiuv;/";
 const 补集合 = "bpmfdtnlgkhjqxzcsryw,.";
@@ -46,29 +48,6 @@ const 意符优先字 =
 const 根名 = (id: number) => `字形-${格式化字形ID(id)}`;
 const 相同 = (a: unknown, b: unknown) =>
 	JSON.stringify(a) === JSON.stringify(b);
-
-export function 确保存在<T>(值: T | undefined | null, 说明: string): T {
-	if (值 === undefined || 值 === null) throw Error(说明);
-	return 值;
-}
-
-export function 比较笔画顺序(
-	甲: { id: string; 笔画名称: readonly string[] },
-	乙: { id: string; 笔画名称: readonly string[] },
-	笔画顺位?: ReadonlyMap<string, number>,
-): number {
-	if (甲.笔画名称.length !== 乙.笔画名称.length)
-		return 甲.笔画名称.length - 乙.笔画名称.length;
-	for (let i = 0; i < 甲.笔画名称.length; i++) {
-		const [a, b] = [甲.笔画名称[i], 乙.笔画名称[i]];
-		if (a !== b)
-			return (
-				(笔画顺位?.get(a) ?? Infinity) - (笔画顺位?.get(b) ?? Infinity) ||
-				(a < b ? -1 : 1)
-			);
-	}
-	return 甲.id.localeCompare(乙.id);
-}
 
 // ============================================================================
 // 方案手写配置（原 config.ts）
@@ -589,11 +568,12 @@ export type 求解部件 = { candidates: number[][]; splits: number[][] };
 export type 求解来源 = ["root", number] | ["component", number, number];
 export type 求解字 = {
 	initials: string[];
+	frequency: number;
 	whole?: number;
 	sources?: 求解来源[];
 };
 export type 飞花输入 = {
-	version: 5;
+	version: 6;
 	merge_order: number[];
 	zero_initial: number | null;
 	same_stroke_roots: [number, number, number] | null;
@@ -610,14 +590,6 @@ export type 飞花展示数据 = {
 	复合体: 分部[];
 	字: 字输入[];
 };
-
-export function 笔形签名(件: 部件, 索引: number[]): string {
-	const 笔形 = 索引.map((i) => 件.笔画列表[i]);
-	const 笔名 = 笔形.map((p) => 默认退化配置.feature?.[p.feature] ?? p.feature);
-	const 矩阵 = 索引.map((i) => 索引.map((j) => 件.拓扑.新关系矩阵[i][j]));
-	const 划分 = 拓扑.划分连通子图(矩阵);
-	return JSON.stringify([笔名, 矩阵, 划分, 拓扑.计算子图关系(划分, 笔形)]);
-}
 
 export function 重排特征(件: 部件) {
 	const { 新关系矩阵, 划分, 子图关系矩阵 } = 件.拓扑;
@@ -1466,9 +1438,11 @@ export function 准备飞花(写出 = true): { 输入: 飞花输入; 展示: 飞
 		};
 	});
 	const 字音 = new Map<string, Set<string>>();
+	const 字频 = new Map<string, number>();
 	for (const 条 of 词典) {
-		if ([...条.词].length !== 1 || 条.拼音.length !== 1 || !条.拼音[0].trim())
-			continue;
+		if ([...条.词].length !== 1) continue;
+		字频.set(条.词, (字频.get(条.词) ?? 0) + 条.频率);
+		if (条.拼音.length !== 1 || !条.拼音[0].trim()) continue;
 		const 声 = 应用拼写运算(声规则, 条.拼音[0].trim());
 		const 键 = 确保存在(初始映射[`声-${声}`], `未知声母：${声}`);
 		const 集 = 字音.get(条.词) ?? new Set<string>();
@@ -1482,7 +1456,7 @@ export function 准备飞花(写出 = true): { 输入: 飞花输入; 展示: 飞
 		所有候选.map(({ 件 }) => 件),
 	);
 
-	// 组装极简版本 5 求解输入（全英文字段）
+	// 组装求解输入（全英文字段）
 	const 键域映射: Record<keyof typeof 键域, 英文键域> = {
 		小集合: "small",
 		补集合: "complement",
@@ -1539,7 +1513,7 @@ export function 准备飞花(写出 = true): { 输入: 飞花输入; 展示: 飞
 
 	const 部件索引 = new Map(部件输入列表.map((件, i) => [件.id, i]));
 	const 输入: 飞花输入 = {
-		version: 5,
+		version: 6,
 		merge_order: 拓扑顺序,
 		zero_initial: 零声母,
 		same_stroke_roots: [
@@ -1556,8 +1530,9 @@ export function 准备飞花(写出 = true): { 输入: 飞花输入; 展示: 飞
 			splits: 件.拆分,
 		})),
 		chars: 字列表.map((字) => {
+			const 字项 = { initials: 字.声母, frequency: 字频.get(字.字) ?? 0 };
 			const 件 = 部件索引.get(字.字形);
-			if (件 !== undefined) return { initials: 字.声母, whole: 件 };
+			if (件 !== undefined) return { ...字项, whole: 件 };
 			const 形 = 确保存在(冻结.get(字.字形), `缺少冻结分部：${字.字}`);
 			const sources: 求解来源[] = [
 				"字根" in 形.正根
@@ -1575,7 +1550,7 @@ export function 准备飞花(写出 = true): { 输入: 飞花输入; 展示: 飞
 						确保存在(部件索引.get(req.部件), "未知余根部件"),
 						off,
 					]);
-			return { initials: 字.声母, sources };
+			return { ...字项, sources };
 		}),
 	};
 

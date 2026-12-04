@@ -1,11 +1,13 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as 飞花 from "../feihua/score.ts";
 import * as 清韵 from "../qingyun/score.ts";
 import * as 二拼 from "../snow2/score.ts";
 import * as 四拼 from "../snow4/score.ts";
 
 const 方案表 = new Map([
+	["feihua", { 标题: "冰雪飞花", 加载: 飞花.loadData }],
 	["snow2", { 标题: "冰雪二拼", 加载: 二拼.loadData }],
 	["qingyun", { 标题: "冰雪清韵", 加载: 清韵.loadData }],
 	["snow4", { 标题: "冰雪四拼手机键位", 加载: 四拼.loadData }],
@@ -15,7 +17,7 @@ const [名称, 数据目录, 目标目录] = process.argv.slice(2);
 const 方案 = 方案表.get(名称);
 if (!方案 || !数据目录 || process.argv.length > 5) {
 	console.error(
-		"用法：bun scripts/prepare-evolve.ts <snow2|qingyun|snow4> <含 input.json 的目录> [框架问题目录]",
+		"用法：bun scripts/prepare-evolve.ts <feihua|snow2|qingyun|snow4> <含 input.json 的目录> [框架问题目录]",
 	);
 	process.exit(2);
 }

@@ -1,7 +1,7 @@
 /**
  * 冰雪飞花（feihua）纯净客观评分模块：
  * 仅负责加载只读问题数据（input.json）、核验解文件（solution.json）的全部硬约束，
- * 并从头独立重算精确重码数与预算统计；零外部依赖，预算上限固定写死防止绕过。
+ * 并从头独立重算简码、选重、码长与预算统计。
  */
 
 import { readFileSync, statSync } from "node:fs";
@@ -15,6 +15,7 @@ export const 无根 = 0xffffffff;
 export const B_GROUP_LIMIT = 50;
 export const B_ROOT_LIMIT = 150;
 export const COMPLEMENT_GROUP_LIMIT = 30;
+export const 默认码长系数 = 0.006;
 
 export interface SolutionScoreResult {
 	valid: boolean;
@@ -51,6 +52,11 @@ interface 字数据 {
 	字序号: number;
 	声: number;
 	同字声键: number;
+	声母数: number;
+	有零声母: boolean;
+	频序: number;
+	频序权重: number;
+	字频: number;
 	来源: [来源, 来源, 来源];
 	整字: number | null;
 }
@@ -83,12 +89,50 @@ export interface FeihuaAnalysis {
 	决策: FeihuaDecision;
 	键: Uint8Array;
 	重码: number;
+	字频序加权选重率: number;
+	字频加权选重率: number;
+	平均码长: number;
 	小集合组数: number;
 	小集合根数: number;
 	补集合例外组数: number;
 	唯一码数: number;
 	有效条目数: number;
 	码表行: Array<[number, string]>;
+	简码行: Array<[number, string, string]>;
+}
+
+export function 取条目权重(数据: FeihuaData, 零声键: number) {
+	const 字频 = new Float64Array(数据.字.length);
+	const 频序 = new Float64Array(数据.字.length);
+	for (const [i, 字] of 数据.字.entries()) {
+		const 合并零声母 = 字.有零声母 && (字.同字声键 & (1 << 零声键)) !== 0;
+		const 数量 = 字.声母数 - Number(合并零声母);
+		字频[i] = 字.字频 / 数量;
+		频序[i] = 字.频序权重 / 数量;
+	}
+	return { 字频, 频序 };
+}
+
+export function 拼全码(声: number, 形: number) {
+	let 码 = 声;
+	let 偏移 = 5;
+	for (; 形 !== 0; 形 >>>= 5) {
+		const 键 = 形 & 31;
+		if (键 === 0) continue;
+		码 |= 键 << 偏移;
+		偏移 += 5;
+	}
+	return 码;
+}
+
+export function 码长(码: number) {
+	return Math.ceil((32 - Math.clz32(码)) / 5);
+}
+
+function 码字符串(码: number) {
+	let 文本 = "";
+	for (; 码 !== 0; 码 >>>= 5) 文本 += 键表[(码 & 31) - 1];
+	return 文本;
 }
 
 export function 是小集合(键: number): boolean {
@@ -184,7 +228,7 @@ export function 冲突相容(
 	return true;
 }
 
-/** 加载极简版本 5 问题数据（可传 input.json 路径或包含 input.json 的目录路径） */
+/** 加载冻结输入（可传 input.json 路径或包含 input.json 的目录路径） */
 export function loadData(inputPathOrDir: string): FeihuaData {
 	const 路径 = statSync(inputPathOrDir).isDirectory()
 		? join(inputPathOrDir, "input.json")
@@ -203,14 +247,13 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 		components: Array<{ candidates: number[][]; splits: number[][] }>;
 		chars: Array<{
 			initials: string[];
+			frequency?: number;
 			whole?: number;
 			sources?: Array<["root", number] | ["component", number, number]>;
 		}>;
 	};
-	if (原始.version !== 5) {
-		throw Error(
-			`输入版本必须为 5，当前为 ${原始.version}，请重新运行 prepare.ts`,
-		);
+	if (原始.version !== 5 && 原始.version !== 6) {
+		throw Error(`不支持输入版本 ${原始.version}，请重新运行 prepare.ts`);
 	}
 	const 是索引 = (i: number, 长度: number) =>
 		Number.isInteger(i) && i >= 0 && i < 长度;
@@ -303,6 +346,27 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 		原始.local_constraints,
 	);
 
+	const 频数 = 原始.chars.map(({ frequency }, i) => {
+		if (原始.version === 5) return 1;
+		if (
+			typeof frequency !== "number" ||
+			!Number.isFinite(frequency) ||
+			frequency < 0
+		)
+			throw Error(`字 #${i} 的频数必须是非负有限数`);
+		return frequency;
+	});
+	const 总频数 = 频数.reduce((和, 频) => 和 + 频, 0);
+	if (!Number.isFinite(总频数) || 总频数 <= 0)
+		throw Error("字频总和必须为有限正数");
+	const 频序 = new Uint32Array(频数.length);
+	const 排序 = 频数
+		.map((_, i) => i)
+		.sort((甲, 乙) => 频数[乙] - 频数[甲] || 甲 - 乙);
+	for (const [i, 字] of 排序.entries()) 频序[字] = i + 1;
+	const 原频序权重 = Float64Array.from(频序, (i) => Math.exp(-i / 1500));
+	const 频序总权重 = 原频序权重.reduce((和, 权重) => 和 + 权重, 0);
+
 	const 字列表: 字数据[] = [];
 	for (let 字序号 = 0; 字序号 < 原始.chars.length; 字序号++) {
 		const 字 = 原始.chars[字序号];
@@ -334,9 +398,10 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 						: { 类别: "部件", 部件: 项[1], 偏移: 项[2] };
 			}
 		}
+		const 声母 = new Set(字.initials);
 		let 固定声键 = 0;
-		if (!字.initials.length) throw Error(`字 #${字序号} 缺少声母`);
-		for (const 声 of 字.initials) {
+		if (!声母.size) throw Error(`字 #${字序号} 缺少声母`);
+		for (const 声 of 声母) {
 			if (声 === "0") {
 				if (原始.zero_initial === null) throw Error("缺少零声母决策");
 			} else {
@@ -345,11 +410,16 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 				固定声键 |= 1 << 键;
 			}
 		}
-		for (const 声 of 字.initials) {
+		for (const 声 of 声母) {
 			字列表.push({
 				字序号,
 				声: 声 === "0" ? 0 : 键号(声),
 				同字声键: 固定声键,
+				声母数: 声母.size,
+				有零声母: 声母.has("0"),
+				频序: 频序[字序号],
+				频序权重: 原频序权重[字序号] / 频序总权重,
+				字频: 频数[字序号] / 总频数,
 				来源: 来源表,
 				整字,
 			});
@@ -425,6 +495,10 @@ export function analyzeSolution(
 	if (typeof 选根 === "string") return { ok: false, error: 选根 };
 	const 重复 = 检查整数数组(目标.repeats, data.部件.length, "repeats");
 	if (typeof 重复 === "string") return { ok: false, error: 重复 };
+	const 简长 = Object.hasOwn(目标, "short_lengths")
+		? 检查整数数组(目标.short_lengths, data.字.length, "short_lengths")
+		: new Array<number>(data.字.length).fill(0);
+	if (typeof 简长 === "string") return { ok: false, error: 简长 };
 
 	let 小集合组数 = 0;
 	let 补集合例外组数 = 0;
@@ -514,16 +588,17 @@ export function analyzeSolution(
 		];
 	}
 
-	const 码计数 = new Map<number, number>();
+	const 全码首选 = new Map<number, number>();
+	const 全码 = new Uint32Array(data.字.length);
 	const 码表行: Array<[number, string]> = [];
-	let 重码 = 0;
 	let 有效条目数 = 0;
 
-	for (const 字 of data.字) {
+	for (const [i, 字] of data.字.entries()) {
 		let 声 = 字.声;
 		if (声 === 0) {
 			if (data.零声母 === null) return { ok: false, error: "缺少零声母决策" };
 			声 = 键[data.零声母];
+			if (声 === 0) return { ok: false, error: "零声母必须落键" };
 			if ((字.同字声键 & (1 << 声)) !== 0) continue;
 		}
 		let c0 = 0;
@@ -549,17 +624,46 @@ export function analyzeSolution(
 			c1 = 取(字.来源[1]);
 			c2 = 取(字.来源[2]);
 		}
-		const 编码 = 声 | (c0 << 5) | (c1 << 10) | (c2 << 15);
-		const 原计数 = 码计数.get(编码) ?? 0;
-		if (原计数 > 0) 重码++;
-		码计数.set(编码, 原计数 + 1);
+		const 编码 = 拼全码(声, c0 | (c1 << 5) | (c2 << 10));
+		全码[i] = 编码;
+		const 首选 = 全码首选.get(编码);
+		if (首选 === undefined || 字.频序 < data.字[首选].频序)
+			全码首选.set(编码, i);
 		有效条目数++;
+		码表行.push([字.字序号, 码字符串(编码)]);
+	}
 
-		let 文本码 = 键表[声 - 1];
-		if (c0 !== 0) 文本码 += 键表[c0 - 1];
-		if (c1 !== 0) 文本码 += 键表[c1 - 1];
-		if (c2 !== 0) 文本码 += 键表[c2 - 1];
-		码表行.push([字.字序号, 文本码]);
+	const 简码集 = new Set<number>();
+	const 简码行: FeihuaAnalysis["简码行"] = [];
+	const 权重 = 取条目权重(data, data.零声母 === null ? 0 : 键[data.零声母]);
+	let 字频序加权选重率 = 0;
+	let 字频加权选重率 = 0;
+	let 平均码长 = 0;
+	for (const [i, 字] of data.字.entries()) {
+		const 码 = 全码[i];
+		const 全长 = 码长(码);
+		const 长 = 简长[i];
+		if (长 !== 0) {
+			if (长 > 3 || 长 >= 全长)
+				return {
+					ok: false,
+					error: `short_lengths[${i}] 必须为 0 或严格短于全码的 1–3`,
+				};
+			const 简码 = 码 & ((1 << (5 * 长)) - 1);
+			if (全码首选.has(简码) || 简码集.has(简码))
+				return {
+					ok: false,
+					error: `short_lengths[${i}] 的简码 ${码字符串(简码)} 与全码或另一简码冲突`,
+				};
+			简码集.add(简码);
+			简码行.push([字.字序号, 码字符串(码), 码字符串(简码)]);
+		}
+		if (!码) continue;
+		平均码长 += 权重.字频[i] * (长 || 全长);
+		if (全码首选.get(码) !== i) {
+			字频序加权选重率 += 权重.频序[i];
+			字频加权选重率 += 权重.字频[i];
+		}
 	}
 
 	return {
@@ -567,13 +671,17 @@ export function analyzeSolution(
 		analysis: {
 			决策: { 安排, 拆分, 选根, 重复 },
 			键,
-			重码,
+			重码: 有效条目数 - 全码首选.size,
+			字频序加权选重率,
+			字频加权选重率,
+			平均码长,
 			小集合组数,
 			小集合根数,
 			补集合例外组数,
-			唯一码数: 码计数.size,
+			唯一码数: 全码首选.size,
 			有效条目数,
 			码表行,
+			简码行,
 		},
 	};
 }
@@ -589,6 +697,9 @@ export function evaluateSolution(
 
 	const metrics: Record<string, number> = {
 		total_collisions: analysis.重码,
+		rank_weighted_collision_rate: analysis.字频序加权选重率,
+		frequency_weighted_collision_rate: analysis.字频加权选重率,
+		average_code_length: analysis.平均码长,
 		b_groups: analysis.小集合组数,
 		b_roots: analysis.小集合根数,
 		complement_groups: analysis.补集合例外组数,
@@ -618,7 +729,7 @@ export function evaluateSolution(
 
 	return {
 		valid: true,
-		objective: analysis.重码,
+		objective: analysis.字频序加权选重率 + 默认码长系数 * analysis.平均码长,
 		metrics,
 	};
 }

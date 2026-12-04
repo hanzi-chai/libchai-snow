@@ -105,13 +105,14 @@ function 字卡片(项,成员){
  const 行=行集.map(行=>{
   const 读音=成员?行.拼音:[行.字,行.拼音].filter(Boolean).join(' · ');
   const 编码=成员?'':`<span class="code">${转义(行.编码)}</span>`;
+  const 简码=行.简码?`<span class="code">简 ${转义(行.简码)}</span>`:'';
   const 同码=!成员&&行.重码同组.length?`<span class="duplicate">同码：${转义(行.重码同组.filter(字=>字!==行.字).join('、'))}</span>`:'';
   const 元素=行.元素.map(素=>{
    const 色=颜色[素.colorRole]||'#526077';
    const 形=素.colorRole==='initial'?转义(素.name):图标(素.name,色);
    return `<span class="element" style="color:${色}"><small>${转义(素.label)}</small>${形}<b>${转义(素.key)}</b></span>`;
   }).join('');
-  return `<div class="code-row"><div class="pronunciation"><span>${转义(读音)}</span>${编码}${同码}</div><div class="elements">${元素}</div></div>`;
+  return `<div class="code-row"><div class="pronunciation"><span>${转义(读音)}</span>${编码}${简码}${同码}</div><div class="elements">${元素}</div></div>`;
  }).join('');
  const 分部=项.类别==='部件'?`<a href="#components/${项.id}">看基本拆分 →</a>`:项.分部.map(子=>`<a class="${子.正部?'positive':''}" href="#${部件索引.has(子.id)?'components':'characters'}/${子.id}" title="字形-${子.id}">${转义(名称(子.id))}${子.正部?' · 正部':''}</a>`).join('');
  const 标题=成员?`<h3>${转义(成员.字)}</h3>`:`<h2>${转义(名称(项.id))}</h2>`;
@@ -132,7 +133,7 @@ const 状态={characters:{词:'',页:0,重码:false,精简:false,差异:'all',�
 let 当前='characters';
 const 搜索=new Map(数据.字形.map(项=>{
  const 字形=[项.id,项.名称,...项.别名,...项.完整拆分.map(根=>根.名称),...项.roots.map(根=>根.name)].join(' ').toLowerCase();
- return [项.id,{字形,全部:[字形,...项.行.map(行=>行.编码)].join(' ').toLowerCase()}];
+ return [项.id,{字形,全部:[字形,...项.行.flatMap(行=>[行.编码,行.简码])].join(' ').toLowerCase()}];
 }));
 function 笔顺正则(词){
  if(/^字形-/i.test(词)||部件索引.has(词.toLowerCase()))return;
@@ -184,7 +185,7 @@ function 绘制(){
  document.getElementById('hint').textContent=按组?'忽略第 1 位声母。第 2–4 位只比较字根间的归并，共用声母锚点仍分别比较。':基本?
   (笔顺筛选===null?'笔顺正则无效，请检查括号或斜杠是否成对。':'笔顺正则示例：^1234$。1 横、2 竖、3 撇、4 点、5 折。'):
   只看精简?'保留全部部件字，以及覆盖全部正部和余部的复合体字。':'显示字的实际取码；重码按 minimal 字集去重的字—声母全码统计。';
- document.getElementById('summary').textContent=基本?`${数据.统计.部件数} 个部件 · 完整基本拆分`:`${数据.统计.minimal字数} 个 minimal 字 · ${数据.指标.重码} 选重 · ${数据.统计.重码组数} 组重码`;
+ document.getElementById('summary').textContent=基本?`${数据.统计.部件数} 个部件 · 完整基本拆分`:`${数据.统计.minimal字数} 个 minimal 字 · 全码 ${数据.指标.重码} 选重 · 平均 ${数据.指标.平均码长.toFixed(3)} 码 · ${数据.统计.重码组数} 组重码`;
  document.getElementById('view').setAttribute('aria-labelledby',`${当前}-tab`);
  document.querySelectorAll('[data-mode]').forEach(钮=>{const 选中=钮.dataset.mode===当前;钮.setAttribute('aria-selected',String(选中));钮.tabIndex=选中?0:-1;});
  document.querySelectorAll('.pager').forEach(栏=>{栏.hidden=!分页;});
