@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import {
 	合并分类器,
 	合并拼写运算,
@@ -32,12 +33,11 @@ import {
 	定位笔画 as 定位,
 	比较笔画顺序,
 	确保存在,
-	笔形签名,
 	type 笔画节点 as 节点,
 	路径标签,
 	转义XML,
 } from "../scripts/glyphs.ts";
-import { 准备飞花, 查重排, 重排特征 } from "./preprocess.ts";
+import { 准备飞花, 查重排, 笔形签名, 重排特征 } from "./preprocess.ts";
 import {
 	analyzeSolution,
 	applyDecisionToMapping,
@@ -103,22 +103,18 @@ const 评分解析 = analyzeSolution(快照路径, 评分数据);
 if (!评分解析.ok) throw Error(`快照校验失败：${评分解析.error}`);
 const { analysis } = 评分解析;
 // 从当前方案配置重建展示元数据（字形笔画、分部、词典等），并核对与 input.json 一致。
-const 冻结输入 = JSON.parse(输入字节.toString("utf8"));
-const { 输入: 当前输入, 展示: 输入 } = 准备飞花(false, {
-	拆分公理: 冻结输入.split_axiom ?? "connected",
-	大根优先: 冻结输入.prefer_large_roots,
-});
-const 待核对 =
-	冻结输入.version === 5
-		? {
-				...当前输入,
-				version: 5,
-				chars: 当前输入.chars.map(({ frequency: _, ...字 }) => 字),
-			}
-		: 当前输入;
-if (JSON.stringify(待核对) !== JSON.stringify(冻结输入)) {
+function 重建展示数据() {
+	// 当前输入直接核对冻结的候选和优先级。实验配置也按同一份实际数据匹配。
+	const 配置列表 = (["unit", "connected"] as const).flatMap((拆分公理) =>
+		[true, false].map((大根优先) => ({ 拆分公理, 大根优先 })),
+	);
+	for (const 配置 of 配置列表) {
+		const { 输入, 展示 } = 准备飞花(false, 配置);
+		if (isDeepStrictEqual(输入, 评分数据.输入)) return 展示;
+	}
 	throw Error("input.json 与当前方案配置不一致，请重新运行 preprocess.ts");
 }
+const 输入 = 重建展示数据();
 const 小集合预算 = Number(参数.get("--b-budget") ?? "50");
 const 补集合预算 = Number(参数.get("--complement-budget") ?? "30");
 const 预算惩罚 = Number(参数.get("--budget-penalty") ?? "1");
@@ -174,29 +170,7 @@ writeFileSync(
 	JSON.stringify(导出指标, null, 2),
 	"utf8",
 );
-function 记录(值: unknown): Record<string, unknown> {
-	if (typeof 值 !== "object" || 值 === null || Array.isArray(值))
-		throw Error("无效快照记录");
-	return 值 as Record<string, unknown>;
-}
-function 数组(值: unknown): number[] {
-	if (!Array.isArray(值)) throw Error("快照缺少决策数组");
-	return 值.map((项: unknown) => {
-		if (typeof 项 !== "number" || !Number.isSafeInteger(项) || 项 < 0)
-			throw Error("无效快照索引");
-		return 项;
-	});
-}
-const 原解 = 记录(JSON.parse(快照字节.toString()));
-const 决策 =
-	"decision" in 原解 &&
-	typeof 原解.decision === "object" &&
-	原解.decision !== null
-		? 记录(原解.decision)
-		: 原解;
-const 拆分 = 数组(决策.splits);
-const 选根 = 数组(决策.selected_roots);
-const 重复 = 数组(决策.repeats);
+const { 拆分, 选根, 重复 } = analysis.决策;
 const 配置 = 读取配置(resolve(编码目录, "config.yaml"));
 const 字库 = 获取字库(配置);
 // 准包围是取码视角：显示仍保留原操作数的上下／三分排版。
@@ -275,8 +249,6 @@ const 显示字库 = 获取字库({
 	...配置,
 	data: {
 		...配置.data,
-		// 兼容仍在 glyphs 中保存「掰」的准包围覆盖的旧快照。
-		glyphs: 配置.data?.glyphs?.filter(({ id }) => id !== 掰字形ID),
 		glyph_algebra: 配置.data?.glyph_algebra
 			?.filter((运算) => !是准包围(运算))
 			.map((运算) => ({ ...运算, from: 显示匹配模式(运算.from) })),
@@ -432,7 +404,7 @@ function 部件取根(节点: 节点): 字根出现[] {
 	const 件 = 输入.部件[序号];
 	return 件.拆分[拆分[序号]].map((i) => {
 		const 候选 = 件.候选[i];
-		const 名称 = 输入.字根[选根[偏移 + i]].名称;
+		const 名称 = 评分数据.根[选根[偏移 + i]].名称;
 		if (!候选.字根.includes(名称) || !"aoeiuv;/".includes(取键(名称)))
 			throw Error("所选候选不是 B 字根");
 		return {
@@ -935,7 +907,6 @@ function 生成字根图() {
 	for (const 名 of 展示字根) {
 		if (同笔符号.has(取归并终点(名).名称)) 展示字根.delete(名);
 	}
-	const 笔画顺位 = new Map(Object.keys(合并分类器()).map((笔, i) => [笔, i]));
 	const 小集合根 = [...展示字根]
 		.filter(
 			(名) =>
@@ -947,7 +918,7 @@ function 生成字根图() {
 			const 笔画名称 = 件.笔画列表.map((笔) => 笔.feature);
 			return { id, 笔画名称, 特征: 重排特征(件), 签名: 全形签名(件) };
 		})
-		.sort((甲, 乙) => 比较笔画顺序(甲, 乙, 笔画顺位));
+		.sort(比较笔画顺序);
 	const 同类根 = new Map<string, typeof 小集合根>();
 	for (const 根 of 小集合根) {
 		const 已见 = 同类根.get(根.特征.分组) ?? [];
@@ -1405,7 +1376,6 @@ function 生成基本拆分分页图(
 	const 内容顶 = 26;
 	const 内容底 = 页高 - 28;
 	const 区标题高 = 26;
-	const 笔画顺位 = new Map(Object.keys(默认分类器).map((名, i) => [名, i]));
 	const 起笔名称 = ["横", "竖", "撇", "点", "折"];
 	const 转义 = (值: string) =>
 		值
@@ -1460,7 +1430,7 @@ function 生成基本拆分分页图(
 	const 页面: string[][] = [[]];
 	let 纵 = 内容顶;
 	for (const [区号, 区] of 部件区.entries()) {
-		区.sort((甲, 乙) => 比较笔画顺序(甲, 乙, 笔画顺位));
+		区.sort(比较笔画顺序);
 		for (let 起点 = 0; 起点 < 区.length; 起点 += 列数) {
 			const 行 = 区.slice(起点, 起点 + 列数).map((项) => 项.字形);
 			const 最大根数 = Math.max(...行.map((项) => 项.完整拆分.length));

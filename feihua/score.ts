@@ -18,13 +18,40 @@ export const B_ROOT_LIMIT = 150;
 export const COMPLEMENT_GROUP_LIMIT = 30;
 export const 默认码长系数 = 0.006;
 
+export type 空间项 = null | string | [string, string];
+export type 英文键域 = "small" | "complement" | "full";
+export type 求解字根 = { id: string; domain: 英文键域; space: 空间项[] };
+export type 求解部件 = {
+	id: string;
+	candidates: { strokes: string; roots: string[] }[];
+	splits: string[][];
+	split_priorities: number[];
+};
+export type 求解来源 = ["root", string] | ["component", string, number];
+export type 求解字 = {
+	char: string;
+	glyph: string;
+	initials: string[];
+	frequency: number;
+	whole?: string;
+	sources?: 求解来源[];
+};
+export type 飞花输入 = {
+	merge_classes: { reason: string; members: string[] }[];
+	zero_initial: string | null;
+	same_stroke_roots: [string, string, string] | null;
+	local_constraints: [string, string[]][][][];
+	roots: 求解字根[];
+	components: 求解部件[];
+	chars: 求解字[];
+};
 type 键域 = "small" | "complement" | "full";
 
 type 布局 =
 	| { 类别: "关闭" }
 	| { 类别: "键"; 键: number }
 	| { 类别: "声"; 键: number; 锚点: string }
-	| { 类别: "归并"; 目标: number };
+	| { 类别: "归并"; 目标: number; 同组?: number };
 
 interface 根数据 {
 	名称: string;
@@ -77,6 +104,7 @@ interface 冲突索引 {
 }
 
 export interface FeihuaData {
+	输入: 飞花输入;
 	零声母: number | null;
 	同笔主根: [number, number, number] | null;
 	根: 根数据[];
@@ -96,7 +124,7 @@ export interface FeihuaDecision {
 
 export interface FeihuaAnalysis {
 	决策: FeihuaDecision;
-	键: Uint8Array;
+	键: (string | null)[];
 	重码: number;
 	字频序加权选重率: number;
 	字频加权选重率: number;
@@ -178,6 +206,24 @@ export function 取根键(
 	return 键域包含(根.落键, 键) ? 键 : null;
 }
 
+/** 当前分组中先解析提供安排的代表，再解析普通成员和强类附形。 */
+export function 分组顺位(data: FeihuaData, 安排: number[], r: number) {
+	if (r === data.零声母) return 0;
+	const 项 = data.根[r].空间[安排[r]];
+	if (项?.类别 !== "归并" || 项.目标 === data.零声母) return 1;
+	return 项.同组 !== undefined ? 2 : 3;
+}
+export function 代表有效(data: FeihuaData, 安排: number[], r: number) {
+	const 项 = data.根[r].空间[安排[r]];
+	if (项?.类别 !== "归并" || 项.同组 === undefined) return true;
+	const 代表 = data.根[项.目标].空间[安排[项.目标]];
+	return (
+		代表 &&
+		代表.类别 !== "关闭" &&
+		(代表.类别 !== "归并" || 代表.目标 === data.零声母)
+	);
+}
+
 function 构建冲突索引(拆分计数: number[], 类表: number[][][]): 冲突索引 {
 	const 起点: number[] = [];
 	const 所属: number[] = [];
@@ -237,47 +283,165 @@ export function 冲突相容(
 	return true;
 }
 
+type 索引输入 = {
+	归并顺序: number[];
+	merge_classes: { reason: string; members: number[] }[];
+	zero_initial: number | null;
+	same_stroke_roots: [number, number, number] | null;
+	local_constraints: number[][][];
+	roots: Array<{
+		name: string;
+		domain: 键域;
+		space: Array<null | string | number | [string, string]>;
+	}>;
+	components: Array<{
+		candidates: number[][];
+		splits: number[][];
+		split_priorities: number[];
+	}>;
+	chars: Array<{
+		initials: string[];
+		frequency: number;
+		whole?: number;
+		sources?: Array<["root", number] | ["component", number, number]>;
+	}>;
+};
+
+function 编号表(名称: string[]) {
+	const 表 = new Map(名称.map((名, i) => [名, i]));
+	if (表.size !== 名称.length) throw Error("输入含重复 ID 或候选笔位");
+	return (名: string) => {
+		const i = 表.get(名);
+		if (i === undefined) throw Error(`未知引用：${名}`);
+		return i;
+	};
+}
+
+// 求解与评分使用紧凑索引。冻结文件保留稳定的字形 ID 和部件内笔位。
+function 索引化输入(输入: 飞花输入): 索引输入 {
+	for (const { id, space } of 输入.roots) {
+		if (typeof id !== "string" || !/^(?:[0-9a-f]{5}|[1-5]|声-0)$/.test(id))
+			throw Error(`无效字根 ID：${id}`);
+		for (const 项 of space)
+			if (
+				项 !== null &&
+				typeof 项 !== "string" &&
+				!(
+					Array.isArray(项) &&
+					项.length === 2 &&
+					项.every((v) => typeof v === "string")
+				)
+			)
+				throw Error(`无效的基础安排：${id}`);
+	}
+	for (const 件 of 输入.components) {
+		if (typeof 件.id !== "string" || !/^[0-9a-f]{5}$/.test(件.id))
+			throw Error(`无效部件 ID：${件.id}`);
+		for (const { strokes } of 件.candidates)
+			if (
+				typeof strokes !== "string" ||
+				!/^[1-9]\d*(?:,[1-9]\d*)*$/.test(strokes)
+			)
+				throw Error(`无效候选笔位：${件.id} / ${strokes}`);
+	}
+	const 根号 = 编号表(输入.roots.map((r) => r.id));
+	const 件号 = 编号表(输入.components.map((c) => c.id));
+	const roots = 输入.roots.map(({ id, domain, space }) => ({
+		name: /^[0-9a-f]{5}$/.test(id) ? `字形-${id}` : id,
+		domain,
+		space: space.map((v) =>
+			typeof v === "string" && !(v.length === 1 && 键表.includes(v))
+				? 根号(v)
+				: v,
+		),
+	}));
+	const zero_initial =
+		输入.zero_initial === null ? null : 根号(输入.zero_initial);
+	const 归并顺序: number[] = [];
+	const 状态 = new Uint8Array(roots.length);
+	const 访问 = (r: number) => {
+		if (状态[r] === 2) return;
+		if (状态[r] === 1) throw Error(`基础归并成环：${roots[r].name}`);
+		状态[r] = 1;
+		for (const v of roots[r].space) if (typeof v === "number") 访问(v);
+		状态[r] = 2;
+		归并顺序.push(r);
+	};
+	if (zero_initial !== null) 访问(zero_initial);
+	for (let r = 0; r < roots.length; r++)
+		if (
+			!roots[r].space.some((v) => typeof v === "number" && v !== zero_initial)
+		)
+			访问(r);
+	for (let r = 0; r < roots.length; r++) 访问(r);
+	const 起点: number[] = [];
+	let 总数 = 0;
+	const components = 输入.components.map(
+		({ candidates, splits, split_priorities }) => {
+			const 候号 = 编号表(candidates.map((h) => h.strokes));
+			起点.push(总数);
+			总数 += splits.length;
+			return {
+				candidates: candidates.map((h) => h.roots.map(根号)),
+				splits: splits.map((s) => s.map(候号)),
+				split_priorities,
+			};
+		},
+	);
+	const 拆分号 = 输入.components.map((件) =>
+		编号表(件.splits.map((s) => JSON.stringify(s))),
+	);
+	return {
+		merge_classes: 输入.merge_classes.map(({ reason, members }) => ({
+			reason,
+			members: members.map(根号),
+		})),
+		归并顺序,
+		zero_initial,
+		same_stroke_roots: 输入.same_stroke_roots
+			? [
+					根号(输入.same_stroke_roots[0]),
+					根号(输入.same_stroke_roots[1]),
+					根号(输入.same_stroke_roots[2]),
+				]
+			: null,
+		roots,
+		components,
+		local_constraints: 输入.local_constraints.map((c) =>
+			c.map((g) =>
+				g.map(([id, 分]) => {
+					const i = 件号(id);
+					return 起点[i] + 拆分号[i](JSON.stringify(分));
+				}),
+			),
+		),
+		chars: 输入.chars.map(({ initials, frequency, whole, sources }) => ({
+			initials,
+			frequency,
+			...(whole !== undefined ? { whole: 件号(whole) } : {}),
+			...(sources
+				? {
+						sources: sources.map(
+							(v): ["root", number] | ["component", number, number] =>
+								v[0] === "root"
+									? ["root", 根号(v[1])]
+									: ["component", 件号(v[1]), v[2]],
+						),
+					}
+				: {}),
+		})),
+	};
+}
+
 /** 加载冻结输入（可传 input.json 路径或包含 input.json 的目录路径） */
 export function loadData(inputPathOrDir: string): FeihuaData {
 	const 路径 = statSync(inputPathOrDir).isDirectory()
 		? join(inputPathOrDir, "input.json")
 		: inputPathOrDir;
-	const 原始 = JSON.parse(readFileSync(路径, "utf8")) as {
-		version: number;
-		split_axiom?: "unit";
-		prefer_large_roots?: boolean;
-		merge_order: number[];
-		zero_initial: number | null;
-		same_stroke_roots: [number, number, number] | null;
-		local_constraints: number[][][];
-		roots: Array<{
-			name: string;
-			domain: 键域;
-			space: Array<null | string | number | [string, string]>;
-		}>;
-		components: Array<{
-			candidates: number[][];
-			splits: number[][];
-			split_priorities?: number[];
-		}>;
-		chars: Array<{
-			initials: string[];
-			frequency?: number;
-			whole?: number;
-			sources?: Array<["root", number] | ["component", number, number]>;
-		}>;
-	};
-	if (原始.version !== 5 && 原始.version !== 6) {
-		throw Error(`不支持输入版本 ${原始.version}，请重新运行 preprocess.ts`);
-	}
-	if (原始.split_axiom !== undefined && 原始.split_axiom !== "unit")
-		throw Error("拆分公理无效");
-	if (
-		原始.prefer_large_roots !== undefined &&
-		typeof 原始.prefer_large_roots !== "boolean"
-	)
-		throw Error("同根数拆分规则无效");
-	const 大根优先 = 原始.prefer_large_roots ?? 原始.split_axiom === "unit";
+	const 输入: 飞花输入 = JSON.parse(readFileSync(路径, "utf8"));
+	if (!是对象(输入) || Object.hasOwn(输入, "version"))
+		throw Error("请用当前预处理程序生成无版本号的飞花输入");
+	const 原始 = 索引化输入(输入);
 	const 是索引 = (i: number, 长度: number) =>
 		Number.isInteger(i) && i >= 0 && i < 长度;
 	if (!原始.roots.length) throw Error("字根列表为空");
@@ -308,27 +472,45 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 		return { 名称: 项.name, 落键: 项.domain, 空间 };
 	});
 
-	if (原始.merge_order.length !== 根列表.length) {
-		throw Error("归并顺序未覆盖全部字根");
-	}
-	const 顺位 = new Int32Array(根列表.length).fill(-1);
-	for (let i = 0; i < 原始.merge_order.length; i++) {
-		const r = 原始.merge_order[i];
-		if (!是索引(r, 根列表.length) || 顺位[r] !== -1) {
-			throw Error("归并顺序越界或重复");
+	const 共享安排 = 原始.roots.map(({ space }, r) => {
+		const 启用 = space.filter((v) => v !== null);
+		const [t] = 启用;
+		return 启用.length === 1 && typeof t === "number" && t !== 原始.zero_initial
+			? t
+			: r;
+	});
+	for (const [类号, { reason, members }] of 原始.merge_classes.entries()) {
+		if (
+			members.some(
+				(r) => !是索引(r, 根列表.length) || r === 原始.zero_initial,
+			) ||
+			members.length < 2 ||
+			new Set(members).size !== members.length
+		)
+			throw Error("无效归并成员");
+		const 组 = [...new Set(members.map((r) => 共享安排[r]))].sort(
+			(a, b) => a - b,
+		);
+		if (
+			!["认同", "字源", "同笔重复", "整体轮廓一致", "笔画按类一致"].includes(
+				reason,
+			)
+		)
+			throw Error("归并类原因缺失或成员重复");
+		if (组.length < 2) continue;
+		for (const r of 组) {
+			if (!是索引(r, 根列表.length) || r === 原始.zero_initial)
+				throw Error("归并类成员重复或无效");
+
+			const 根 = 根列表[r];
+
+			if (/^[1-5]$/.test(根.名称) || 原始.same_stroke_roots?.includes(r))
+				continue;
+			for (const t of 组)
+				if (t !== r) 根.空间.push({ 类别: "归并", 目标: t, 同组: 类号 });
 		}
-		顺位[r] = i;
 	}
-	for (let r = 0; r < 根列表.length; r++) {
-		for (const 安排 of 根列表[r].空间) {
-			if (
-				安排.类别 === "归并" &&
-				(!是索引(安排.目标, 根列表.length) || 顺位[安排.目标] >= 顺位[r])
-			) {
-				throw Error(`归并顺序须先列目标：${根列表[r].名称}`);
-			}
-		}
-	}
+
 	if (原始.zero_initial !== null && !是索引(原始.zero_initial, 根列表.length))
 		throw Error("零声母索引越界");
 	if (
@@ -358,9 +540,7 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 			)
 		)
 			throw Error(`部件 #${部件.length} 的拆分无效或未按根数排序`);
-		const 优先级 = 大根优先
-			? 件.split_priorities
-			: 件.splits.map((分) => 分.length);
+		const 优先级 = 件.split_priorities;
 		if (
 			!Array.isArray(优先级) ||
 			优先级.length !== 件.splits.length ||
@@ -388,7 +568,6 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 	);
 
 	const 频数 = 原始.chars.map(({ frequency }, i) => {
-		if (原始.version === 5) return 1;
 		if (
 			typeof frequency !== "number" ||
 			!Number.isFinite(frequency) ||
@@ -469,34 +648,16 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 	if (!字列表.length) throw Error("输入没有可编码字");
 
 	return {
+		输入,
 		零声母: 原始.zero_initial,
 		同笔主根: 原始.same_stroke_roots,
 		根: 根列表,
-		归并顺序: 原始.merge_order,
+		归并顺序: 原始.归并顺序,
 		候选,
 		部件,
 		字: 字列表,
 		冲突,
 	};
-}
-
-function 检查整数数组(
-	值: unknown,
-	期望长度: number,
-	名称: string,
-): number[] | string {
-	if (!Array.isArray(值)) return `解文件缺少数组：${名称}`;
-	if (值.length !== 期望长度)
-		return `数组 ${名称} 长度不匹配：期望 ${期望长度}，实际 ${值.length}`;
-	const 结果: number[] = new Array(期望长度);
-	for (let i = 0; i < 期望长度; i++) {
-		const 项 = 值[i];
-		if (typeof 项 !== "number" || !Number.isSafeInteger(项) || 项 < 0) {
-			return `数组 ${名称}[${i}] 不是合法非负整数`;
-		}
-		结果[i] = 项;
-	}
-	return 结果;
 }
 
 /** 核验单个解文件（solution.json）并计算精确重码、组数、根数与完整码表 */
@@ -524,29 +685,146 @@ export function analyzeSolution(
 	return 分析解值(解析, data);
 }
 
+function 安排值(data: FeihuaData, 输入: 飞花输入, r: number, i: number) {
+	const 项 = data.根[r].空间[i];
+	if (项.类别 !== "归并" || 项.同组 === undefined)
+		return 输入.roots[r].space[i];
+	const 类 = 输入.merge_classes[项.同组];
+	return { merge: 输入.roots[项.目标].id, class: [类.reason, 类.members[0]] };
+}
+
+export function 导出解(data: FeihuaData, 解: FeihuaDecision, 简长?: number[]) {
+	const 输入 = data.输入;
+	return {
+		assignments: Object.fromEntries(
+			输入.roots.map(({ id }, r) => [id, 安排值(data, 输入, r, 解.安排[r])]),
+		),
+		components: Object.fromEntries(
+			输入.components.map((件, i) => [
+				件.id,
+				{
+					split: 件.splits[解.拆分[i]],
+					selected_roots: Object.fromEntries(
+						件.candidates.map(({ strokes }, h) => {
+							const 根 = 解.选根[data.部件[i].候选起点 + h];
+							return [strokes, 根 === 无根 ? null : 输入.roots[根].id];
+						}),
+					),
+					repeat: 解.重复[i],
+				},
+			]),
+		),
+		short_lengths: 简长?.flatMap((length, i) => {
+			if (!length) return [];
+			const { 声, 字序号 } = data.字[i];
+			const { char, glyph } = 输入.chars[字序号];
+			return [{ char, glyph, initial: 声 === 0 ? "0" : 键表[声 - 1], length }];
+		}),
+	};
+}
+
+function 解析决策(解: Record<string, unknown>, data: FeihuaData) {
+	const 输入 = data.输入;
+	const 表 = (值: unknown, 名称: string[], 标签: string) => {
+		if (
+			!是对象(值) ||
+			Object.keys(值).length !== 名称.length ||
+			名称.some((k) => !Object.hasOwn(值, k))
+		)
+			throw Error(`${标签} 缺少成员或含未知成员`);
+		return 值;
+	};
+	const 键位 = 表(
+		解.assignments,
+		输入.roots.map((r) => r.id),
+		"assignments",
+	);
+	const 同值 = (a: unknown, b: unknown) =>
+		JSON.stringify(a) === JSON.stringify(b);
+	const assignments = 输入.roots.map(({ id }, r) => {
+		const 值 = 键位[id];
+		const pos = data.根[r].空间.findIndex((_, i) => {
+			const v = 安排值(data, 输入, r, i);
+			if (是对象(v))
+				return 是对象(值) && v.merge === 值.merge && 同值(v.class, 值.class);
+			return 同值(v, 值);
+		});
+		if (pos < 0) throw Error(`字根 ${id} 的安排无效`);
+		return pos;
+	});
+	const 部件 = 表(
+		解.components,
+		输入.components.map((c) => c.id),
+		"components",
+	);
+	const 根号 = 编号表(输入.roots.map((r) => r.id));
+	const splits: number[] = [],
+		selected_roots: number[] = [],
+		repeats: number[] = [];
+	for (const 件 of 输入.components) {
+		const 决策 = 部件[件.id];
+		if (!是对象(决策)) throw Error(`部件 ${件.id} 缺少拆分`);
+		const 分 = 件.splits.findIndex((s) => 同值(s, 决策.split));
+		if (分 < 0) throw Error(`部件 ${件.id} 的拆分无效`);
+		splits.push(分);
+		if (typeof 决策.repeat !== "number" || ![1, 2, 3].includes(决策.repeat))
+			throw Error(`部件 ${件.id} 的重复次数须为 1 至 3`);
+		repeats.push(决策.repeat);
+		const 选 = 表(
+			决策.selected_roots,
+			件.candidates.map((c) => c.strokes),
+			件.id,
+		);
+		for (const { strokes } of 件.candidates) {
+			const v = 选[strokes];
+			if (v !== null && typeof v !== "string")
+				throw Error(`部件 ${件.id} 选根无效`);
+			selected_roots.push(v === null ? 无根 : 根号(v));
+		}
+	}
+	const short_lengths = new Array<number>(data.字.length).fill(0);
+	if (解.short_lengths !== undefined) {
+		if (!Array.isArray(解.short_lengths))
+			throw Error("short_lengths 须为简码记录列表");
+		const 读音号 = 编号表(
+			data.字.map(({ 声, 字序号 }) => {
+				const { char, glyph } = 输入.chars[字序号];
+				return JSON.stringify([char, glyph, 声 === 0 ? "0" : 键表[声 - 1]]);
+			}),
+		);
+		for (const 项 of 解.short_lengths) {
+			if (
+				!是对象(项) ||
+				typeof 项.length !== "number" ||
+				![1, 2, 3].includes(项.length)
+			)
+				throw Error("简码长度须为 1 至 3");
+			const i = 读音号(JSON.stringify([项.char, 项.glyph, 项.initial]));
+			if (short_lengths[i]) throw Error("简码记录重复");
+			short_lengths[i] = 项.length;
+		}
+	}
+	return { assignments, splits, selected_roots, repeats, short_lengths };
+}
+
 function 分析解值(
 	解析: unknown,
 	data: FeihuaData,
 ): { ok: true; analysis: FeihuaAnalysis } | { ok: false; error: string } {
 	if (!是对象(解析)) return { ok: false, error: "解文件顶层必须是 JSON 对象" };
-	const 目标 = 是对象(解析.decision) ? 解析.decision : 解析;
-
-	const 安排 = 检查整数数组(目标.assignments, data.根.length, "assignments");
-	if (typeof 安排 === "string") return { ok: false, error: 安排 };
-	const 拆分 = 检查整数数组(目标.splits, data.部件.length, "splits");
-	if (typeof 拆分 === "string") return { ok: false, error: 拆分 };
-	const 选根 = 检查整数数组(
-		目标.selected_roots,
-		data.候选.length,
-		"selected_roots",
-	);
-	if (typeof 选根 === "string") return { ok: false, error: 选根 };
-	const 重复 = 检查整数数组(目标.repeats, data.部件.length, "repeats");
-	if (typeof 重复 === "string") return { ok: false, error: 重复 };
-	const 简长 = Object.hasOwn(目标, "short_lengths")
-		? 检查整数数组(目标.short_lengths, data.字.length, "short_lengths")
-		: new Array<number>(data.字.length).fill(0);
-	if (typeof 简长 === "string") return { ok: false, error: 简长 };
+	let 决策: ReturnType<typeof 解析决策>;
+	try {
+		决策 = 解析决策(解析, data);
+	} catch (e) {
+		return { ok: false, error: e instanceof Error ? e.message : String(e) };
+	}
+	const {
+		assignments: 安排,
+		splits: 拆分,
+		selected_roots: 选根,
+		repeats: 重复,
+		short_lengths: 简长,
+	} = 决策;
 
 	let 小集合组数 = 0;
 	let 补集合例外组数 = 0;
@@ -561,7 +839,21 @@ function 分析解值(
 	}
 
 	const 键 = new Uint8Array(data.根.length);
-	for (const r of data.归并顺序) {
+	const 分组 = new Map<number, number>();
+	for (const [r, i] of 安排.entries()) {
+		const 项 = data.根[r].空间[i];
+		if (项.类别 !== "归并" || 项.同组 === undefined) continue;
+		const 类号 = 分组.get(项.目标);
+		if (类号 !== undefined && 类号 !== 项.同组)
+			return { ok: false, error: `同一代表跨归并类：${data.根[项.目标].名称}` };
+		分组.set(项.目标, 项.同组);
+	}
+	const 顺序 = [...data.归并顺序].sort(
+		(a, b) => 分组顺位(data, 安排, a) - 分组顺位(data, 安排, b),
+	);
+	for (const r of 顺序) {
+		if (!代表有效(data, 安排, r))
+			return { ok: false, error: `普通组代表未独立启用：${data.根[r].名称}` };
 		const 根 = data.根[r];
 		const 键位 = 取根键(根, 安排[r], 键);
 		if (键位 === null) {
@@ -715,7 +1007,7 @@ function 分析解值(
 		ok: true,
 		analysis: {
 			决策: { 安排, 拆分, 选根, 重复 },
-			键,
+			键: Array.from(键, (位) => (位 === 0 ? null : 键表[位 - 1])),
 			重码: 有效条目数 - 全码首选.size,
 			字频序加权选重率,
 			字频加权选重率,

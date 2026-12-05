@@ -1,31 +1,41 @@
-import { type 字形, 拓扑, 是部件, type 部件, 默认退化配置 } from "hanzi-chai";
+import {
+	type 字形,
+	拓扑,
+	是部件,
+	type 笔画名称,
+	type 部件,
+	默认分类器,
+	默认退化配置,
+} from "hanzi-chai";
 
 export function 确保存在<T>(值: T | undefined | null, 说明: string): T {
 	if (值 === undefined || 值 === null) throw Error(说明);
 	return 值;
 }
 
+const 笔画顺位 = new Map(Object.keys(默认分类器).map((名, i) => [名, i]));
+
 export function 比较笔画顺序(
-	甲: { id: string; 笔画名称: readonly string[] },
-	乙: { id: string; 笔画名称: readonly string[] },
-	笔画顺位?: ReadonlyMap<string, number>,
+	甲: { id: string; 笔画名称: readonly 笔画名称[] },
+	乙: { id: string; 笔画名称: readonly 笔画名称[] },
 ): number {
 	if (甲.笔画名称.length !== 乙.笔画名称.length)
 		return 甲.笔画名称.length - 乙.笔画名称.length;
 	for (let i = 0; i < 甲.笔画名称.length; i++) {
 		const [a, b] = [甲.笔画名称[i], 乙.笔画名称[i]];
 		if (a !== b)
-			return (
-				(笔画顺位?.get(a) ?? Infinity) - (笔画顺位?.get(b) ?? Infinity) ||
-				(a < b ? -1 : 1)
-			);
+			return 确保存在(笔画顺位.get(a), a) - 确保存在(笔画顺位.get(b), b);
 	}
 	return 甲.id.localeCompare(乙.id);
 }
 
-export function 笔形签名(件: 部件, 索引: number[]): string {
+export function 笔形签名(
+	件: 部件,
+	索引: number[],
+	退化笔名 = 默认退化配置.feature,
+): string {
 	const 笔形 = 索引.map((i) => 件.笔画列表[i]);
-	const 笔名 = 笔形.map((p) => 默认退化配置.feature?.[p.feature] ?? p.feature);
+	const 笔名 = 笔形.map((p) => 退化笔名?.[p.feature] ?? p.feature);
 	const 矩阵 = 索引.map((i) => 索引.map((j) => 件.拓扑.新关系矩阵[i][j]));
 	const 划分 = 拓扑.划分连通子图(矩阵);
 	return JSON.stringify([笔名, 矩阵, 划分, 拓扑.计算子图关系(划分, 笔形)]);

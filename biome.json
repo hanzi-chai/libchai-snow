@@ -23,11 +23,6 @@
 		{
 			"includes": ["package-lock.json"],
 			"formatter": { "indentStyle": "space", "indentWidth": 2 }
-		},
-		{
-			"includes": ["feihua/units.json"],
-			"formatter": { "indentStyle": "space", "indentWidth": 2 },
-			"json": { "formatter": { "expand": "always" } }
 		}
 	]
 }

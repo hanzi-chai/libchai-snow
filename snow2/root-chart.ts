@@ -1,10 +1,4 @@
-import {
-	合并分类器,
-	图形盒子,
-	是部件,
-	生成笔画路径,
-	type 矢量图形数据,
-} from "hanzi-chai";
+import { 图形盒子, 是部件, 生成笔画路径, type 矢量图形数据 } from "hanzi-chai";
 import { 比较笔画顺序, 路径标签, 转义XML } from "../scripts/glyphs.ts";
 import type { 读取二拼字库 } from "./preprocess.ts";
 import { 基础根, 形键, type 数据, type 解, 韵键 } from "./score.ts";
@@ -41,7 +35,6 @@ export function 生成字根图(
 	决策: 解,
 	字库: ReturnType<typeof 读取二拼字库>,
 ) {
-	const 笔画顺位 = new Map(Object.keys(合并分类器()).map((笔, i) => [笔, i]));
 	const 字根 = 数据.roots.flatMap((id, i) => {
 		const 键 = 决策.roots[i];
 		if (键 === null) return [];
@@ -74,9 +67,7 @@ export function 生成字根图(
 		return {
 			键,
 			单笔: 本键.filter((根) => 根.单笔),
-			多笔: 本键
-				.filter((根) => !根.单笔)
-				.sort((甲, 乙) => 比较笔画顺序(甲, 乙, 笔画顺位)),
+			多笔: 本键.filter((根) => !根.单笔).sort(比较笔画顺序),
 		};
 	});
 	const 宽 = 1680;

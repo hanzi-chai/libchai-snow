@@ -10,6 +10,14 @@
 - `snow2/`、`qingyun/` 和 `snow4/` 分别维护独立的 `score.ts` 与 `PROBLEM.md`。修改约束、编码或目标时，同步更新问题说明。
 - `scripts/prepare-evolve.ts` 将飞花、二拼、清韵或四拼的问题说明、独立评分器和冻结输入组装成 npm 安装的 `libchai-evolve` 能加载的问题目录。默认生成到 `output/evolve/`。
 
+## 字形微调
+
+「微调字形」指通过共享字库 API 更新远程数据库。先核对线上字形及其引用关系，用拟议改动验证笔形和受影响的拆分候选。写入后逐条回读，再用同步后的共享数据生成飞花输入和报告。方案专用的认同规则在方案代码中维护。远程写入流程见 [共享字库维护指导](../hanzi-chai/api/AGENTS.md)。
+
+## 笔顺排序
+
+本仓库的「笔顺字典序」按 `hanzi-chai/src/classifier.ts` 中 `默认分类器` 声明笔画名称的先后逐笔比较。例如同属第 4 类的点、平点、捺、平捺也各有顺位。「笔画数－笔顺字典序」先按笔画数升序，再按上述顺位比较原笔名序列。字形笔顺完全相同时按字形 ID 升序。实现时复用 `scripts/glyphs.ts` 的 `比较笔画顺序`。
+
 ## 运行与检查
 
 执行 `npm run check` 和 `npm run typecheck` 检查 TypeScript。使用 Bun 执行预处理、求解、评分和框架 CLI，命令见 [README.md](README.md)。
