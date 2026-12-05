@@ -37,7 +37,7 @@ import {
 	路径标签,
 	转义XML,
 } from "../scripts/glyphs.ts";
-import { 准备飞花, 查重排, 重排特征 } from "./prepare.ts";
+import { 准备飞花, 查重排, 重排特征 } from "./preprocess.ts";
 import {
 	analyzeSolution,
 	applyDecisionToMapping,
@@ -103,8 +103,11 @@ const 评分解析 = analyzeSolution(快照路径, 评分数据);
 if (!评分解析.ok) throw Error(`快照校验失败：${评分解析.error}`);
 const { analysis } = 评分解析;
 // 从当前方案配置重建展示元数据（字形笔画、分部、词典等），并核对与 input.json 一致。
-const { 输入: 当前输入, 展示: 输入 } = 准备飞花(false);
 const 冻结输入 = JSON.parse(输入字节.toString("utf8"));
+const { 输入: 当前输入, 展示: 输入 } = 准备飞花(false, {
+	拆分公理: 冻结输入.split_axiom ?? "connected",
+	大根优先: 冻结输入.prefer_large_roots,
+});
 const 待核对 =
 	冻结输入.version === 5
 		? {
@@ -114,7 +117,7 @@ const 待核对 =
 			}
 		: 当前输入;
 if (JSON.stringify(待核对) !== JSON.stringify(冻结输入)) {
-	throw Error("input.json 与当前方案配置不一致，请重新运行 prepare.ts");
+	throw Error("input.json 与当前方案配置不一致，请重新运行 preprocess.ts");
 }
 const 小集合预算 = Number(参数.get("--b-budget") ?? "50");
 const 补集合预算 = Number(参数.get("--complement-budget") ?? "30");

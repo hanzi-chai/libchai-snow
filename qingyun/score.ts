@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Solution, SolutionScoreResult } from "libchai-evolve";
 
 const 大集合 = "bpmfdtnlgkhjqxzcsrvwy";
 const 小集合 = "_eioua;/,.";
@@ -380,10 +381,10 @@ function 当量(码: string, 表: 数据["equivalence"]) {
 	return 总量;
 }
 
-export function evaluateSolution(解路径: string, data: 数据) {
+export function score(解: unknown, data: 数据) {
 	try {
-		const 解 = JSON.parse(readFileSync(解路径, "utf8"));
-		const { assignments: 决策, supplement: 补 } = 解 ?? {};
+		const { assignments: 决策, supplement: 补 } =
+			(解 as { assignments?: unknown; supplement?: unknown }) ?? {};
 		if (
 			!Array.isArray(决策) ||
 			决策.length !== data.elements.length ||
@@ -502,4 +503,11 @@ export function evaluateSolution(解路径: string, data: 数据) {
 	} catch (错误) {
 		return { valid: false, error: String(错误) };
 	}
+}
+
+let 冻结数据: 数据 | undefined;
+
+export default function evaluate(solution: Solution): SolutionScoreResult {
+	冻结数据 ??= loadData(join(import.meta.dirname, "data"));
+	return score(solution, 冻结数据);
 }

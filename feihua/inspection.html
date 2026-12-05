@@ -68,28 +68,31 @@ code { font: .86em ui-monospace, monospace; }
 .workspace { padding: .8rem var(--gutter) 1.5rem; }
 #count, .muted { color: var(--muted); font-size: .84rem; }
 #count { margin-bottom: .65rem; }
-.waterfall { position: relative; }
 #rows {
-	position: relative;
 	display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
 	gap: clamp(.65rem, 1vw, 1.1rem);
 }
 #rows[data-layout="字根"], #rows[data-layout="危险"] {
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
 }
-#more { position: absolute; bottom: 0; left: 0; width: 1px; min-height: 1px; pointer-events: none; }
+#rows[data-layout="部件"] {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+	gap: .4rem;
+}
+#more { height: 1px; }
 .card {
 	min-width: 0; background: var(--surface); overflow-wrap: anywhere;
 	border: 1px solid var(--line); border-radius: .65rem;
 }
-#rows:not([data-layout="字根"]) > .card {
-	position: absolute; top: 0; left: 0; width: var(--card-width);
+.component-card {
+	display: flex; align-items: center; gap: .5rem;
+	padding: .35rem .45rem; text-align: left;
 }
+.component-card:hover { border-color: var(--accent); background: var(--selected); }
 .card-head {
 	display: flex; align-items: center; gap: .8rem; padding: .75rem .9rem;
 	border-bottom: 1px solid var(--line);
 }
-.card-head code { color: var(--muted); }
 .card-body { padding: .75rem .9rem; }
 .glyph {
 	display: inline-grid; place-items: center; flex: none; width: 3rem; height: 3rem;
@@ -111,20 +114,43 @@ code { font: .86em ui-monospace, monospace; }
 	padding: .15rem .45rem; border-radius: .35rem; border: 1px solid var(--line);
 	background: #f8faf9; overflow-wrap: anywhere;
 }
+.component-card .glyph { width: 2.5rem; height: 2.5rem; }
+.component-card .chips { gap: .2rem; }
+.component-card .chip { font-size: .75rem; padding: 0 .25rem; align-items: center; }
 .dot { width: .6rem; height: .6rem; border-radius: 50%; flex: none; }
 .facts { display: grid; gap: .75rem; }
 .facts > div { display: grid; gap: .35rem; }
 .facts dt { font-size: .85rem; color: var(--muted); }
+.component-dialog {
+	width: min(60rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem);
+	padding: 0; color: var(--ink); background: var(--surface);
+	border: 1px solid var(--line); border-radius: .65rem;
+}
+.component-dialog::backdrop { background: rgb(25 46 54 / .5); }
+.component-dialog .card-head {
+	position: sticky; top: 0; z-index: 1; background: var(--surface);
+	padding: .4rem .65rem;
+}
+.component-dialog form { margin-left: auto; }
+.dialog-close {
+	padding: .25rem .55rem;
+	border: 1px solid var(--line); border-radius: .4rem; background: var(--ground);
+}
 .compare, .parts {
 	display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem;
 }
-.compare { margin-top: .75rem; grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+.compare {
+	padding: .55rem; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+	align-items: start; gap: .55rem;
+}
 .compare section, .parts section { border: 1px solid var(--line); border-radius: .55rem; min-width: 0; }
 .compare h3, .parts h3 { padding: .65rem .8rem; border-bottom: 1px solid var(--line); }
+.compare h3 { padding: .35rem .55rem; }
 .compare h3 span { margin-left: .4rem; font-size: .8rem; font-weight: 400; color: var(--muted); }
 .choices { list-style: none; margin: 0; padding: 0; }
-.choices li { padding: .5rem .7rem; overflow-wrap: anywhere; }
-.choices li { border-bottom: 1px solid var(--line); }
+.choices li { padding: .3rem .55rem; overflow-wrap: anywhere; }
+.choices li + li { border-top: 1px solid var(--line); }
+.candidate .glyph { width: 2.25rem; height: 2.25rem; }
 .candidate { display: flex; gap: .6rem; align-items: center; }
 .candidate > div { display: grid; gap: .2rem; }
 .candidate-ref { color: var(--accent); font-weight: 650; }
@@ -136,20 +162,47 @@ code { font: .86em ui-monospace, monospace; }
 @media (max-width: 650px) {
 	.toolbar { gap: .4rem; }
 	.mode { font-size: .85rem; padding: .35rem .45rem; }
+	.compare { grid-template-columns: minmax(0, 1fr); }
 	.parts { gap: .55rem; }
 }
+.config-nav { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+.config-nav a { color: var(--accent); }
+#data-panel section { margin-top: 1.3rem; scroll-margin-top: 7rem; }
+#data-panel h2 { margin-bottom: .45rem; }
+#data-panel h2 code, #data-panel h3 small { color: var(--muted); margin-left: .3rem; }
+#data-panel .entries {
+	display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+	gap: .6rem; align-items: start; margin-top: .6rem;
+}
+#glyph_algebra > .entries { grid-template-columns: minmax(0, 1fr); }
+#data-panel article, #data-panel .example {
+	min-width: 0; background: var(--surface); border: 1px solid var(--line);
+	border-radius: .55rem; padding: .7rem .8rem;
+}
+#data-panel .compare { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .4rem 0; }
+#data-panel figure {
+	display: grid; align-content: start; justify-items: center; gap: .15rem; min-width: 0;
+	text-align: center; background: #f6f9f8; border-radius: .35rem; padding: .35rem;
+}
+#data-panel figcaption, #data-panel .note { color: var(--muted); font-size: .85rem; }
+#data-panel svg {
+	width: min(100%, 6rem); display: block; fill: none; stroke-width: 3.1;
+	stroke-linecap: round; stroke-linejoin: round;
+}
+#data-panel .rule { margin: .35rem 0; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
 <header class="page-header"><h1>飞花分部、字根与拆分核查</h1></header>
 <div class="toolbar">
 	<nav class="modes" aria-label="核查内容">
-		<button class="mode" type="button" data-mode="部件" aria-pressed="true">部件与合法拆分</button>
-		<button class="mode" type="button" data-mode="复合体" aria-pressed="false">冻结分部</button>
+		<button class="mode" type="button" data-mode="部件" aria-pressed="true">部件</button>
+		<button class="mode" type="button" data-mode="复合体" aria-pressed="false">复合体</button>
 		<button class="mode" type="button" data-mode="字根" aria-pressed="false">字根与决策空间</button>
 		<button class="mode" type="button" data-mode="危险" aria-pressed="false">剔除备选</button>
+		<button class="mode" type="button" data-mode="配置" aria-pressed="false">字形配置与效果</button>
 	</nav>
-	<input id="query" type="search" aria-label="搜索当前分类" placeholder="搜索汉字、字形 ID 或字根">
+	<input id="query" type="search" aria-label="搜索当前分类" placeholder="搜索汉字、字形 ID、字根或笔顺（12345）">
 	<form class="root-filters" id="root-filters" aria-label="字根筛选" hidden>
 		<label>落键范围
 			<select name="落键">
@@ -188,12 +241,31 @@ code { font: .86em ui-monospace, monospace; }
 	</form>
 </div>
 <main class="workspace">
-	<p id="count" aria-live="polite"></p>
-	<div class="waterfall">
+	<div id="shape-panel">
+		<p id="count" aria-live="polite"></p>
 		<div id="rows"></div>
 		<div id="more" aria-hidden="true"></div>
 	</div>
+	<div id="data-panel" hidden>
+		<nav class="config-nav" aria-label="配置字段">
+			<a href="#character_set">字集</a>
+			<a href="#glyph_sources">字形来源</a>
+			<a href="#glyphs">新增与覆盖</a>
+			<a href="#glyph_algebra">字形运算</a>
+			<a href="#fusion">部件融合</a>
+		</nav>
+		<!--data-sections-->
+		<p id="data-empty" class="empty" hidden>没有匹配的配置操作。</p>
+	</div>
 </main>
+<dialog class="component-dialog" id="component-dialog" aria-labelledby="component-title">
+	<header class="card-head">
+		<span id="component-glyph"></span>
+		<h2 id="component-title">部件详情</h2>
+		<form method="dialog"><button class="dialog-close" type="submit" autofocus>关闭</button></form>
+	</header>
+	<div class="compare" id="component-details"></div>
+</dialog>
 <script id="report-data" type="application/json">"{{data}}"</script>
 <script>
 const 数据 = JSON.parse(document.getElementById("report-data").textContent);
@@ -206,20 +278,30 @@ for (const 项 of 数据.字) {
 
 const 色表 = ["#a12440", "#1b64a4", "#227257", "#985400", "#7145a0", "#006f81"];
 const 笔名 = ["横", "竖", "撇", "点", "折"];
+const 单元简称 = new Map([["左右对称", "对称"], ["平行笔画", "平行"]]);
 const 每批 = 40;
 const 取 = (id) => document.getElementById(id);
 const 查询 = 取("query"), 列表 = 取("rows");
 const 筛选表 = 取("root-filters");
+const 配置面板 = 取("data-panel");
+const 配置分区 = Array.from(配置面板.querySelectorAll("[data-section]"), (区) => ({
+	区,
+	条目: Array.from(区.querySelectorAll("article"), (项) => [项, 项.textContent.toLowerCase()]),
+}));
+const 部件弹窗 = 取("component-dialog");
 for (const 键 of 数据.键域.全集合) 取("direct-key").add(new Option(键, 键));
 const 选项 = [...document.querySelectorAll("[data-mode]")];
-const 字形名 = (id) => `字形-${id.toString(16).padStart(5, "0")}`;
+const 五位ID = (id) => id.toString(16).padStart(5, "0");
+const 根键 = (id) => `字形-${五位ID(id)}`;
 const 别名 = (id) => [...(字名.get(id) || [])].join("、");
+const 字形标题 = (id) => [别名(id), 五位ID(id)].filter(Boolean).join(" / ");
 const 转义 = (值) => String(值).replace(/[&<>"']/g, (字) =>
 	({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[字]);
 const 单元色 = (序) => 色表[序 % 色表.length];
 const 笔序 = (序列) => `第 ${序列.join("、")} 笔`;
 const 标签 = (值) => `<span class="chip">${转义(值)}</span>`;
-let 模式 = "部件";
+let 模式 = location.hash === "#data-panel" || 配置分区.some(({ 区 }) => location.hash === `#${区.id}`)
+	? "配置" : "部件";
 let 结果 = [];
 let 已展示 = 0;
 
@@ -242,10 +324,15 @@ function 字图(id, { 大图 = false, 单元 = [], 淡化 = false, 文本 = "" }
 const 根图 = (名, 大图 = false) => 名.startsWith("字形-")
 	? 字图(Number.parseInt(名.slice(3), 16), { 大图 })
 	: 字图(undefined, { 大图, 文本: 笔名[Number(名) - 1] || 名 });
-const 根标题 = (名) => 笔名[Number(名) - 1] || 名;
+const 根标签 = (名) => 笔名[Number(名) - 1] || 名.replace(/^字形-/, "");
+const 根标题 = (名) => 名.startsWith("字形-")
+	? 字形标题(Number.parseInt(名.slice(3), 16))
+	: 根标签(名);
 const 预览 = (id) => '<figure>' + 字图(id) + '<figcaption>' +
-	(别名(id) ? `${转义(别名(id))}<br>` : '') + '<code>' + 字形名(id) + '</code></figcaption></figure>';
-const 安排 = (值) => typeof 值 === "string" ? 值 : `归并至 ${值.element}`;
+	转义(字形标题(id)) + '</figcaption></figure>';
+const 归并图 = (名) => 名.startsWith("字形-")
+	? `<figure>${根图(名)}<figcaption><code>${转义(名.slice(3))}</code></figcaption></figure>`
+	: 标签(名);
 const 根类别 = (项) => 项.核心 ? "核心" : 项.初始 === null ? "动态候选" : 项.落键 === "小集合" ? "准核心" : "";
 
 const 键域列表 = Object.entries(数据.键域).reverse();
@@ -270,51 +357,64 @@ function 符合筛选(项, 条件) {
 }
 
 function 决策标签(项) {
-	const 空间 = 项.空间;
+	const 直落 = 项.空间.filter((值) => typeof 值 === "string");
 	const [完整集合] = 根选项.get(项.名称).完整键域;
-	if (!完整集合) return 空间.map((值) => 标签(安排(值))).join("");
+	if (!完整集合) return 直落.map(标签).join("");
 	const [名称, 集合] = 完整集合;
-	const 其余 = 空间.filter((值) => typeof 值 !== "string" || !集合.includes(值));
+	const 其余 = 直落.filter((值) => !集合.includes(值));
 	return `<span class="chip" title="${转义([...集合].join(" "))}">${名称}</span>` +
-		其余.map((值) => 标签(安排(值))).join("");
+		其余.map(标签).join("");
 }
 
-function 部件内容(项) {
-	const 单元 = 项.单元.map((组, 序) => '<span class="chip"><i class="dot" style="background:' +
-		单元色(序) + '"></i>' + 转义(组.type) + ' · ' + 笔序(组.strokes) + '</span>').join("");
+function 部件卡片(项) {
+	const 单元 = 项.单元.map((组, 序) => '<span class="chip"><span class="dot" style="background:' +
+		单元色(序) + '"></span>' + 转义(单元简称.get(组.type) ?? 组.type) + ' ' +
+		组.strokes.join("、") + '</span>').join("");
+	return `<button class="card component-card" type="button" data-component="${项.id}" aria-haspopup="dialog">
+		${字图(项.id, { 单元: 项.单元 })}<span>${转义(字形标题(项.id))}
+		${单元 ? `<span class="chips">${单元}</span>` : ""}</span>
+	</button>`;
+}
+
+function 部件详情(项) {
 	const 候选 = 项.候选.map((组, 序) => '<li class="candidate">' +
 		字图(项.id, { 单元: [{ strokes: 组.笔画 }], 淡化: true }) +
 		'<div><div><code class="candidate-ref">#' + 序 + '</code> ' +
-		组.字根.map(转义).join(" / ") + '</div><span class="muted">' + 笔序(组.笔画) + '</span></div></li>').join("");
+		组.字根.map((名) => 转义(根标签(名))).join(" / ") + '</div><span class="muted">' + 笔序(组.笔画) + '</span></div></li>').join("");
 	const 拆分 = 项.拆分.map((组) => '<li class="split"><span class="muted">' + 组.length + ' 根</span>' +
 		组.map((序) => '<span class="chip"><code class="candidate-ref">#' + 序 + '</code> ' +
-			项.候选[序].字根.map(转义).join(" / ") + '</span>').join("") + '</li>').join("");
-	return '<dl class="facts"><div><dt>冻结单元</dt><dd class="chips">' +
-		(单元 || '<span class="muted">无冻结单元</span>') + '</dd></div></dl>' +
-		'<div class="compare"><section><h3>字根候选 <span>' + 项.候选.length +
+			项.候选[序].字根.map((名) => 转义(根标签(名))).join(" / ") + '</span>').join("") + '</li>').join("");
+	return '<section><h3>字根候选 <span>' + 项.候选.length +
 		' 个</span></h3><ul class="choices">' + 候选 +
 		'</ul></section><section><h3>合法拆分 <span>' + 项.拆分.length +
 		' 种 · 按根数升序</span></h3><ul class="choices">' + 拆分 +
-		'</ul></section></div>';
+		'</ul></section>';
 }
 
 function 内容(项) {
-	if (模式 === "部件") return 部件内容(项);
 	if (模式 === "复合体") {
 		const 正根 = 项.正根;
 		const 根 = "字根" in 正根
-			? `<div class="figure-list"><figure>${根图(正根.字根)}<figcaption>${转义(正根.字根)}</figcaption></figure></div>`
-			: `<p>取 <code>${字形名(正根.部件)}</code> 的首根</p>`;
-		const 余根 = 项.余根.map((根) => `<p>取 <code>${字形名(根.部件)}</code> 的前 ${根.数量} 根</p>`).join("");
-		return '<div class="parts"><section><h3>正部</h3><div><div class="figure-list">' + 预览(项.正部) +
-			'</div><h4>正根</h4>' + 根 + '</div></section><section><h3>余部</h3><div><div class="figure-list">' +
-			项.余部.map(预览).join("") + '</div><h4>余根</h4>' + 余根 + '</div></section></div>';
+			? `<div class="figure-list"><figure>${根图(正根.字根)}<figcaption>${转义(根标签(正根.字根))}</figcaption></figure></div>`
+			: `<p>取 <code>${五位ID(正根.部件)}</code> 的首根</p>`;
+		const 同根 = "字根" in 正根 && (正根.字根 === 根键(项.正部) ||
+			(/^[1-5]$/.test(正根.字根) && 图形.get(项.正部)?.length === 1));
+		const 正侧 = 同根
+			? `<section><h3>正根</h3><div>${根}</div></section>`
+			: `<section><h3>正部</h3><div><div class="figure-list">${预览(项.正部)}</div><h4>正根</h4>${根}</div></section>`;
+		const 余根 = 项.余根.map((根) => `<p>取 <code>${五位ID(根.部件)}</code> 的前 ${根.数量} 根</p>`).join("");
+		return `<div class="parts">${正侧}<section><h3>余部</h3><div><div class="figure-list">
+			${项.余部.map(预览).join("")}</div><h4>余根</h4>${余根}</div></section></div>`;
 	}
 	if (模式 === "字根") {
 		const 来源 = 项.来源?.map(预览).join("");
+		const 直落 = 决策标签(项);
+		const 归并 = 项.空间.filter((值) => typeof 值 !== "string")
+			.map(({ element }) => 归并图(element)).join("");
 		return '<dl class="facts">' +
 			'<div><dt>落键</dt><dd class="chips">' + [项.落键, 根类别(项)].filter(Boolean).map(标签).join("") + '</dd></div>' +
-			'<div><dt>决策空间</dt><dd class="chips">' + 决策标签(项) + '</dd></div>' +
+			(直落 ? `<div><dt>决策空间</dt><dd class="chips">${直落}</dd></div>` : "") +
+			(归并 ? `<div><dt>归并到</dt><dd class="figure-list">${归并}</dd></div>` : "") +
 			(项.来源 ? `<div><dt>来源部件</dt><dd class="figure-list">${来源 || "无来源部件记录"}</dd></div>` : "") + '</dl>';
 	}
 	return `<dl class="facts"><div><dt>受影响的复合体（${项.影响.length}）</dt>
@@ -322,12 +422,12 @@ function 内容(项) {
 }
 
 function 卡片(项) {
+	if (模式 === "部件") return 部件卡片(项);
 	const 根名 = 项.名称 ?? 项.字根;
-	const id = 根名 ?? 字形名(项.id);
-	const 标题 = 根名 ? 根标题(根名) : 别名(项.id) || id;
+	const 标题 = 根名 ? 根标题(根名) : 字形标题(项.id);
 	const 图 = 根名 ? 根图(根名, true) : 字图(项.id, { 大图: true, 单元: 项.单元 });
 	return `<article class="card">
-		<header class="card-head">${图}<div><h2>${转义(标题)}</h2>${标题 === id ? "" : `<code>${转义(id)}</code>`}</div></header>
+		<header class="card-head">${图}<h2>${转义(标题)}</h2></header>
 		<div class="card-body">${内容(项)}</div>
 	</article>`;
 }
@@ -337,65 +437,56 @@ const 观察 = new IntersectionObserver(([记录]) => {
 	if (记录.isIntersecting && 已展示 < 结果.length) 加载();
 }, { rootMargin: "600px" });
 
-let 网格尺寸 = "";
-let 列底 = [];
-let 已排列 = 0;
-
-function 排列(重排 = false) {
-	if (模式 === "字根" || 已展示 === 0) {
-		列表.style.height = "";
-		加载点.style.top = "100%";
-		return;
-	}
-	const 样式 = getComputedStyle(列表);
-	const 模板 = 样式.gridTemplateColumns;
-	const 间距 = Number.parseFloat(样式.columnGap);
-	const 尺寸 = `${模板} / ${间距}`;
-	const 列数 = 模板.split(" ").length;
-	const 卡宽 = (列表.getBoundingClientRect().width - 间距 * (列数 - 1)) / 列数;
-	if (重排 || 尺寸 !== 网格尺寸) {
-		网格尺寸 = 尺寸;
-		列底 = Array(列数).fill(0);
-		已排列 = 0;
-		列表.style.setProperty("--card-width", `${卡宽}px`);
-	}
-	if (已排列 === 已展示) return;
-
-	const 卡片列表 = Array.from(列表.children).slice(已排列);
-	const 高度 = 卡片列表.map((卡) => 卡.getBoundingClientRect().height);
-	for (const [序号, 卡] of 卡片列表.entries()) {
-		const 列 = 列底.indexOf(Math.min(...列底));
-		卡.style.left = `${列 * (卡宽 + 间距)}px`;
-		卡.style.top = `${列底[列]}px`;
-		列底[列] += 高度[序号] + 间距;
-	}
-	已排列 = 已展示;
-	列表.style.height = `${Math.max(...列底) - 间距}px`;
-	// 任一列接近末尾就加载下一批，长卡片旁的短列也能继续填充。
-	加载点.style.top = `${Math.min(...列底)}px`;
-}
+列表.addEventListener("click", (事件) => {
+	const 按钮 = 事件.target.closest("button[data-component]");
+	if (!按钮) return;
+	const 项 = 结果.find(({ id }) => id === Number(按钮.dataset.component));
+	取("component-title").textContent = 字形标题(项.id);
+	取("component-glyph").innerHTML = 字图(项.id, { 单元: 项.单元 });
+	取("component-details").innerHTML = 部件详情(项);
+	部件弹窗.showModal();
+	部件弹窗.scrollTop = 0;
+});
 
 function 加载() {
 	观察.unobserve(加载点);
 	const 批次 = 结果.slice(已展示, 已展示 + 每批);
 	列表.insertAdjacentHTML("beforeend", 批次.map(卡片).join(""));
 	已展示 += 批次.length;
-	排列();
 	if (已展示 < 结果.length) 观察.observe(加载点);
 }
 
 function 绘制() {
 	筛选表.hidden = 模式 !== "字根";
+	配置面板.hidden = 模式 !== "配置";
+	取("shape-panel").hidden = 模式 === "配置";
+	for (const 项 of 选项) 项.setAttribute("aria-pressed", String(项.dataset.mode === 模式));
+	if (模式 === "配置") {
+		观察.unobserve(加载点);
+		查询.placeholder = "搜索汉字、字形 ID 或规则";
+		const 词 = 查询.value.trim().toLowerCase().replace(/^字形-/, "");
+		for (const { 区, 条目 } of 配置分区) {
+			for (const [项, 文本] of 条目) 项.hidden = !文本.includes(词);
+			区.hidden = 条目.every(([项]) => 项.hidden);
+		}
+		取("data-empty").hidden = 配置分区.some(({ 区 }) => !区.hidden);
+		return;
+	}
+	查询.placeholder = 模式 === "部件"
+		? "搜索汉字、字形 ID、字根或笔顺（12345）"
+		: "搜索汉字、字形 ID 或字根";
 	const 条件 = 模式 === "字根" ? Object.fromEntries(new FormData(筛选表)) : null;
 	取("reset-root-filters").disabled = !条件 || !Object.values(条件).some(Boolean);
 	const 词 = 查询.value.trim().toLowerCase();
+	const 笔顺查询 = 模式 === "部件" && /^[1-5]+$/.test(词);
 	const 匹配字形 = new Set(数据.字.filter((项) => 项.字 === 词).map((项) => 项.字形));
-	const 匹配根名 = new Set([...匹配字形].map(字形名));
+	const 匹配根名 = new Set([...匹配字形].map(根键));
 	结果 = 数据[模式].filter((项) => {
+		if (笔顺查询) return 项.笔顺.startsWith(词);
 		if (条件 && !符合筛选(项, 条件)) return false;
 		const id = 项.id;
 		return !词 || JSON.stringify(项).toLowerCase().includes(词) ||
-			(id !== undefined && (字形名(id).includes(词) || 匹配字形.has(id))) ||
+			(id !== undefined && (根键(id).includes(词) || 匹配字形.has(id))) ||
 			匹配根名.has(项.名称) || 匹配根名.has(项.字根);
 	});
 	取("count").textContent = 结果.length === 数据[模式].length
@@ -404,7 +495,6 @@ function 绘制() {
 	列表.dataset.layout = 模式;
 	列表.innerHTML = 结果.length ? "" : '<p class="empty">没有匹配结果。</p>';
 	已展示 = 0;
-	网格尺寸 = "";
 	window.scrollTo(0, 0);
 	加载();
 }
@@ -413,8 +503,8 @@ for (const 按钮 of 选项) {
 	按钮.addEventListener("click", () => {
 		if (模式 === 按钮.dataset.mode) return;
 		模式 = 按钮.dataset.mode;
-		for (const 项 of 选项) 项.setAttribute("aria-pressed", String(项 === 按钮));
 		绘制();
+		window.scrollTo(0, 0);
 	});
 }
 查询.addEventListener("input", 绘制);
@@ -423,8 +513,6 @@ for (const 按钮 of 选项) {
 	筛选表.reset();
 	绘制();
 });
-new ResizeObserver(() => 排列()).observe(列表);
-document.fonts.ready.then(() => 排列(true));
 绘制();
 </script>
 </body>

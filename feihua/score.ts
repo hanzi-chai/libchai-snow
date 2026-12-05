@@ -7,6 +7,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { Solution, SolutionScoreResult } from "libchai-evolve";
 
 const 键表 = "aoeiuv;/bpmfdtnlgkhjqxzcsryw,.";
 export const 无根 = 0xffffffff;
@@ -16,13 +17,6 @@ export const B_GROUP_LIMIT = 50;
 export const B_ROOT_LIMIT = 150;
 export const COMPLEMENT_GROUP_LIMIT = 30;
 export const 默认码长系数 = 0.006;
-
-export interface SolutionScoreResult {
-	valid: boolean;
-	objective?: number;
-	metrics?: Record<string, number>;
-	error?: string;
-}
 
 type 键域 = "small" | "complement" | "full";
 
@@ -41,6 +35,21 @@ interface 根数据 {
 interface 部件数据 {
 	候选起点: number;
 	拆分: number[][];
+	拆分优先级: number[];
+}
+
+export function 最优拆分选项(件: 部件数据, 选根: number[]) {
+	const 选项: number[] = [];
+	let 最优 = Infinity;
+	for (const [i, 分] of 件.拆分.entries()) {
+		const 优先级 = 件.拆分优先级[i];
+		if (优先级 > 最优) break;
+		if (分.every((候) => 选根[候] !== 无根)) {
+			选项.push(i);
+			最优 = 优先级;
+		}
+	}
+	return 选项;
 }
 
 type 来源 =
@@ -235,6 +244,8 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 		: inputPathOrDir;
 	const 原始 = JSON.parse(readFileSync(路径, "utf8")) as {
 		version: number;
+		split_axiom?: "unit";
+		prefer_large_roots?: boolean;
 		merge_order: number[];
 		zero_initial: number | null;
 		same_stroke_roots: [number, number, number] | null;
@@ -244,7 +255,11 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 			domain: 键域;
 			space: Array<null | string | number | [string, string]>;
 		}>;
-		components: Array<{ candidates: number[][]; splits: number[][] }>;
+		components: Array<{
+			candidates: number[][];
+			splits: number[][];
+			split_priorities?: number[];
+		}>;
 		chars: Array<{
 			initials: string[];
 			frequency?: number;
@@ -253,8 +268,16 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 		}>;
 	};
 	if (原始.version !== 5 && 原始.version !== 6) {
-		throw Error(`不支持输入版本 ${原始.version}，请重新运行 prepare.ts`);
+		throw Error(`不支持输入版本 ${原始.version}，请重新运行 preprocess.ts`);
 	}
+	if (原始.split_axiom !== undefined && 原始.split_axiom !== "unit")
+		throw Error("拆分公理无效");
+	if (
+		原始.prefer_large_roots !== undefined &&
+		typeof 原始.prefer_large_roots !== "boolean"
+	)
+		throw Error("同根数拆分规则无效");
+	const 大根优先 = 原始.prefer_large_roots ?? 原始.split_axiom === "unit";
 	const 是索引 = (i: number, 长度: number) =>
 		Number.isInteger(i) && i >= 0 && i < 长度;
 	if (!原始.roots.length) throw Error("字根列表为空");
@@ -335,9 +358,27 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 			)
 		)
 			throw Error(`部件 #${部件.length} 的拆分无效或未按根数排序`);
+		const 优先级 = 大根优先
+			? 件.split_priorities
+			: 件.splits.map((分) => 分.length);
+		if (
+			!Array.isArray(优先级) ||
+			优先级.length !== 件.splits.length ||
+			件.splits.some(
+				(分, i) =>
+					!Number.isSafeInteger(优先级[i]) ||
+					优先级[i] < 0 ||
+					(i > 0 &&
+						(优先级[i] < 优先级[i - 1] ||
+							(分.length > 件.splits[i - 1].length &&
+								优先级[i] === 优先级[i - 1]))),
+			)
+		)
+			throw Error(`部件 #${部件.length} 的拆分优先级无效`);
 		部件.push({
 			候选起点: 起点,
 			拆分: 件.splits.map((分法) => 分法.map((j) => 起点 + j)),
+			拆分优先级: 优先级,
 		});
 	}
 
@@ -480,6 +521,13 @@ export function analyzeSolution(
 		};
 	}
 
+	return 分析解值(解析, data);
+}
+
+function 分析解值(
+	解析: unknown,
+	data: FeihuaData,
+): { ok: true; analysis: FeihuaAnalysis } | { ok: false; error: string } {
 	if (!是对象(解析)) return { ok: false, error: "解文件顶层必须是 JSON 对象" };
 	const 目标 = 是对象(解析.decision) ? 解析.decision : 解析;
 
@@ -558,20 +606,17 @@ export function analyzeSolution(
 	const 部件码: Array<[number, number, number]> = new Array(data.部件.length);
 	for (let 件 = 0; 件 < data.部件.length; 件++) {
 		const 数据 = data.部件[件];
-		let 最短长度 = Number.POSITIVE_INFINITY;
-		for (const 分法 of 数据.拆分) {
-			if (分法.every((候) => 选根[候] !== 无根)) {
-				最短长度 = 分法.length;
-				break;
-			}
-		}
-		if (!Number.isFinite(最短长度)) {
+		const 选项 = 最优拆分选项(数据, 选根);
+		if (!选项.length) {
 			return { ok: false, error: `部件 #${件} 没有可行拆分` };
 		}
 		const 分法 = 数据.拆分[拆分[件]];
 		if (!分法) return { ok: false, error: `部件 #${件} 拆分索引越界` };
-		if (分法.length !== 最短长度 || !分法.every((候) => 选根[候] !== 无根)) {
-			return { ok: false, error: `部件 #${件} 所选拆分不可行或不是最少根拆分` };
+		if (!选项.includes(拆分[件])) {
+			return {
+				ok: false,
+				error: `部件 #${件} 所选拆分不可行或未达到最优拆分优先级`,
+			};
 		}
 		if (重复[件] < 1 || 重复[件] > 3) {
 			return { ok: false, error: `部件 #${件} 重复次数必须为 1–3` };
@@ -687,11 +732,11 @@ export function analyzeSolution(
 }
 
 /** 独立客观评分入口：固定硬上限（B≤50组、B≤150根、补集合例外≤30组），不接受外部参数覆盖 */
-export function evaluateSolution(
-	solutionPath: string,
+export function score(
+	solution: unknown,
 	data: FeihuaData,
 ): SolutionScoreResult {
-	const 结果 = analyzeSolution(solutionPath, data);
+	const 结果 = 分析解值(solution, data);
 	if (!结果.ok) return { valid: false, error: 结果.error };
 	const { analysis } = 结果;
 
@@ -755,6 +800,13 @@ export function applyDecisionToMapping(
 	}
 }
 
+let 数据: ReturnType<typeof loadData> | undefined;
+
+export default function evaluate(solution: Solution): SolutionScoreResult {
+	数据 ??= loadData(join(import.meta.dirname, "data"));
+	return score(solution, 数据);
+}
+
 function 主程序() {
 	const 用法 =
 		"用法：bun feihua/score.ts <solution.json> [--input output/feihua/input.json]";
@@ -782,7 +834,15 @@ function 主程序() {
 		process.exit(2);
 	}
 	const data = loadData(resolve(输入路径));
-	const result = evaluateSolution(resolve(解路径), data);
+	let result: SolutionScoreResult;
+	try {
+		result = score(JSON.parse(readFileSync(解路径, "utf8")), data);
+	} catch (错误) {
+		result = {
+			valid: false,
+			error: `无法读取 JSON 解 ${解路径}：${String(错误)}`,
+		};
+	}
 	console.log(JSON.stringify(result, null, 2));
 	process.exit(result.valid ? 0 : 1);
 }

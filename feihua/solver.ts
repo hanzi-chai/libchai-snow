@@ -23,6 +23,7 @@ import {
 	拼全码,
 	无根,
 	是小集合,
+	最优拆分选项,
 	码长,
 	键域包含,
 	默认码长系数,
@@ -128,20 +129,7 @@ function 切换拆分位(已选: BigUint64Array, 编号: number) {
 	已选[编号 >>> 6] ^= 1n << BigInt(编号 & 63);
 }
 
-function 最少根选项(数据: FeihuaData, 选根: number[], 件: number) {
-	const 选项: number[] = [];
-	let 长度 = Infinity;
-	for (const [i, 分] of 数据.部件[件].拆分.entries()) {
-		if (分.length > 长度) break;
-		if (分.every((候) => 选根[候] !== 无根)) {
-			选项.push(i);
-			长度 = 分.length;
-		}
-	}
-	return 选项;
-}
-
-/** 保留未参与此次变更的拆分，在剩余位置回溯最少根的相容选项。 */
+/** 保留未参与此次变更的拆分，在剩余位置回溯最优优先级的相容选项。 */
 function 相容拆分(
 	数据: FeihuaData,
 	菜单: Array<{ 件: number; 选项: number[] }>,
@@ -197,6 +185,7 @@ class 模型 {
 	constructor(
 		readonly 数据: FeihuaData,
 		readonly 码长系数: number,
+		readonly 不加权: boolean,
 	) {
 		const { 根, 候选, 部件, 字, 零声母, 归并顺序, 冲突 } = 数据;
 		this.下游 = 根.map(() => []);
@@ -317,7 +306,7 @@ class 模型 {
 			(根表) => 根表.find((r) => 是小集合(键[r])) ?? 无根,
 		);
 		const 菜单 = 数据.部件.map((_, 件) => {
-			const 选项 = 最少根选项(数据, 选根, 件);
+			const 选项 = 最优拆分选项(数据.部件[件], 选根);
 			随机.洗牌(选项);
 			return { 件, 选项 };
 		});
@@ -395,6 +384,7 @@ class 搜索状态 {
 	}
 
 	private 取分数(指标: 编码指标) {
+		if (this.模型.不加权) return 指标.重码;
 		return 指标.频序选重率 + this.模型.码长系数 * 指标.平均码长;
 	}
 
@@ -629,7 +619,7 @@ class 搜索状态 {
 		if (需检查拆分.size) {
 			const 菜单 = [];
 			for (const 件 of 需检查拆分) {
-				const 选项 = 最少根选项(数据, 解.选根, 件);
+				const 选项 = 最优拆分选项(数据.部件[件], 解.选根);
 				if (!选项.length) return 回退();
 				if (动作.拆分?.[0] === 件) {
 					if (!选项.includes(动作.拆分[1])) return 回退();
@@ -803,7 +793,7 @@ function 提议(
 	if (操作 < 15) {
 		const 件 = 随机.抽样(模型.可换拆分);
 		if (件 !== undefined) {
-			const 分 = 随机.抽样(最少根选项(数据, 解.选根, 件));
+			const 分 = 随机.抽样(最优拆分选项(数据.部件[件], 解.选根));
 			if (分 !== undefined && 分 !== 解.拆分[件]) return { 拆分: [件, 分] };
 		}
 		return;
@@ -875,6 +865,7 @@ function 提议(
 interface 搜索参数 {
 	数据: FeihuaData;
 	码长系数: number;
+	不加权: boolean;
 	种子: bigint;
 	预算: 预算;
 	开始: number;
@@ -886,8 +877,9 @@ async function 搜索(
 	广播: (记录: 记录) => void,
 	读榜: () => 记录 | undefined,
 ): Promise<记录 | undefined> {
-	const { 数据, 码长系数, 种子, 预算, 开始, 截止 } = 参数;
-	const 模型数据 = new 模型(数据, 码长系数);
+	const { 数据, 码长系数, 不加权, 种子, 预算, 开始, 截止 } = 参数;
+	const 模型数据 = new 模型(数据, 码长系数, 不加权);
+	const 评分倍率 = 不加权 ? 退火评分倍率 / 数据.字.length : 退火评分倍率;
 	const 随机 = new 随机数(种子);
 	let 解: FeihuaDecision | undefined;
 	for (let 尝试 = 0; !解 && Date.now() < 截止; 尝试++)
@@ -943,7 +935,7 @@ async function 搜索(
 			if (!动作) continue;
 			状态.试算(动作, 随机, (指标) => {
 				const 差 =
-					退火评分倍率 * (指标.分数 - 状态.指标.分数) +
+					评分倍率 * (指标.分数 - 状态.指标.分数) +
 					惩罚 * (超额(指标, 预算) - 超额(状态.指标, 预算));
 				return 差 <= 0 || Math.log(随机.小数()) < -差 / 温度;
 			});
@@ -1030,6 +1022,7 @@ const 用法 = `用法：bun feihua/solver.ts [选项]
   --seconds <sec>            搜索时限（默认 60 秒，别名 --time-budget）
   -t, --threads <N>          搜索线程数（默认可用并行度）
   --seed <uint64>            随机种子（默认 42）
+  --unweighted               仅优化不加权全码选重数
   --length-weight <n>        探索用码长系数（默认 ${默认码长系数}）
   --b-budget <N>             B 区组数上限（默认 50）
   --b-root-budget <N>        B 区根数上限（默认 150）
@@ -1068,6 +1061,7 @@ async function 主程序() {
 			"time-budget": { type: "string" },
 			threads: { type: "string", short: "t" },
 			seed: { type: "string" },
+			unweighted: { type: "boolean" },
 			"length-weight": { type: "string" },
 			"b-budget": { type: "string" },
 			"b-root-budget": { type: "string" },
@@ -1118,6 +1112,7 @@ async function 主程序() {
 		),
 	};
 	const 载入开始 = Date.now();
+	const 不加权 = values.unweighted ?? false;
 	const 码长系数 = Number(values["length-weight"] ?? 默认码长系数);
 	if (
 		!Number.isFinite(码长系数) ||
@@ -1129,13 +1124,16 @@ async function 主程序() {
 	console.log(`载入输入：${((Date.now() - 载入开始) / 1000).toFixed(3)} 秒`);
 	const 开始 = Date.now();
 	const 最好 = await 并行搜索(
-		{ 数据, 码长系数, 种子, 预算, 开始, 截止: 开始 + 秒 * 1000 },
+		{ 数据, 码长系数, 不加权, 种子, 预算, 开始, 截止: 开始 + 秒 * 1000 },
 		线程数,
 	);
 	if (!最好)
 		throw Error("限时内未找到满足 B 组数、B 根数和补集合例外组数上限的解");
 	const { 安排, 拆分, 选根, 重复 } = 最好.解;
-	const 简长 = new 搜索状态(new 模型(数据, 码长系数), 最好.解).导出简码();
+	const 简长 = new 搜索状态(
+		new 模型(数据, 码长系数, 不加权),
+		最好.解,
+	).导出简码();
 	mkdirSync(dirname(输出), { recursive: true });
 	const 临时 = `${输出}.${process.pid}.tmp`;
 	try {

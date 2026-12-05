@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import type { Solution, SolutionScoreResult } from "libchai-evolve";
 
 export const 声键 = "bpmfdtnlgkhjqxzcsrwyv";
 export const 形键 = "aeiou;/";
@@ -182,7 +183,11 @@ export function 读取数据(路径: string): 数据 {
 }
 
 export function 读取解(路径: string, 数据: 数据): 解 {
-	const 决策 = JSON.parse(readFileSync(路径, "utf8")) as 解;
+	return 校验解(JSON.parse(readFileSync(路径, "utf8")), 数据);
+}
+
+function 校验解(候选: unknown, 数据: 数据): 解 {
+	const 决策 = 候选 as 解;
 	if (决策 && typeof 决策 === "object" && "initials" in 决策)
 		throw Error("声母键位已冻结，请使用新版解文件");
 	if (
@@ -321,12 +326,19 @@ export function 分析解(数据: 数据, 决策: 解) {
 	};
 }
 
-export function evaluateSolution(解路径: string, 数据: 数据) {
+export function score(解: unknown, 数据: 数据) {
 	try {
-		return 分析解(数据, 读取解(解路径, 数据)).结果;
+		return 分析解(数据, 校验解(解, 数据)).结果;
 	} catch (错误) {
 		return { valid: false as const, error: String(错误) };
 	}
+}
+
+let 冻结数据: 数据 | undefined;
+
+export default function evaluate(solution: Solution): SolutionScoreResult {
+	冻结数据 ??= loadData(join(import.meta.dirname, "data"));
+	return score(solution, 冻结数据);
 }
 
 if (
@@ -341,7 +353,13 @@ if (
 		throw Error(
 			"用法：bun snow2/score.ts <solution.json> [--input input.json]",
 		);
-	const 结果 = evaluateSolution(positionals[0], 读取数据(values.input));
+	const 数据 = 读取数据(values.input);
+	let 结果: SolutionScoreResult;
+	try {
+		结果 = score(JSON.parse(readFileSync(positionals[0], "utf8")), 数据);
+	} catch (错误) {
+		结果 = { valid: false, error: String(错误) };
+	}
 	console.log(JSON.stringify(结果, null, 2));
 	if (!结果.valid) process.exitCode = 1;
 }

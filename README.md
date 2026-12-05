@@ -4,7 +4,7 @@
 
 ```bash
 # 1. 生成问题输入（output/feihua/input.json）
-bun feihua/prepare.ts
+bun feihua/preprocess.ts
 
 # 2. 限时搜索，输出 solution.json
 bun feihua/solver.ts --input output/feihua/input.json --output output/feihua-optimization/solution.json --seconds 60
@@ -15,6 +15,18 @@ bun feihua/score.ts output/feihua-optimization/solution.json --input output/feih
 # 4. 可选：生成小鱼数据、拆分取码报告和字根图到 output/feihua-current/（需要 Bun 和 Inkscape）
 bun feihua/postprocess.ts --tree-data output/feihua/input.json --solution output/feihua-optimization/solution.json
 ```
+
+预处理默认采用单元跳笔和同根数大根优先。对比两种拆分公理时，可隔离产物并仅优化不加权全码选重数。
+
+```bash
+for axiom in connected unit; do
+  dir="output/feihua-axioms/$axiom"
+  bun feihua/preprocess.ts --axiom "$axiom" --output-dir "$dir"
+  bun feihua/solver.ts --unweighted --input "$dir/input.json" --output "$dir/seed-42.json" --seconds 60 --threads 1 --seed 42
+done
+```
+
+用 `--tie-break random|large-first` 可独立指定同根数时的优先规则，交叉对比两种跳笔规则。
 
 ## 冰雪二拼
 
@@ -27,24 +39,22 @@ bun snow2/score.ts output/snow2/solution.json
 bun snow2/postprocess.ts
 ```
 
-## 用 libchai-evolve 运行飞花、二拼、清韵和四拼
+## 用 libchai-evolve 演化求解器
 
-- [冰雪飞花](feihua/PROBLEM.md)
-- [冰雪二拼](snow2/PROBLEM.md)
-- [冰雪清韵](qingyun/PROBLEM.md)
-- [冰雪四拼手机键位](snow4/PROBLEM.md)
-
-按对应问题说明冻结 `input.json`。以下以二拼为例，其余方案使用 `feihua`、`qingyun` 或 `snow4` 替换 `snow2` 及其数据目录。
+在本仓库安装本地 npm 包。这里假定 `libchai-evolve` 和 `libchai-snow` 是同级目录。框架使用 Bun 调度，由 `rustc` 编译候选求解器。
 
 ```bash
-# 接续上面的二拼预处理，生成完整的框架问题目录
-bun scripts/prepare-evolve.ts snow2 output/snow2
+npm install -D ../libchai-evolve
 
-# 由框架从零生成和验证单文件 Rust 求解器
-bun ../libchai-evolve/src/cli.ts run -p ./output/evolve/snow2 --cores 4 --wall-budget 30m --agent codex
+# 生成并冻结飞花输入
+bun feihua/preprocess.ts
+bun scripts/prepare-evolve.ts feihua output/feihua
 
-# 用同一冻结输入独立评分
-bun ../libchai-evolve/src/cli.ts score ./output/evolve/snow2 /path/to/solution.json
+# 由 Agent 根据问题说明和冻结数据自主设计、演化单文件 Rust 求解器
+npx libchai-evolve run -p ./output/evolve/feihua --cores 4 --wall-budget 30m --agent codex
+
+# 用同一份冻结数据独立复算解文件
+npx libchai-evolve score ./output/evolve/feihua /path/to/solution.json
 ```
 
-准备脚本的第三个参数可指定生成目录。例如传入 `../libchai-evolve/problems/snow2` 后，可在框架中直接通过问题名 `snow2` 运行。每个方案目录维护一份问题说明和一份独立评分器。
+[冰雪二拼](snow2/PROBLEM.md)、[冰雪清韵](qingyun/PROBLEM.md)和[冰雪四拼手机键位](snow4/PROBLEM.md)使用同一个入口。按对应问题说明准备 `input.json`，再传入 `snow2`、`qingyun` 或 `snow4` 和输入目录。准备脚本会复制 `PROBLEM.md`、默认导出 `evaluate(solution)` 的 `score.ts`，以及冻结输入 `data/input.json`。默认目标是 `output/evolve/<方案>/`，也可以用第三个参数指定目录。

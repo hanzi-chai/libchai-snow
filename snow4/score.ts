@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Solution, SolutionScoreResult } from "libchai-evolve";
 
 const 固定 = "bpmdtn";
 const 三键组 = ["gkh", "jqx", "zcs", "wyv"];
@@ -59,10 +60,14 @@ function 排列(候选: unknown, 长度: number): 候选 is number[] {
 	);
 }
 
-export function evaluateSolution(解路径: string, data: 数据) {
+export function score(解: unknown, data: 数据) {
 	try {
-		const 解 = JSON.parse(readFileSync(解路径, "utf8"));
-		const { triples: 三组, singles: 单组, vowels: 元音 } = 解 ?? {};
+		const {
+			triples: 三组,
+			singles: 单组,
+			vowels: 元音,
+		} = (解 as { triples?: unknown; singles?: unknown; vowels?: unknown }) ??
+		{};
 		if (!排列(三组, 4) || !排列(单组, 3) || !排列(元音, 5)) {
 			throw Error("四拼解必须提供合法的三键组、单键组和元音排列");
 		}
@@ -94,4 +99,11 @@ export function evaluateSolution(解路径: string, data: 数据) {
 	} catch (错误) {
 		return { valid: false, error: String(错误) };
 	}
+}
+
+let 冻结数据: 数据 | undefined;
+
+export default function evaluate(solution: Solution): SolutionScoreResult {
+	冻结数据 ??= loadData(join(import.meta.dirname, "data"));
+	return score(solution, 冻结数据);
 }
