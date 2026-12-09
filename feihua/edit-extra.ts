@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { 准备飞花 } from "./preprocess.ts";
+import { 下载字频, 准备飞花 } from "./preprocess.ts";
 
 const 仓库 = fileURLToPath(new URL("../", import.meta.url));
 process.chdir(仓库);
@@ -10,11 +10,12 @@ const 主机 = `127.0.0.1:${端口}`;
 const 地址 = `http://${主机}`;
 const 文件 = new URL("./extra.yaml", import.meta.url);
 const 报告 = new URL("../output/feihua/index.html", import.meta.url);
+const 字频 = await 下载字频();
 let 可禁用 = new Set<string>();
 let 版本 = "";
 
 function 重建(禁用变更?: ReadonlyMap<string, boolean>) {
-	const { 展示 } = 准备飞花(true, { 禁用变更 });
+	const { 展示 } = 准备飞花(字频, true, { 禁用变更 });
 	可禁用 = new Set(
 		展示.字根.filter((根) => 根.备选).map((根) => 根.名称.slice(3)),
 	);

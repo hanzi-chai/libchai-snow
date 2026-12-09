@@ -9,7 +9,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { isDeepStrictEqual } from "node:util";
 import {
 	合并分类器,
 	合并拼写运算,
@@ -37,7 +36,16 @@ import {
 	路径标签,
 	转义XML,
 } from "../scripts/glyphs.ts";
-import { 准备飞花, 查重排, 笔形签名, 重排特征 } from "./preprocess.ts";
+import {
+	余根来源,
+	type 余部拆分,
+	判定余部拆分,
+	查重排,
+	笔形签名,
+	重建飞花输入,
+	重排特征,
+	首部件,
+} from "./preprocess.ts";
 import {
 	analyzeSolution,
 	applyDecisionToMapping,
@@ -103,18 +111,7 @@ const 评分解析 = analyzeSolution(快照路径, 评分数据);
 if (!评分解析.ok) throw Error(`快照校验失败：${评分解析.error}`);
 const { analysis } = 评分解析;
 // 从当前方案配置重建展示元数据（字形笔画、分部、词典等），并核对与 input.json 一致。
-function 重建展示数据() {
-	// 当前输入直接核对冻结的候选和优先级。实验配置也按同一份实际数据匹配。
-	const 配置列表 = (["unit", "connected"] as const).flatMap((拆分公理) =>
-		[true, false].map((大根优先) => ({ 拆分公理, 大根优先 })),
-	);
-	for (const 配置 of 配置列表) {
-		const { 输入, 展示 } = 准备飞花(false, 配置);
-		if (isDeepStrictEqual(输入, 评分数据.输入)) return 展示;
-	}
-	throw Error("input.json 与当前方案配置不一致，请重新运行 preprocess.ts");
-}
-const 输入 = 重建展示数据();
+const { 展示: 输入 } = 重建飞花输入(评分数据.输入);
 const 小集合预算 = Number(参数.get("--b-budget") ?? "50");
 const 补集合预算 = Number(参数.get("--complement-budget") ?? "30");
 const 预算惩罚 = Number(参数.get("--budget-penalty") ?? "1");
@@ -125,12 +122,13 @@ const 导出指标 = {
 	字频序加权选重率: analysis.字频序加权选重率,
 	字频加权选重率: analysis.字频加权选重率,
 	平均码长: analysis.平均码长,
+	均衡码长: analysis.均衡码长,
 	小集合组数: analysis.小集合组数,
 	小集合根数: analysis.小集合根数,
 	补集合例外组数: analysis.补集合例外组数,
 	分数:
 		analysis.字频序加权选重率 +
-		默认码长系数 * analysis.平均码长 +
+		默认码长系数 * analysis.均衡码长 +
 		预算惩罚 * (超小 * 超小 + 超补 * 超补),
 };
 const 导出配置 = structuredClone(输入.配置);
@@ -140,13 +138,17 @@ applyDecisionToMapping(
 	analysis,
 	导出表.mapping as Record<string, unknown>,
 );
-const 导出拆分 = 输入.部件.map((件, i) => ({
-	字形: `字形-${件.id.toString(16).padStart(5, "0")}`,
-	字根: 评分数据.部件[i].拆分[analysis.决策.拆分[i]].map(
-		(候) => 评分数据.根[analysis.决策.选根[候]].名称,
-	),
-	重复: analysis.决策.重复[i],
-}));
+const 导出拆分 = 输入.部件.map((件, i) => {
+	const { 拆分, 选根, 重复 } = analysis.决策;
+	const 部件 = 评分数据.部件[i];
+	const 根 = 部件.整件根;
+	return {
+		字形: `字形-${件.id.toString(16).padStart(5, "0")}`,
+		字根: 部件.拆分[拆分[i]].map((候) => 评分数据.根[选根[候]].名称),
+		重复: 重复[i] || 1,
+		...(重复[i] === 0 && 根 !== null ? { 整字根: 评分数据.根[根].名称 } : {}),
+	};
+});
 const 导出码表 = `${analysis.码表行.map(([字序号, 码]) => `${输入.字[字序号].字}\t${码}`).join("\n")}\n`;
 const 简码表 = new Map<string, Map<string, string>>();
 const 简码文本 = analysis.简码行
@@ -170,7 +172,7 @@ writeFileSync(
 	JSON.stringify(导出指标, null, 2),
 	"utf8",
 );
-const { 拆分, 选根, 重复 } = analysis.决策;
+const { 拆分, 选根 } = analysis.决策;
 const 配置 = 读取配置(resolve(编码目录, "config.yaml"));
 const 字库 = 获取字库(配置);
 // 准包围是取码视角：显示仍保留原操作数的上下／三分排版。
@@ -444,11 +446,6 @@ function 固定正根(正部: 节点, 名称: string): 字根出现 {
 		当前 = 确保存在(当前.子项[0], `无法定位完整正根 ${名称}`);
 	}
 }
-function 首部件(节点: 节点): 节点 {
-	let 当前 = 节点;
-	while (!是部件(当前.形)) 当前 = 确保存在(当前.子项[0], "缺少首部件");
-	return 当前;
-}
 const 根图 = new Map<string, string[]>();
 const 笔画名 = ["横", "竖", "撇", "点", "折"];
 function 取显示根图(名称: string) {
@@ -522,6 +519,8 @@ function 分析字形(id: number) {
 	let 根: 字根出现[];
 	let 次数 = 1;
 	let 正部位 = -1;
+	let 正根位置: 报告字形["正根位置"];
+	let 余部拆分: 报告字形["余部拆分"];
 	const 基本根 = 是部件(形) ? 部件取根(树) : [];
 	if (是部件(形)) {
 		const 覆盖 = 基本根.flatMap((项) => 项.笔画).sort((甲, 乙) => 甲 - 乙);
@@ -529,9 +528,14 @@ function 分析字形(id: number) {
 			throw Error(
 				`部件笔画未完整覆盖，请核对输入与当前字库：${id.toString(16)}`,
 			);
-		根 = 基本根.slice(0, 3);
-		if (根.length === 1)
-			次数 = 重复[确保存在(部件表.get(形.id), "缺少部件").序号];
+		const { 整字根, 重复: 部件重复 } =
+			导出拆分[确保存在(部件表.get(形.id), "缺少部件").序号];
+		if (整字根 !== undefined) 根 = [固定正根(树, 整字根)];
+		else {
+			根 = 基本根.slice(0, 3);
+			if (根.length === 1) 次数 = 部件重复;
+		}
+		余部拆分 = 判定余部拆分([树], 根);
 	} else {
 		const 分部 = 确保存在(分部表.get(形.id), "缺少冻结分部");
 		正部位 = 树.子项.findIndex(
@@ -549,16 +553,24 @@ function 分析字形(id: number) {
 			if (件.形.id !== 分部.正根.部件) throw Error("不完整正根来源不匹配");
 			根 = 部件取根(件).slice(0, 1);
 		}
+		正根位置 = "其他";
+		if (正部.笔画.every((笔) => 笔 < 0 || 根[0].笔画.includes(笔))) {
+			if (正部位 === 0) 正根位置 = "取前";
+			else if (正部位 === 树.子项.length - 1) 正根位置 = "取后";
+		}
 		const 余部 = 树.子项.filter((_, i) => i !== 正部位);
-		const 余节点 =
-			余部.length === 1 && 是部件(余部[0].形)
-				? 余部
-				: (余部.length === 1 ? 余部[0].子项.slice(0, 2) : 余部).map(首部件);
+		const 余节点 = 余根来源(余部);
 		if (余节点.length !== 分部.余根.length) throw Error("余根来源数量不匹配");
 		for (const [i, 请求] of 分部.余根.entries()) {
 			if (余节点[i].形.id !== 请求.部件) throw Error("余根来源部件不匹配");
 			根.push(...部件取根(余节点[i]).slice(0, 请求.数量));
 		}
+		const 余形 = 余部.length === 1 ? 余部[0].形 : 形;
+		余部拆分 = 判定余部拆分(
+			余部,
+			根.slice(1),
+			是部件(余形) ? undefined : 余形.结构描述字符,
+		);
 	}
 	const 根角色: 配色角色[] = 是部件(形)
 		? ["component1", "component2", "component3"]
@@ -568,6 +580,8 @@ function 分析字形(id: number) {
 	return {
 		形,
 		正部位,
+		正根位置,
+		余部拆分,
 		根,
 		基本根,
 		基础形码,
@@ -738,6 +752,8 @@ for (const id of [...目标字形].sort(
 		别名: 全别名,
 		minimal: 主字,
 		类别: 是部件字形 ? "部件" : "复合体",
+		正根位置: 结果.正根位置,
+		余部拆分: 结果.余部拆分,
 		笔顺: 是部件字形
 			? 结果.显示笔画.map((笔) => 分类器[笔.feature]).join("")
 			: undefined,
@@ -897,15 +913,24 @@ function 生成字根图() {
 		"字形-04414",
 	]);
 	const 展示字根 = new Set(白名单);
+	const 取根次数 = new Map<string, number>();
 	for (const 字 of Object.values(characters)) {
-		for (const 根 of 字.roots) 展示字根.add(根.name);
+		for (const { name } of 字.roots) {
+			展示字根.add(name);
+			取根次数.set(name, (取根次数.get(name) ?? 0) + 1);
+		}
 	}
 
 	const 同笔符号 = new Map(
 		(输入.同笔主根 ?? []).map((名, i) => [名, ["２", "３", "４"][i]]),
 	);
 	for (const 名 of 展示字根) {
-		if (同笔符号.has(取归并终点(名).名称)) 展示字根.delete(名);
+		const { 名称, 键 } = 取归并终点(名);
+		if (
+			同笔符号.has(名称) ||
+			(!键序[0].toLowerCase().includes(键) && 取根次数.get(名) === 1)
+		)
+			展示字根.delete(名);
 	}
 	const 小集合根 = [...展示字根]
 		.filter(
@@ -1311,6 +1336,8 @@ type 报告字形 = {
 	别名: string[];
 	minimal: string[];
 	类别: "部件" | "复合体";
+	正根位置?: "取前" | "取后" | "其他";
+	余部拆分: 余部拆分;
 	笔顺?: string;
 	paths: string[];
 	roots: { strokes: number[]; name: string; colorRole: string }[];

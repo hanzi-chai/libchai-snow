@@ -1,9 +1,9 @@
 # 汉字编码算法・冰雪拼音特化
 
-飞花用 Bun 运行 TypeScript 求解器 `feihua/solver.ts`，由 `feihua/score.ts` 独立评分。搜索从全码相同的字对定位可调整的字根或拆分，通过多轮退火改进解。求解器优化原始全码的字频序加权选重率，并分配 1–3 键简码以降低平均码长。后处理导出全码表 `code.txt` 和简码表 `short-code.txt`。
+飞花用 Bun 运行 TypeScript 求解器 `feihua/solver.ts`，由 `feihua/score.ts` 独立评分。搜索从全码相同的字对定位可调整的字根或拆分，通过多轮退火改进解。A 区每个键必须有声母归并字根。默认目标使用原始全码的字频序加权选重率和均衡码长，均衡码长将一级简码计为 1.5。后处理导出全码表 `code.txt` 和简码表 `short-code.txt`。
 
 ```bash
-# 1. 生成问题输入（output/feihua/input.json）
+# 1. 下载知乎字频并生成问题输入（output/feihua/input.json）
 bun feihua/preprocess.ts
 
 # 2. 限时搜索，输出 solution.json

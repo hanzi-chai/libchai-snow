@@ -73,7 +73,8 @@ label{display:flex;align-items:center;gap:5px}.count,.hint{font-size:12px;color:
 <div class="controls"><div class="controls-inner">
 <div class="tabs" role="tablist" aria-label="查看内容"><button type="button" role="tab" id="characters-tab" aria-selected="true" aria-controls="view" data-mode="characters">看字</button><button type="button" role="tab" id="components-tab" aria-selected="false" aria-controls="view" data-mode="components">部件基本拆分</button></div>
 <input id="query" type="search" aria-label="搜索" aria-describedby="hint" placeholder="搜索字、字形 ID 或编码">
-<select id="kind" aria-label="字形类型"><option value="all">全部字</option><option value="部件">部件字</option><option value="复合体">复合体字</option></select>
+<select id="kind" aria-label="字形类型"><option value="all">全部字</option><option value="部件">部件字</option><option value="复合体">复合体字</option><option value="取前">复合体-取前</option><option value="取后">复合体-取后</option><option value="其他">复合体-其他</option></select>
+<select id="remainder" aria-label="余部拆分"><option value="all">全部余部取法</option><option>顺序完整</option><option>顺序前缀</option><option>跳取左右</option><option>跳取其他</option></select>
 <label id="collision-control"><input id="collisions" type="checkbox">只看重码字</label>
 <label id="compact-control"><input id="compact" type="checkbox">只看精简集</label>
 <label id="collision-filter" hidden>形码元素差异<select id="collision-difference"><option value="all">全部重码组</option><option value="">第 2–4 位元素一样</option></select></label>
@@ -127,9 +128,10 @@ function 重码卡片(组){
 }
 const 查询=document.getElementById('query'),类型=document.getElementById('kind'),重码=document.getElementById('collisions'),差异=document.getElementById('collision-difference'),隐藏平凡=document.getElementById('hide-trivial'),卡片区=document.getElementById('cards');
 const 精简=document.getElementById('compact');
+const 余部拆分=document.getElementById('remainder');
 const 差异选项=['2','3','4','23','24','34','234'];
 for(const 值 of 差异选项)差异.add(new Option(位置说明([...值]),值));
-const 状态={characters:{词:'',页:0,重码:false,精简:false,差异:'all',类型:'all',定位:''},components:{词:'',隐藏平凡:true}};
+const 状态={characters:{词:'',页:0,重码:false,精简:false,差异:'all',类型:'all',余部:'all',定位:''},components:{词:'',隐藏平凡:true}};
 let 当前='characters';
 const 搜索=new Map(数据.字形.map(项=>{
  const 字形=[项.id,项.名称,...项.别名,...项.完整拆分.map(根=>根.名称),...项.roots.map(根=>根.name)].join(' ').toLowerCase();
@@ -150,17 +152,18 @@ function 绘制(){
  const 分页=!基本&&!按组;
  const 只看精简=分页&&状.精简;
  const 匹配字形=项=>搜索.get(项.id)[按组?'字形':'全部'].includes(词);
- const 匹配类型=项=>状.类型==='all'||项.类别===状.类型;
+ const 匹配筛选=项=>(状.类型==='all'||项.类别===状.类型||项.正根位置===状.类型)&&
+  (状.余部==='all'||项.余部拆分===状.余部);
  let 结果;
  if(按组){
   结果=数据.重码组.filter(组=>
    (状.差异==='all'||形码差异(组).join('')===状.差异)&&
-   组.成员.some(({id})=>匹配类型(索引.get(id))&&(组.编码.includes(词)||匹配字形(索引.get(id)))));
+   组.成员.some(({id})=>匹配筛选(索引.get(id))&&(组.编码.includes(词)||匹配字形(索引.get(id)))));
  }else if(基本){
   结果=[...部件索引.values()].filter(项=>(!状.隐藏平凡||项.完整拆分.length>1)&&
    (笔顺筛选===undefined?匹配字形(项):笔顺筛选!==null&&项.笔顺!==undefined&&笔顺筛选.test(项.笔顺)));
  }else{
-  结果=数据.字形.filter(项=>(项.id===状.定位||(项.minimal.length&&(!只看精简||精简集.has(项.id))))&&匹配类型(项)&&匹配字形(项));
+  结果=数据.字形.filter(项=>(项.id===状.定位||(项.minimal.length&&(!只看精简||精简集.has(项.id))))&&匹配筛选(项)&&匹配字形(项));
  }
  const 每页=24,页数=Math.max(1,Math.ceil(结果.length/每页));
  if(分页)状.页=Math.min(状.页,页数-1);
@@ -169,12 +172,14 @@ function 绘制(){
  查询.placeholder=基本?'搜索部件、ID、字根或笔顺正则':'搜索字、字形 ID 或编码';
  查询.setAttribute('aria-invalid',String(笔顺筛选===null));
  类型.hidden=基本;
+ 余部拆分.hidden=基本;
  document.getElementById('collision-control').hidden=基本;
  document.getElementById('compact-control').hidden=!分页;
  document.getElementById('collision-filter').hidden=!按组;
  document.getElementById('trivial-control').hidden=!基本;
  隐藏平凡.checked=状态.components.隐藏平凡;
  类型.value=状态.characters.类型;
+ 余部拆分.value=状态.characters.余部;
  重码.checked=状态.characters.重码;
  精简.checked=状态.characters.精简;
  差异.value=状态.characters.差异;
@@ -185,7 +190,7 @@ function 绘制(){
  document.getElementById('hint').textContent=按组?'忽略第 1 位声母。第 2–4 位只比较字根间的归并，共用声母锚点仍分别比较。':基本?
   (笔顺筛选===null?'笔顺正则无效，请检查括号或斜杠是否成对。':'笔顺正则示例：^1234$。1 横、2 竖、3 撇、4 点、5 折。'):
   只看精简?'保留全部部件字，以及覆盖全部正部和余部的复合体字。':'显示字的实际取码；重码按 minimal 字集去重的字—声母全码统计。';
- document.getElementById('summary').textContent=基本?`${数据.统计.部件数} 个部件 · 完整基本拆分`:`${数据.统计.minimal字数} 个 minimal 字 · 全码 ${数据.指标.重码} 选重 · 平均 ${数据.指标.平均码长.toFixed(3)} 码 · ${数据.统计.重码组数} 组重码`;
+ document.getElementById('summary').textContent=基本?`${数据.统计.部件数} 个部件 · 完整基本拆分`:`${数据.统计.minimal字数} 个 minimal 字 · 全码 ${数据.指标.重码} 选重 · 平均码长 ${数据.指标.平均码长.toFixed(3)} · 均衡码长 ${数据.指标.均衡码长.toFixed(3)} · ${数据.统计.重码组数} 组重码`;
  document.getElementById('view').setAttribute('aria-labelledby',`${当前}-tab`);
  document.querySelectorAll('[data-mode]').forEach(钮=>{const 选中=钮.dataset.mode===当前;钮.setAttribute('aria-selected',String(选中));钮.tabIndex=选中?0:-1;});
  document.querySelectorAll('.pager').forEach(栏=>{栏.hidden=!分页;});
@@ -196,6 +201,7 @@ function 绘制(){
 }
 查询.addEventListener('input',()=>{状态[当前].词=查询.value;if(当前==='characters'){状态.characters.页=0;状态.characters.定位='';}绘制();});
 类型.addEventListener('change',()=>{状态.characters.类型=类型.value;状态.characters.页=0;绘制();});
+余部拆分.addEventListener('change',()=>{状态.characters.余部=余部拆分.value;状态.characters.页=0;绘制();});
 重码.addEventListener('change',()=>{状态.characters.重码=重码.checked;状态.characters.页=0;绘制();});
 精简.addEventListener('change',()=>{状态.characters.精简=精简.checked;状态.characters.页=0;绘制();});
 差异.addEventListener('change',()=>{状态.characters.差异=差异.value;状态.characters.页=0;绘制();});
@@ -215,7 +221,7 @@ function 跳转(){
   if(当前==='components'&&!部件索引.has(id))当前='characters';
   状态[当前].词=id;
   if(当前==='components'&&索引.get(id).完整拆分.length===1)状态.components.隐藏平凡=false;
-  if(当前==='characters'){状态.characters.页=0;状态.characters.定位=id;状态.characters.重码=false;状态.characters.类型='all';}
+  if(当前==='characters'){状态.characters.页=0;状态.characters.定位=id;状态.characters.重码=false;状态.characters.类型='all';状态.characters.余部='all';}
  }
  绘制();
 }

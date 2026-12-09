@@ -40,6 +40,7 @@
 - { type: 整体轮廓一致, group: ["0016d", "00148"], strong: true } # 飞末两笔 → 冫
 - { type: 整体轮廓一致, group: ["0017f", "0028f"], strong: true } # 卯字旁 → 卩
 - { type: 整体轮廓一致, group: ["00197", "0024a"], strong: true } # 禹末三笔 → 厶
+- { type: 整体轮廓一致, group: ["0020e", "00222"], strong: true } # 卖字头 → 土
 - { type: 整体轮廓一致, group: ["00258", "001ac", "00445", "0047c"], strong: true } # 母二 → 口；凸 → 口；凹 → 口
 - { type: 整体轮廓一致, group: ["00215", "19104"], strong: true } # 芈字头 → 艹
 - { type: 整体轮廓一致, group: ["00250", "00254", "002b0"], strong: true } # 尚字头 → 小；学字头 → 尚字头

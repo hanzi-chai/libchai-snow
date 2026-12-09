@@ -69,8 +69,8 @@ code { font: .86em ui-monospace, monospace; }
 }
 .workspace { padding: .8rem var(--gutter) 1.5rem; }
 #count, .muted { color: var(--muted); font-size: .84rem; }
-#count { margin-bottom: .65rem; }
-#rows {
+#count, #jump-summary { margin-bottom: .65rem; }
+#rows:not([hidden]) {
 	display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
 	gap: clamp(.65rem, 1vw, 1.1rem);
 }
@@ -107,6 +107,43 @@ code { font: .86em ui-monospace, monospace; }
 	font-size: 1.45rem; border: 1px solid var(--line);
 	background-image: linear-gradient(transparent 49.5%, var(--line) 50%, transparent 50.5%),
 		linear-gradient(90deg, transparent 49.5%, var(--line) 50%, transparent 50.5%);
+}
+#jump-table { max-width: 72rem; overflow-x: auto; }
+#jump-table table {
+	width: 100%; border-collapse: collapse; background: var(--surface);
+	font-size: .86rem; line-height: 1.35;
+}
+#jump-table th, #jump-table td {
+	border-bottom: 1px solid var(--line); padding: .15rem .5rem; text-align: left;
+}
+#jump-table thead { background: var(--selected); }
+#jump-table thead th, #jump-table tbody th, #jump-table .kind { white-space: nowrap; }
+#jump-table tbody th { font-weight: 500; }
+#jump-table .number { text-align: right; font-variant-numeric: tabular-nums; }
+:where(#jump-table) .glyph { width: 1.65rem; height: 1.65rem; margin-right: .35rem; vertical-align: middle; }
+#jump-table .unlisted { color: var(--muted); font-size: .74rem; white-space: nowrap; }
+#jump-table .examples { width: 100%; min-width: 13rem; overflow-wrap: anywhere; }
+#jump-table details summary { cursor: pointer; }
+#second-code-b { margin-bottom: .75rem; overflow-x: auto; }
+#second-code-b table { border-collapse: collapse; background: var(--surface); font-size: .84rem; white-space: nowrap; }
+#second-code-b :is(thead, tbody) :is(th, td) {
+	padding: .2rem .65rem; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums;
+}
+#second-code-b th:first-child { text-align: left; }
+#second-code-b thead { background: var(--selected); }
+#second-code-b p { margin-top: .25rem; }
+#second-code-b h2 { margin-top: .9rem; }
+#second-code-b .frequency-list { margin-top: .45rem; }
+.second-code-columns {
+	display: grid; grid-template-columns: minmax(22rem, max-content) repeat(2, minmax(11rem, max-content));
+	align-items: start; gap: 1rem;
+}
+#second-code-b .root-rank table { width: 100%; }
+#second-code-b .root-rank td:nth-child(2) { text-align: left; }
+:where(#second-code-b) .root-rank .glyph { width: 1.4rem; height: 1.4rem; margin-right: .3rem; vertical-align: middle; }
+@media (max-width: 760px) {
+	.second-code-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
+	#second-code-b .root-rank table { width: auto; min-width: 11rem; }
 }
 .figure-list, .chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .figure-list figure { display: grid; justify-items: center; gap: .25rem; }
@@ -215,6 +252,8 @@ code { font: .86em ui-monospace, monospace; }
 		<a class="mode" href="#compounds" data-mode="复合体">复合体</a>
 		<a class="mode" href="#roots" data-mode="字根">字根与决策空间</a>
 		<a class="mode" href="#excluded" data-mode="危险">剔除备选</a>
+		<a class="mode" href="#jump-impact" data-mode="跳取">跳取其他影响</a>
+		<a class="mode" href="#second-code" data-mode="第二码">第二码 B 区统计</a>
 		<a class="mode" href="#config" data-mode="配置">字形配置与效果</a>
 	</nav>
 	<input id="query" type="search" aria-label="搜索当前分类" placeholder="搜索汉字、字形 ID、字根或笔顺（12345）">
@@ -256,6 +295,7 @@ code { font: .86em ui-monospace, monospace; }
 		<button type="button" id="reset-root-filters">清除筛选</button>
 	</form>
 	<label id="excluded-filter" hidden>剔除原因 <select id="excluded-reason"><option value="">不限</option><option>手动</option><option>分部变化</option></select></label>
+	<label id="jump-filter" hidden>候选类别 <select id="jump-kind"><option value="">不限</option><option>部件</option><option>复合体</option></select></label>
 	<div id="extra-actions" hidden>
 		<button type="button" id="save-extra">保存到 extra.yaml</button>
 		<button type="button" id="discard-extra">撤销待保存修改</button>
@@ -263,9 +303,54 @@ code { font: .86em ui-monospace, monospace; }
 	</div>
 </div>
 <main class="workspace">
+	<section id="second-code-b" aria-label="第二码 B 区统计" hidden>
+		<table aria-label="第二码必在 B 区">
+			<thead><tr><th scope="col">范围</th><th scope="col">必在 B 区 / 总数</th><th scope="col">比例</th><th scope="col">较键位比例（百分点）</th></tr></thead>
+			<tbody id="second-code-b-rows"></tbody>
+		</table>
+		<p class="muted">第二码为声母后的首个形码。知乎字频按原始词典的声母频数比例分配，零声母单独计入。</p>
+		<p class="muted">本页按初始取码统计，字根排行只使用 B 区必选字根的拆分，每个命中的字—声母组合计一次。优化时可以为部分字根字改取补集合整件根。</p>
+		<div class="second-code-columns">
+			<section>
+				<h2>频率前 600 中第二码必在 B 区的组合</h2>
+				<p id="second-code-count" class="muted" aria-live="polite"></p>
+				<table class="frequency-list" aria-label="高频字—声母明细">
+					<thead><tr><th scope="col">频序</th><th scope="col">字</th><th scope="col">声母</th><th scope="col">组合频数</th><th scope="col">形码来源</th></tr></thead>
+					<tbody id="second-code-detail"></tbody>
+				</table>
+			</section>
+			<section class="root-rank">
+				<h2 id="high-root-heading">前 600 字根排行</h2>
+				<p id="high-root-count" class="muted"></p>
+				<table class="frequency-list" aria-labelledby="high-root-heading">
+					<thead><tr><th scope="col">名次</th><th scope="col">字根</th><th scope="col">次数</th></tr></thead>
+					<tbody id="high-root-rank"></tbody>
+				</table>
+			</section>
+			<section class="root-rank">
+				<h2 id="all-root-heading">全量字根排行</h2>
+				<p id="all-root-count" class="muted"></p>
+				<table class="frequency-list" aria-labelledby="all-root-heading">
+					<thead><tr><th scope="col">名次</th><th scope="col">字根</th><th scope="col">次数</th></tr></thead>
+					<tbody id="all-root-rank"></tbody>
+				</table>
+			</section>
+		</div>
+	</section>
 	<div id="shape-panel">
+		<p id="jump-summary" class="muted" hidden></p>
 		<p id="count" aria-live="polite"></p>
 		<div id="rows"></div>
+		<div id="jump-table" hidden>
+			<table aria-label="跳取其他影响">
+				<thead><tr>
+					<th scope="col">字根 / ID</th><th scope="col">类别</th>
+					<th scope="col" class="number">减少</th><th scope="col" class="number">完整</th><th scope="col" class="number">前缀</th>
+					<th scope="col" class="number">正根</th><th scope="col" class="number">性价比</th><th scope="col">例字</th>
+				</tr></thead>
+				<tbody id="jump-rows"></tbody>
+			</table>
+		</div>
 		<div id="more" aria-hidden="true"></div>
 	</div>
 	<div id="data-panel" hidden>
@@ -304,6 +389,7 @@ const 单元简称 = new Map([["左右对称", "对称"], ["平行笔画", "平�
 const 每批 = 40;
 const 取 = (id) => document.getElementById(id);
 const 查询 = 取("query"), 列表 = 取("rows");
+const 跳取表 = 取("jump-table"), 跳取行组 = 取("jump-rows");
 const 筛选表 = 取("root-filters");
 const 配置面板 = 取("data-panel");
 const 配置分区 = Array.from(配置面板.querySelectorAll("[data-section]"), (区) => ({
@@ -471,6 +557,20 @@ function 内容(项) {
 		<dd class="figure-list">${项.影响.map(预览).join("")}</dd></div></dl>`;
 }
 
+function 跳取行(项) {
+	const 例字 = 项.例字.map(({ 字 }) => 字);
+	const 完整 = 项.例字.filter(({ 完整 }) => 完整).length;
+	const 性价比 = 项.性价比 === null ? "—" : 项.性价比.toFixed(2);
+	const 短例 = 转义(例字.slice(0, 8).join("、"));
+	const 例字栏 = 例字.length > 8
+		? `<details><summary>${短例}…</summary>${转义(例字.slice(8).join("、"))}</details>` : 短例;
+	const 收录状态 = 项.已收录 ? "" : ' <small class="unlisted">未收录</small>';
+	return `<tr><th scope="row" title="${转义(项.字根)}">${字图(项.id)}${转义(字形标题(项.id))}</th>
+		<td class="kind">${转义(项.类别)}${收录状态}</td><td class="number"><strong>${项.减少}</strong></td>
+		<td class="number">${完整}</td><td class="number">${项.减少 - 完整}</td><td class="number">${项.正根字数}</td>
+		<td class="number">${性价比}</td><td class="examples">${例字栏}</td></tr>`;
+}
+
 function 卡片(项) {
 	if (模式 === "部件") return 部件卡片(项);
 	const 根名 = 项.名称 ?? 项.字根;
@@ -516,7 +616,9 @@ const 观察 = new IntersectionObserver(([记录]) => {
 function 加载() {
 	观察.unobserve(加载点);
 	const 批次 = 结果.slice(已展示, 已展示 + 每批);
-	列表.insertAdjacentHTML("beforeend", 批次.map(卡片).join(""));
+	const 跳取模式 = 模式 === "跳取";
+	const 容器 = 跳取模式 ? 跳取行组 : 列表;
+	容器.insertAdjacentHTML("beforeend", 批次.map(跳取模式 ? 跳取行 : 卡片).join(""));
 	已展示 += 批次.length;
 	if (已展示 < 结果.length) 观察.observe(加载点);
 }
@@ -547,15 +649,62 @@ function 编辑状态() {
 	}
 };
 取("excluded-reason").onchange = () => 绘制();
+取("jump-kind").onchange = () => 绘制();
+
+function 绘制第二码() {
+	const { 全部, 高频, 高频B区, 字根排行, 键位 } = 数据.第二码B区;
+	const 原生比例 = 100 * 键位.B区 / 键位.总数;
+	取("second-code-b-rows").innerHTML = [["全部字—声母", 全部], ["频率前 600", 高频], ["键位原生比例", 键位]]
+		.map(([名称, { B区, 总数 }]) => {
+			const 比例 = 100 * B区 / 总数;
+			const 差 = 比例 - 原生比例;
+			const 偏差 = 名称 === "键位原生比例" ? "—" : `${差 > 0 ? "+" : ""}${差.toFixed(2)}`;
+			return `<tr><th scope="row">${名称}</th><td>${B区.toLocaleString("zh-CN")} / ${总数.toLocaleString("zh-CN")}</td><td>${比例.toFixed(2)}%</td><td>${偏差}</td></tr>`;
+		}).join("");
+	查询.placeholder = "搜索汉字、字形 ID 或声母";
+	const 词 = 查询.value.trim().toLowerCase().replace(/^字形-/, "");
+	const 匹配 = 高频B区.filter(({ 字, 声母, 字形 }) =>
+		字.includes(词) || 字形.includes(词) || 声母 === 词 || (声母 === "0" && 词 === "零声母"));
+	const 字数 = new Set(高频B区.map((项) => 项.字)).size;
+	取("second-code-count").textContent = `${匹配.length} / ${高频B区.length} 个组合 · 全部涉及 ${字数} 个汉字`;
+	取("second-code-detail").innerHTML = 匹配.map(({ 频序, 字, 字形, 声母, 频数, 来源 }) =>
+		`<tr><th scope="row">${频序}</th><td title="字形-${转义(字形)}">${转义(字)}</td>
+		<td>${转义(声母 === "0" ? "零声母" : 声母)}</td>
+		<td>${频数.toLocaleString("zh-CN", {maximumFractionDigits: 2})}</td><td>${转义(来源)}</td></tr>`
+	).join("") || '<tr><td colspan="5">没有匹配结果。</td></tr>';
+	for (const [前缀, 项] of [["high", 字根排行.高频], ["all", 字根排行.全部]]) {
+		const 次数 = 项.reduce((和, 根) => 和 + 根.次数, 0);
+		取(`${前缀}-root-count`).textContent = `${项.length} 根 · ${次数.toLocaleString("zh-CN")} 次`;
+		取(`${前缀}-root-rank`).innerHTML = 项.map(({ 字根, 次数 }, i) =>
+			`<tr><th scope="row">${i + 1}</th><td>${根图(字根)}${转义(根标题(字根))}</td><td>${次数.toLocaleString("zh-CN")}</td></tr>`
+		).join("") || '<tr><td colspan="3">没有可计数的字根。</td></tr>';
+	}
+}
+
 function 绘制() {
 	编辑状态();
 	取("excluded-filter").hidden = 模式 !== "危险";
+	const 跳取模式 = 模式 === "跳取";
+	取("jump-filter").hidden = !跳取模式;
+	取("jump-summary").hidden = !跳取模式;
+	取("second-code-b").hidden = 模式 !== "第二码";
+	跳取表.hidden = !跳取模式;
+	列表.hidden = 跳取模式;
+	if (跳取模式) {
+		const { 字数, 必在B区 } = 数据.跳取基线;
+		取("jump-summary").textContent = `基线只用 ${必在B区} 个必在 B 区的根，${字数.toLocaleString("zh-CN")} 字属于「跳取其他」。按冻结分部试算完整取复合余部的第一部，按减少字数排序。部件的性价比为减少字数除以正根字数。`;
+	}
 	筛选表.hidden = 模式 !== "字根";
 	配置面板.hidden = 模式 !== "配置";
-	取("shape-panel").hidden = 模式 === "配置";
+	取("shape-panel").hidden = 模式 === "配置" || 模式 === "第二码";
 	for (const 项 of 选项) {
 		if (项.dataset.mode === 模式) 项.setAttribute("aria-current", "page");
 		else 项.removeAttribute("aria-current");
+	}
+	if (模式 === "第二码") {
+		观察.unobserve(加载点);
+		绘制第二码();
+		return;
 	}
 	if (模式 === "配置") {
 		观察.unobserve(加载点);
@@ -571,7 +720,7 @@ function 绘制() {
 	const 支持笔顺 = 模式 === "部件" || 模式 === "字根";
 	查询.placeholder = 支持笔顺
 		? "搜索汉字、字形 ID、字根或笔顺（12345）"
-		: "搜索汉字、字形 ID 或字根";
+		: 模式 === "跳取" ? "搜索字形 ID、字根或例字" : "搜索汉字、字形 ID 或字根";
 	const 条件 = 模式 === "字根" ? Object.fromEntries(new FormData(筛选表)) : null;
 	取("reset-root-filters").disabled = !条件 || !Object.values(条件).some(Boolean);
 	const 词 = 查询.value.trim().toLowerCase();
@@ -580,6 +729,7 @@ function 绘制() {
 	const 匹配根名 = new Set([...匹配字形].map(根键));
 	结果 = 数据[模式].filter((项) => {
 		if (模式 === "危险" && 取("excluded-reason").value && 项.原因 !== 取("excluded-reason").value) return false;
+		if (模式 === "跳取" && 取("jump-kind").value && 项.类别 !== 取("jump-kind").value) return false;
 		if (条件 && !符合筛选(项, 条件)) return false;
 		if (笔顺查询) return 项.笔顺.startsWith(词) || 项.名称 === `字形-${词}`;
 		const id = 项.id;
@@ -590,8 +740,12 @@ function 绘制() {
 	取("count").textContent = 结果.length === 数据[模式].length
 		? `${结果.length.toLocaleString("zh-CN")} 项`
 		: `${结果.length.toLocaleString("zh-CN")} / ${数据[模式].length.toLocaleString("zh-CN")} 项`;
-	列表.dataset.layout = 模式;
-	列表.innerHTML = 结果.length ? "" : '<p class="empty">没有匹配结果。</p>';
+	if (跳取模式)
+		跳取行组.innerHTML = 结果.length ? "" : '<tr><td colspan="8">没有匹配结果。</td></tr>';
+	else {
+		列表.dataset.layout = 模式;
+		列表.innerHTML = 结果.length ? "" : '<p class="empty">没有匹配结果。</p>';
+	}
 	已展示 = 0;
 	window.scrollTo(0, 0);
 	加载();
