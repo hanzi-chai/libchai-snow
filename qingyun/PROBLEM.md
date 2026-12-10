@@ -46,22 +46,22 @@
 
 ## 优化目标
 
-最小化下列加权和。
+评分器在 `objectives` 中分别返回以下十二项，默认逐项最小化。`--targets` 可以选择本轮关心的维度和参考值。
 
-| 指标 | 权重 |
-| --- | ---: |
-| 简体稳健选重率 | 100 |
-| 简体稳健组合当量 | 7 |
-| 简体键位分布偏差 | 3 |
-| 简体简码码长减去 2.5 | 1.5 |
-| 繁体稳健选重率 | 20 |
-| 简繁通打选重率 | 20 |
-| 通打平方选重数除以 20,992 | 2 |
-| 音码组合当量 | 1 |
-| 字根难度 | 0.0012 |
-| 韵母难度 | 0.012 |
-| 各大键的声韵字根组数与均值的平方差之和 | 0.0003 |
-| 7 减去双拼码频熵 | 0.5 |
+| 指标 | JSON 字段 |
+| --- | --- |
+| 简体稳健选重率 | `simplified_robust_collision_rate` |
+| 简体稳健组合当量 | `robust_equivalence` |
+| 简体键位分布偏差 | `key_distribution_penalty` |
+| 简体简码码长 | `mean_code_length` |
+| 繁体稳健选重率 | `traditional_robust_collision_rate` |
+| 简繁通打选重率 | `combined_collision_rate` |
+| 通打平方选重数 | `combined_squared_collisions` |
+| 音码组合当量 | `pinyin_equivalence` |
+| 字根难度 | `root_difficulty` |
+| 韵母难度 | `final_difficulty` |
+| 各大键的声韵字根组数与均值的平方差之和 | `root_distribution_penalty` |
+| 7 减去双拼码频熵 | `pinyin_entropy_deficit` |
 
 简体、繁体的稳健频率分别为 `exp(-min(频序,6000)/1500)`、`exp(-min(频序,6000)/1000)`。简体码长、分布和当量只使用前三千条，码长按整个简体字集的总频率归一化。稳健当量为稳健频率加权的当量总和除以相应组合数，组合数为每码长度减一。音码按两键聚合音节频率后计算归一化的熵及当量。
 

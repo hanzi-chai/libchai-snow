@@ -1,6 +1,6 @@
 # 汉字编码算法・冰雪拼音特化
 
-飞花用 Bun 运行 TypeScript 求解器 `feihua/solver.ts`，由 `feihua/score.ts` 独立评分。搜索从全码相同的字对定位可调整的字根或拆分，通过多轮退火改进解。A 区每个键必须有声母归并字根。默认目标使用原始全码的字频序加权选重率和均衡码长，均衡码长将一级简码计为 1.5。后处理导出全码表 `code.txt` 和简码表 `short-code.txt`。
+飞花用 Bun 运行 TypeScript 求解器 `feihua/solver.ts`，由 `feihua/score.ts` 独立评分。搜索从全码相同的字对定位可调整的字根或拆分，通过多轮退火改进解。A 区 20 个键各指定一个成字键名字根，全码为叠键。无理字根成字直取声母加根键，其余部件字先取含首笔或末笔的最大可行根，再取至多两个 B 区余根。字频加权平均码长按实际编码计算，一级简码计 2 键。选重只用一、二级简码避重。例如两个四码全码相同，给其中一个分配三级简码能缩短码长，该组仍计一次选重。后处理导出全码表 `code.txt` 和简码表 `short-code.txt`。
 
 ```bash
 # 1. 下载知乎字频并生成问题输入（output/feihua/input.json）
@@ -13,12 +13,12 @@ bun feihua/solver.ts --input output/feihua/input.json --output output/feihua-opt
 bun feihua/score.ts output/feihua-optimization/solution.json --input output/feihua/input.json
 
 # 4. 可选：生成小鱼数据、拆分取码报告和字根图到 output/feihua-current/（需要 Bun 和 Inkscape）
-bun feihua/postprocess.ts --tree-data output/feihua/input.json --solution output/feihua-optimization/solution.json
+GDK_BACKEND=none bun feihua/postprocess.ts --tree-data output/feihua/input.json --solution output/feihua-optimization/solution.json
 ```
 
 运行 `bun feihua/edit-extra.ts` 可打开[本地字根编辑页](http://127.0.0.1:4185/#roots)。在「字根与决策空间」点「禁用」，或在「剔除备选」按「手动」筛选并点「恢复」，最后点「保存到 extra.yaml」。保存后会重新生成 `output/feihua/input.json` 和核查页。
 
-预处理默认采用单元跳笔和同根数大根优先。对比两种拆分公理时，可隔离产物并仅优化不加权全码选重数。
+预处理默认采用单元跳笔和同根数大根优先。对比两种拆分公理时，可隔离产物并优先降低选重数。
 
 ```bash
 for axiom in connected unit; do
@@ -32,12 +32,7 @@ done
 
 用 `--tie-break random|large-first` 可独立指定同根数时的优先规则，交叉对比两种跳笔规则。
 
-形似归并使用按原因划分的等价类，手写登记在 `feihua/merge.yaml` 上半部。运行历史最强候选改造的单核 Rust 求解器，可用以下命令仅优化全码选重数。
-
-```bash
-rustc --edition=2021 -O feihua/solver.rs -o output/feihua/solver
-output/feihua/solver --data-dir output/feihua --threads 1 --time-budget 60 --seed 101 --output output/feihua/solution.json
-```
+形似归并使用按原因划分的等价类，手写登记在 `feihua/merge.yaml` 上半部。
 
 ## 冰雪二拼
 
@@ -52,7 +47,7 @@ bun snow2/postprocess.ts
 
 ## 用 libchai-evolve 演化求解器
 
-在本仓库安装本地 npm 包。这里假定 `libchai-evolve` 和 `libchai-snow` 是同级目录。框架使用 Bun 调度，由 `rustc` 编译候选求解器。
+在本仓库安装本地 npm 包。这里假定 `libchai-evolve` 和 `libchai-snow` 是同级目录。框架使用 Bun 调度，用 Cargo 缓存 `serde_json` 与支持派生宏的 `serde`，由 `rustc` 编译单文件候选。
 
 ```bash
 npm install -D ../libchai-evolve
@@ -61,11 +56,18 @@ npm install -D ../libchai-evolve
 bun feihua/preprocess.ts
 bun scripts/prepare-evolve.ts feihua output/feihua
 
-# 由 Agent 根据问题说明和冻结数据自主设计、演化单文件 Rust 求解器
-npx libchai-evolve run -p ./output/evolve/feihua --cores 4 --wall-budget 30m --agent codex
+# 同时降低字频加权平均码长与选重数
+npx libchai-evolve run -p ./output/evolve/feihua \
+  --targets average_code_length=2.3,total_collisions=0 \
+  --cores 12 --eval-concurrency 12 --wall-budget 1h --agent codex_astra
 
 # 用同一份冻结数据独立复算解文件
-npx libchai-evolve score ./output/evolve/feihua /path/to/solution.json
+npx libchai-evolve score ./output/evolve/feihua /path/to/solution.json \
+  --targets average_code_length=2.3,total_collisions=0
 ```
+
+`2.3` 和 `0` 是供 Agent 判断取舍的软参考值。每个种子的解单独验算。若一个解在两项上都不差且至少一项更好，它就支配另一个解。运行目录的 `solutions/pool.json` 保存已发现的各个非支配向量、对应解文件以及 Agent 推荐的解和理由。
+
+省略 `--targets` 时，框架同时最小化评分器 `objectives` 中的全部指标。二拼和四拼也使用相同格式，各有一个目标。
 
 [冰雪二拼](snow2/PROBLEM.md)、[冰雪清韵](qingyun/PROBLEM.md)和[冰雪四拼手机键位](snow4/PROBLEM.md)使用同一个入口。按对应问题说明准备 `input.json`，再传入 `snow2`、`qingyun` 或 `snow4` 和输入目录。准备脚本会复制 `PROBLEM.md`、默认导出 `evaluate(solution)` 的 `score.ts`，以及冻结输入 `data/input.json`。默认目标是 `output/evolve/<方案>/`，也可以用第三个参数指定目录。

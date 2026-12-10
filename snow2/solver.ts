@@ -448,7 +448,8 @@ async function 主程序() {
 		线程数,
 	);
 	const 结果 = 分析解(输入, 最优.解).结果;
-	if (结果.objective !== 最优.选重) throw Error("二拼搜索增量与完整评分不一致");
+	if (结果.objectives.total_collisions !== 最优.选重)
+		throw Error("二拼搜索增量与完整评分不一致");
 	mkdirSync(dirname(输出路径), { recursive: true });
 	const 临时 = `${输出路径}.${process.pid}.tmp`;
 	try {

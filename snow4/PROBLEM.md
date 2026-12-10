@@ -15,6 +15,6 @@
 
 `data/input.json` 的 `version` 为 1。`pairs` 为 `[两个源元素构成的字符串, 正频数]` 数组。`costs` 为有向目标键对到有限非负代价的映射，目标键集合为 `bpmdtnGKHJQXZCSWYVRLFAEIOU`，须给出所有有序组合，包括同键连按。
 
-令 `M` 为布局，目标为最小化 `Σ 频数(xy) × costs[M(x)M(y)] / Σ 频数(xy)`。评分器独立检查排列并重算代价，读音、元素序列和成本表均由冻结输入提供。
+令 `M` 为布局，目标 `objectives.mean_pair_cost` 为以下加权均值，越小越好。 `Σ 频数(xy) × costs[M(x)M(y)] / Σ 频数(xy)`。评分器独立检查排列并重算代价，读音、元素序列和成本表均由冻结输入提供。
 
 求解器接受框架统一的 `--data-dir`、`--time-budget`、`--seed`、`--threads 1`、`--output` 及可选的 `--init`、`--meta`。从数据目录读取 `input.json`，在给定墙钟预算内写出解 JSON。

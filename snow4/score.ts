@@ -95,9 +95,9 @@ export function score(解: unknown, data: 数据) {
 		}
 		const 目标 = 总代价 / 总频数;
 		if (!Number.isFinite(目标)) throw Error("四拼目标值超出范围");
-		return { valid: true, objective: 目标, metrics: { mean_pair_cost: 目标 } };
+		return { valid: true as const, objectives: { mean_pair_cost: 目标 } };
 	} catch (错误) {
-		return { valid: false, error: String(错误) };
+		return { valid: false as const, error: String(错误) };
 	}
 }
 

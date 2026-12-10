@@ -314,9 +314,8 @@ export function 分析解(数据: 数据, 决策: 解) {
 		字表,
 		结果: {
 			valid: true as const,
-			objective: 选重,
+			objectives: { total_collisions: 选重 },
 			metrics: {
-				total_collisions: 选重,
 				collision_groups: 重码组,
 				character_codes: 全码数,
 				characters: 数据.chars.length,

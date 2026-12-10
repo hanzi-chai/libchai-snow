@@ -74,7 +74,7 @@ label{display:flex;align-items:center;gap:5px}.count,.hint{font-size:12px;color:
 <div class="tabs" role="tablist" aria-label="查看内容"><button type="button" role="tab" id="characters-tab" aria-selected="true" aria-controls="view" data-mode="characters">看字</button><button type="button" role="tab" id="components-tab" aria-selected="false" aria-controls="view" data-mode="components">部件基本拆分</button></div>
 <input id="query" type="search" aria-label="搜索" aria-describedby="hint" placeholder="搜索字、字形 ID 或编码">
 <select id="kind" aria-label="字形类型"><option value="all">全部字</option><option value="部件">部件字</option><option value="复合体">复合体字</option><option value="取前">复合体-取前</option><option value="取后">复合体-取后</option><option value="其他">复合体-其他</option></select>
-<select id="remainder" aria-label="余部拆分"><option value="all">全部余部取法</option><option>顺序完整</option><option>顺序前缀</option><option>跳取左右</option><option>跳取其他</option></select>
+<select id="remainder" aria-label="余部拆分"><option value="all">全部余部取法</option><option>整字直取</option><option>顺序完整</option><option>顺序前缀</option><option>跳取左右</option><option>跳取其他</option></select>
 <label id="collision-control"><input id="collisions" type="checkbox">只看重码字</label>
 <label id="compact-control"><input id="compact" type="checkbox">只看精简集</label>
 <label id="collision-filter" hidden>形码元素差异<select id="collision-difference"><option value="all">全部重码组</option><option value="">第 2–4 位元素一样</option></select></label>
@@ -102,7 +102,7 @@ function 图解(项,基本拆分){const 色表=new Map();if(基本拆分){for(co
 function 根标签(根,i){const 色=拆分颜色[i%拆分颜色.length],id=根.名称.startsWith('字形-')?根.名称.slice(3):'',链接=部件索引.has(id);const 内容=`<span class="root-number" style="color:${色}">${i+1}</span>${图标(根.名称,色)}`;return `<${链接?`a href="#components/${id}"`:'span'} class="basic-root" data-strokes="${根.笔画.join(',')}" title="第${i+1}根 · ${转义(根.名称)} · 笔序 ${根.笔画.map(笔=>笔+1).join('、')}">${内容}</${链接?'a':'span'}>`;}
 function 部件卡片(项){const 名=转义(名称(项.id));return `<article class="card component" data-id="${项.id}"><div class="card-head"><h2 title="${名}">${项.minimal.length?`<button type="button" class="word-link" data-character="${项.id}" title="看这个字的取码">${名}</button>`:名}</h2><span class="glyph-id">${项.id}</span></div><div class="component-body">${图解(项,true)}<div class="basic-roots" aria-label="完整基本拆分">${项.完整拆分.map(根标签).join('')}</div></div></article>`;}
 function 字卡片(项,成员){
- const 行集=成员?项.行.filter(行=>行.字===成员.字&&行.编码===成员.编码):项.行.filter(行=>!项.minimal.length||项.minimal.includes(行.字));
+ const 行集=成员?项.行.filter(行=>行.字===成员.字&&((行.简码&&行.简码.length<=2)?行.简码:行.编码)===成员.编码):项.行.filter(行=>!项.minimal.length||项.minimal.includes(行.字));
  const 行=行集.map(行=>{
   const 读音=成员?行.拼音:[行.字,行.拼音].filter(Boolean).join(' · ');
   const 编码=成员?'':`<span class="code">${转义(行.编码)}</span>`;
@@ -187,10 +187,10 @@ function 绘制(){
  const 单位=按组?'重码组':基本?'部件':'字';
  卡片区.innerHTML=可见.map(项=>按组?重码卡片(项):基本?部件卡片(项):字卡片(项)).join('')||`<div class="empty">没有符合条件的${单位}</div>`;
  document.getElementById('count').textContent=`${结果.length} ${按组?'组':基本?'个部件':'个字'}`;
- document.getElementById('hint').textContent=按组?'忽略第 1 位声母。第 2–4 位只比较字根间的归并，共用声母锚点仍分别比较。':基本?
+ document.getElementById('hint').textContent=按组?'一、二级简码按简码计选重，三级简码按全码计。忽略第 1 位声母。第 2–4 位只比较字根间的归并，共用声母锚点仍分别比较。':基本?
   (笔顺筛选===null?'笔顺正则无效，请检查括号或斜杠是否成对。':'笔顺正则示例：^1234$。1 横、2 竖、3 撇、4 点、5 折。'):
-  只看精简?'保留全部部件字，以及覆盖全部正部和余部的复合体字。':'显示字的实际取码；重码按 minimal 字集去重的字—声母全码统计。';
- document.getElementById('summary').textContent=基本?`${数据.统计.部件数} 个部件 · 完整基本拆分`:`${数据.统计.minimal字数} 个 minimal 字 · 全码 ${数据.指标.重码} 选重 · 平均码长 ${数据.指标.平均码长.toFixed(3)} · 均衡码长 ${数据.指标.均衡码长.toFixed(3)} · ${数据.统计.重码组数} 组重码`;
+  只看精简?'保留全部部件字，以及覆盖全部正部和余部的复合体字。':'显示各读音的全码与简码。选重时，一、二级简码取简码，三级简码及无简码条目取全码。';
+ document.getElementById('summary').textContent=基本?`${数据.统计.部件数} 个部件 · 完整基本拆分`:`${数据.统计.minimal字数} 个 minimal 字 · 字频加权平均码长 ${数据.指标.平均码长.toFixed(3)} · 选重数 ${数据.指标.重码} · ${数据.统计.重码组数} 组重码`;
  document.getElementById('view').setAttribute('aria-labelledby',`${当前}-tab`);
  document.querySelectorAll('[data-mode]').forEach(钮=>{const 选中=钮.dataset.mode===当前;钮.setAttribute('aria-selected',String(选中));钮.tabIndex=选中?0:-1;});
  document.querySelectorAll('.pager').forEach(栏=>{栏.hidden=!分页;});

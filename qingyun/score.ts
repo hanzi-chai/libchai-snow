@@ -468,40 +468,29 @@ export function score(解: unknown, data: 数据) {
 			音码当量 += 权 * 当量(码, data.equivalence);
 		}
 		const 稳健当量 = 稳健组合量 / 稳健组合数;
-		const 目标 =
-			100 * 简体选重 +
-			7 * 稳健当量 +
-			3 * 分布偏差 +
-			1.5 * (码长 - 2.5) +
-			20 * 繁体选重 +
-			20 * 通打选重 +
-			(2 * 平方选重) / 20992 +
-			音码当量 +
-			0.0012 * 字根难度 +
-			0.012 * 韵母难度 +
-			0.0003 * 字根分布偏差 +
-			0.5 * (7 - 双拼熵);
-		if (!Number.isFinite(目标)) throw Error("清韵目标值超出范围");
+		const objectives = {
+			simplified_robust_collision_rate: 简体选重,
+			traditional_robust_collision_rate: 繁体选重,
+			combined_collision_rate: 通打选重,
+			combined_squared_collisions: 平方选重,
+			robust_equivalence: 稳健当量,
+			key_distribution_penalty: 分布偏差,
+			mean_code_length: 码长,
+			pinyin_entropy_deficit: 7 - 双拼熵,
+			pinyin_equivalence: 音码当量,
+			root_difficulty: 字根难度,
+			final_difficulty: 韵母难度,
+			root_distribution_penalty: 字根分布偏差,
+		};
+		if (!Object.values(objectives).every(Number.isFinite))
+			throw Error("清韵目标值超出范围");
 		return {
-			valid: true,
-			objective: 目标,
-			metrics: {
-				simplified_robust_collision_rate: 简体选重,
-				traditional_robust_collision_rate: 繁体选重,
-				combined_collision_rate: 通打选重,
-				combined_squared_collisions: 平方选重,
-				robust_equivalence: 稳健当量,
-				key_distribution_penalty: 分布偏差,
-				mean_code_length: 码长,
-				pinyin_entropy: 双拼熵,
-				pinyin_equivalence: 音码当量,
-				root_difficulty: 字根难度,
-				final_difficulty: 韵母难度,
-				root_distribution_penalty: 字根分布偏差,
-			},
+			valid: true as const,
+			objectives,
+			metrics: { pinyin_entropy: 双拼熵 },
 		};
 	} catch (错误) {
-		return { valid: false, error: String(错误) };
+		return { valid: false as const, error: String(错误) };
 	}
 }
 

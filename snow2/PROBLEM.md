@@ -33,10 +33,10 @@
 
 `⿲` 取三组各自的首根。`⿰` 在 `left_component` 为真且左部拆为一根时取左根和右部前两根，其余情况取左部前两根和右部首根。指定分部根数不足时取其已有的根。其他字形取第一、第二、末根，只有一或两根时各取一次。最后将选出的根转成对应形码键，接到声母和带调韵母键之后。
 
-相同全码按不同汉字去重，每个码组贡献「组内字数减一」。目标值是所有码组贡献的总和。单个汉字有多个不同全码时分别进入对应码组。
+相同全码按不同汉字去重，每个码组贡献「组内字数减一」。目标 `objectives.total_collisions` 是所有码组贡献的总和。单个汉字有多个不同全码时分别进入对应码组。
 
 ## 运行协议
 
 本地使用 `bun snow2/preprocess.ts` 冻结输入，使用 `bun snow2/solver.ts` 求解，使用 `bun snow2/score.ts <solution.json> --input <input.json>` 独立评分。本地求解默认 10 线程共用 60 秒的搜索时限，输出选重最少的解。详细取码和后处理见 [设计说明](design.md)。
 
-`libchai-evolve` 的独立候选使用单文件 Rust 标准库，单核串行执行。候选接受框架的 `--data-dir`、`--time-budget`、`--seed`、`--threads 1`、`--output` 及可选的 `--init`、`--meta`。从数据目录读取 `input.json`，在给定墙钟预算内写出解 JSON。
+`libchai-evolve` 的独立候选使用单文件 Rust，可用标准库、`serde_json` 和 `serde`，单核串行执行。候选接受框架的 `--data-dir`、`--time-budget`、`--seed`、`--threads 1`、`--output` 及可选的 `--init`、`--meta`。从数据目录读取 `input.json`，在给定墙钟预算内写出解 JSON。

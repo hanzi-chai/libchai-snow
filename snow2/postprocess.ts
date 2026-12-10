@@ -119,7 +119,7 @@ const 重码 = 码表
 	.filter(([, 字组]) => 字组.length > 1)
 	.map(([code, chars]) => ({ code, chars }));
 const 报告 = {
-	metrics: 结果.metrics,
+	metrics: { ...结果.objectives, ...结果.metrics },
 	chars: 字,
 	components: 部件,
 	collisions: 重码,
@@ -256,5 +256,5 @@ writeFileSync(join(values.output, "report.json"), `${JSON.stringify(报告)}\n`)
 writeFileSync(join(values.output, "report.html"), 页面);
 writeFileSync(join(values.output, "root-chart.svg"), 字根图);
 console.log(
-	`输出 ${values.output}，${结果.metrics.characters} 字、${结果.metrics.character_codes} 条字码、${结果.objective} 选重`,
+	`输出 ${values.output}，${结果.metrics.characters} 字、${结果.metrics.character_codes} 条字码、${结果.objectives.total_collisions} 选重`,
 );

@@ -18,9 +18,7 @@ export const 无根 = 0xffffffff;
 export const B_GROUP_LIMIT = 50;
 export const B_ROOT_LIMIT = 150;
 export const COMPLEMENT_GROUP_LIMIT = 30;
-export const 默认码长系数 = 0.006;
 export const 一级简码码长 = 2;
-export const 一级简码均衡码长 = 1.5;
 
 export type 空间项 = null | string | [string, string];
 export type 英文键域 = "small" | "complement" | "full";
@@ -30,6 +28,7 @@ export type 求解部件 = {
 	candidates: { strokes: string; roots: string[] }[];
 	splits: string[][];
 	split_priorities: number[];
+	word_heads?: { strokes: string; roots: string[]; remainders: number[][] }[];
 };
 export type 求解来源 = ["root", string] | ["component", string, number];
 export type 求解字 = {
@@ -62,13 +61,21 @@ interface 根数据 {
 	名称: string;
 	落键: 键域;
 	空间: 布局[];
+	固定锚键: number;
+	零声锚点: number | null;
 }
 
 interface 部件数据 {
 	候选起点: number;
 	拆分: number[][];
 	拆分优先级: number[];
-	整件根: number | null;
+	整字拆法: {
+		首: number;
+		根: number;
+		笔数: number;
+		余: number[];
+		余级: number;
+	}[];
 }
 
 export function 最优拆分选项(件: 部件数据, 选根: number[]) {
@@ -85,6 +92,33 @@ export function 最优拆分选项(件: 部件数据, 选根: number[]) {
 	return 选项;
 }
 
+/** 不同首根只比较笔数；同一首根内部才比较剩余拆分的优先级。 */
+export function 最优整字选项(件: 部件数据, 键: Uint8Array, 选根: number[]) {
+	const 选项: number[] = [];
+	let 最大 = 0;
+	let 首 = -1;
+	let 最优余级 = Infinity;
+	for (const [i, 分] of 件.整字拆法.entries()) {
+		if (分.笔数 < 最大) break;
+		if (首 !== 分.首) {
+			首 = 分.首;
+			最优余级 = Infinity;
+		}
+		if (
+			分.余级 > 最优余级 ||
+			!键[分.根] ||
+			(!分.余.length && !是小集合(键[分.根]))
+		)
+			continue;
+		if (分.余.every((h) => 选根[h] !== 无根)) {
+			选项.push(i);
+			最大 = 分.笔数;
+			最优余级 = 分.余级;
+		}
+	}
+	return 选项;
+}
+
 type 来源 =
 	| { 类别: "空" }
 	| { 类别: "根"; 根: number }
@@ -92,13 +126,13 @@ type 来源 =
 
 interface 字数据 {
 	字序号: number;
+	字形根: number;
 	声: number;
 	同字声键: number;
 	声母数: number;
 	有零声母: boolean;
 	声母占比?: number;
 	零声母占比: number;
-	频序权重: number;
 	字频: number;
 	来源: [来源, 来源, 来源];
 	整字: number | null;
@@ -115,6 +149,7 @@ export interface FeihuaData {
 	零声母: number | null;
 	同笔主根: [number, number, number] | null;
 	根: 根数据[];
+	键名声: number[];
 	归并顺序: number[];
 	候选: number[][];
 	部件: 部件数据[];
@@ -126,18 +161,17 @@ export interface FeihuaDecision {
 	安排: number[];
 	拆分: number[];
 	选根: number[];
-	// 0 表示整字直接取补集合整件根，1–3 表示按原规则取部件拆分。
+	键名根: number[];
+	整字拆分: number[];
 	重复: number[];
 }
 
 export interface FeihuaAnalysis {
 	决策: FeihuaDecision;
+	直取根: Set<number>;
 	键: (string | null)[];
 	重码: number;
-	字频序加权选重率: number;
-	字频加权选重率: number;
 	平均码长: number;
-	均衡码长: number;
 	小集合组数: number;
 	小集合根数: number;
 	补集合例外组数: number;
@@ -154,8 +188,6 @@ export function 取声母比例(频数: readonly number[]) {
 
 export function 取条目权重(数据: FeihuaData, 零声键: number) {
 	const 字频 = new Float64Array(数据.字.length);
-	const 频序 = new Float64Array(数据.字.length);
-	const 首选字频 = new Float64Array(数据.字.length);
 	for (const [i, 字] of 数据.字.entries()) {
 		const 合并零声母 = 字.有零声母 && (字.同字声键 & (1 << 零声键)) !== 0;
 		if (合并零声母 && 字.声 === 0) continue;
@@ -164,16 +196,8 @@ export function 取条目权重(数据: FeihuaData, 零声键: number) {
 				? 1 / (字.声母数 - Number(合并零声母))
 				: 字.声母占比 + (合并零声母 && 字.声 === 零声键 ? 字.零声母占比 : 0);
 		字频[i] = 字.字频 * 占比;
-		频序[i] = 字.频序权重 * 占比;
-		首选字频[i] = 字.声母占比 === undefined ? 字.字频 : 字频[i];
 	}
-	return { 字频, 频序, 首选字频 };
-}
-
-export function 是优先条目(首选字频: Float64Array, 甲: number, 乙: number) {
-	return (
-		首选字频[甲] > 首选字频[乙] || (首选字频[甲] === 首选字频[乙] && 甲 < 乙)
-	);
+	return 字频;
 }
 
 export function 拼全码(声: number, 形: number) {
@@ -202,11 +226,34 @@ export function 是小集合(键: number): boolean {
 	return 键 >= 1 && 键 <= 8;
 }
 
-export function 取A区声母归并键(项: 布局, 零声母: number | null, 键: number) {
+export function 取键名键(
+	数据: FeihuaData,
+	r: number,
+	项: 布局,
+	键: number,
+	零声键: number,
+) {
+	const { 零声母 } = 数据;
+	if (r === 零声母 || (数据.键名声[r] || 零声键) !== 键) return 0;
 	if (键 < A区键码[0] || 键 > A区键码[A区键码.length - 1]) return 0;
 	if (项.类别 === "声" && 项.锚点.startsWith("声-")) return 键;
 	if (项.类别 === "归并" && 项.目标 === 零声母) return 键;
 	return 0;
+}
+
+export function 是无理根(
+	数据: FeihuaData,
+	安排: number[],
+	键: Uint8Array,
+	r: number,
+) {
+	if (!键[r] || 是小集合(键[r])) return false;
+	while (r !== 数据.零声母) {
+		const 项 = 数据.根[r].空间[安排[r]];
+		if (项.类别 !== "归并") return 项.类别 === "键";
+		r = 项.目标;
+	}
+	return false;
 }
 
 export function 键域包含(域: 键域, 键: number): boolean {
@@ -235,6 +282,12 @@ export function 取根键(
 	const 项 = 根.空间[安排索引];
 	if (!项) return null;
 	if (项.类别 === "关闭") return 0;
+	if (
+		项.类别 === "键" &&
+		((根.固定锚键 & (1 << 项.键)) !== 0 ||
+			(根.零声锚点 !== null && 项.键 === 键位[根.零声锚点]))
+	)
+		return null;
 	const 键 = 项.类别 === "归并" ? 键位[项.目标] : 项.键;
 	return 键域包含(根.落键, 键) ? 键 : null;
 }
@@ -470,6 +523,62 @@ function 索引化输入(输入: 飞花输入): 索引输入 {
 	};
 }
 
+/** 将整字首根及余笔精确覆盖编为局部选择号，独立按笔数核定优先级。 */
+function 索引整字拆法(
+	件: 求解部件,
+	起点: number,
+	根号: ReadonlyMap<string, number>,
+) {
+	const 拆法: 部件数据["整字拆法"] = [];
+	if (!件.word_heads) return 拆法;
+	const 笔位 = 件.candidates.map(({ strokes }) =>
+		strokes.split(",").map(Number),
+	);
+	const 末笔 = Math.max(...笔位.flat());
+	const 比较余分 = (甲: number[], 乙: number[]) => {
+		if (甲.length !== 乙.length) return 甲.length - 乙.length;
+		for (let i = 0; i < 甲.length; i++) {
+			const 差 = 笔位[乙[i]].length - 笔位[甲[i]].length;
+			if (差) return 差;
+		}
+		return 0;
+	};
+	for (const [首, 候] of 件.word_heads.entries()) {
+		const 首笔位 = 候.strokes.split(",").map(Number);
+		if (!首笔位.includes(1) && !首笔位.includes(末笔))
+			throw Error(`部件 ${件.id} 的首根须含首笔或末笔`);
+		const 匹配根 = 候.roots.map((id) => {
+			const r = 根号.get(id);
+			if (r === undefined) throw Error(`未知整字第二码字根：${id}`);
+			return r;
+		});
+		for (const 分 of 候.remainders) {
+			const 覆盖 = [...首笔位];
+			let 前首笔 = 0;
+			for (const h of 分) {
+				if (!Number.isInteger(h) || !笔位[h] || 笔位[h][0] <= 前首笔)
+					throw Error(`部件 ${件.id} 的余笔候选越界或未按首笔排列`);
+				覆盖.push(...笔位[h]);
+				前首笔 = 笔位[h][0];
+			}
+			if (
+				覆盖.length !== 末笔 ||
+				覆盖.sort((a, b) => a - b).some((p, i) => p !== i + 1)
+			)
+				throw Error(`部件 ${件.id} 的整字拆分未恰好覆盖所有笔画`);
+		}
+		const 余分 = 候.remainders.slice().sort(比较余分);
+		let 余级 = 0;
+		for (const [i, 分] of 余分.entries()) {
+			if (i && 比较余分(余分[i - 1], 分)) 余级++;
+			const 余 = 分.map((h) => 起点 + h);
+			for (const 根 of 匹配根)
+				拆法.push({ 首, 根, 笔数: 首笔位.length, 余, 余级 });
+		}
+	}
+	return 拆法.sort((a, b) => b.笔数 - a.笔数 || a.首 - b.首 || a.余级 - b.余级);
+}
+
 /** 加载冻结输入（可传 input.json 路径或包含 input.json 的目录路径） */
 export function loadData(inputPathOrDir: string): FeihuaData {
 	const 路径 = statSync(inputPathOrDir).isDirectory()
@@ -506,7 +615,15 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 			}
 			throw Error(`不支持的字根空间项：${项.name}`);
 		});
-		return { 名称: 项.name, 落键: 项.domain, 空间 };
+		let 固定锚键 = 0;
+		let 零声锚点: number | null = null;
+		for (const 安排 of 空间) {
+			if (安排.类别 === "声" && 安排.锚点.startsWith("声-"))
+				固定锚键 |= 1 << 安排.键;
+			if (安排.类别 === "归并" && 安排.目标 === 原始.zero_initial)
+				零声锚点 = 安排.目标;
+		}
+		return { 名称: 项.name, 落键: 项.domain, 空间, 固定锚键, 零声锚点 };
 	});
 
 	const 共享安排 = 原始.roots.map(({ space }, r) => {
@@ -562,6 +679,19 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 	const 部件: 部件数据[] = [];
 	const 根号表 = new Map(输入.roots.map(({ id }, i) => [id, i]));
 	const 整字部件 = new Set(原始.chars.map(({ whole }) => whole));
+	const 键名声 = 根列表.map(() => -1);
+	const 已见字根 = new Set<number>();
+	for (const { glyph, initials } of 输入.chars) {
+		const r = 根号表.get(glyph);
+		if (r === undefined) continue;
+		键名声[r] =
+			已见字根.has(r) || initials.length !== 1
+				? -1
+				: initials[0] === "0"
+					? 0
+					: 键号(initials[0]);
+		已见字根.add(r);
+	}
 	for (const [i, 件] of 原始.components.entries()) {
 		const 起点 = 候选.length;
 		for (const 候 of 件.candidates) {
@@ -594,22 +724,15 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 			)
 		)
 			throw Error(`部件 #${部件.length} 的拆分优先级无效`);
-		const 整件候选 = 件.splits.find((分) => 分.length === 1)?.[0];
-		const 整件根 =
-			根号表.get(输入.components[i].id) ??
-			(整件候选 === undefined
-				? undefined
-				: 件.candidates[整件候选].find((r) => 根列表[r].落键 !== "small"));
+		const 原件 = 输入.components[i];
+		const 首根表 = 原件.word_heads;
+		if (整字部件.has(i) !== Array.isArray(首根表))
+			throw Error(`部件 ${原件.id} 的 word_heads 缺失或多余`);
 		部件.push({
 			候选起点: 起点,
 			拆分: 件.splits.map((分法) => 分法.map((j) => 起点 + j)),
 			拆分优先级: 优先级,
-			整件根:
-				整字部件.has(i) &&
-				整件根 !== undefined &&
-				根列表[整件根].落键 !== "small"
-					? 整件根
-					: null,
+			整字拆法: 索引整字拆法(原件, 起点, 根号表),
 		});
 	}
 
@@ -630,14 +753,6 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 	const 总频数 = 频数.reduce((和, 频) => 和 + 频, 0);
 	if (!Number.isFinite(总频数) || 总频数 <= 0)
 		throw Error("字频总和必须为有限正数");
-	const 频序 = new Uint32Array(频数.length);
-	const 排序 = 频数
-		.map((_, i) => i)
-		.sort((甲, 乙) => 频数[乙] - 频数[甲] || 甲 - 乙);
-	for (const [i, 字] of 排序.entries()) 频序[字] = i + 1;
-	const 原频序权重 = Float64Array.from(频序, (i) => Math.exp(-i / 1500));
-	const 频序总权重 = 原频序权重.reduce((和, 权重) => 和 + 权重, 0);
-
 	const 字列表: 字数据[] = [];
 	for (let 字序号 = 0; 字序号 < 原始.chars.length; 字序号++) {
 		const 字 = 原始.chars[字序号];
@@ -700,13 +815,13 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 		for (const 声 of 声母) {
 			字列表.push({
 				字序号,
+				字形根: 根号表.get(输入.chars[字序号].glyph) ?? 无根,
 				声: 声 === "0" ? 0 : 键号(声),
 				同字声键: 固定声键,
 				声母数: 声母.size,
 				有零声母: 声母.has("0"),
 				声母占比: 比例.get(声),
 				零声母占比: 比例.get("0") ?? 0,
-				频序权重: 原频序权重[字序号] / 频序总权重,
 				字频: 频数[字序号] / 总频数,
 				来源: 来源表,
 				整字,
@@ -720,6 +835,7 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 		零声母: 原始.zero_initial,
 		同笔主根: 原始.same_stroke_roots,
 		根: 根列表,
+		键名声,
 		归并顺序: 原始.归并顺序,
 		候选,
 		部件,
@@ -750,7 +866,10 @@ export function analyzeSolution(
 		};
 	}
 
-	return 分析解值(解析, data);
+	const 结果 = 分析解值(解析, data);
+	if (!结果.ok) return 结果;
+	const error = 预算错误(结果.analysis);
+	return error ? { ok: false, error } : 结果;
 }
 
 function 安排值(data: FeihuaData, 输入: 飞花输入, r: number, i: number) {
@@ -761,9 +880,21 @@ function 安排值(data: FeihuaData, 输入: 飞花输入, r: number, i: number)
 	return { merge: 输入.roots[项.目标].id, class: [类.reason, 类.members[0]] };
 }
 
+function 整字拆分值(数据: FeihuaData, 件: number, i: number) {
+	const { 首, 根, 余 } = 数据.部件[件].整字拆法[i];
+	return [
+		首,
+		数据.输入.roots[根].id,
+		...余.map((h) => h - 数据.部件[件].候选起点),
+	];
+}
+
 export function 导出解(data: FeihuaData, 解: FeihuaDecision, 简长?: number[]) {
 	const 输入 = data.输入;
 	return {
+		key_name_roots: Object.fromEntries(
+			[...A区键].map((k, i) => [k, 输入.roots[解.键名根[i]].id]),
+		),
 		assignments: Object.fromEntries(
 			输入.roots.map(({ id }, r) => [id, 安排值(data, 输入, r, 解.安排[r])]),
 		),
@@ -778,8 +909,10 @@ export function 导出解(data: FeihuaData, 解: FeihuaDecision, 简长?: number
 							return [strokes, 根 === 无根 ? null : 输入.roots[根].id];
 						}),
 					),
-					repeat: 解.重复[i] || 1,
-					...(解.重复[i] === 0 ? { whole_root: true } : {}),
+					repeat: 解.重复[i],
+					...(解.整字拆分[i] >= 0
+						? { word_split: 整字拆分值(data, i, 解.整字拆分[i]) }
+						: {}),
 				},
 			]),
 		),
@@ -827,10 +960,17 @@ function 解析决策(解: Record<string, unknown>, data: FeihuaData) {
 		"components",
 	);
 	const 根号 = 编号表(输入.roots.map((r) => r.id));
+	const 键名表 = 表(解.key_name_roots, [...A区键], "key_name_roots");
+	const 键名根 = [...A区键].map((k) => {
+		const id = 键名表[k];
+		if (typeof id !== "string") throw Error(`键 ${k} 缺少键名字根 ID`);
+		return 根号(id);
+	});
+	const 整字拆分: number[] = [];
 	const splits: number[] = [],
 		selected_roots: number[] = [],
 		repeats: number[] = [];
-	for (const 件 of 输入.components) {
+	for (const [i, 件] of 输入.components.entries()) {
 		const 决策 = 部件[件.id];
 		if (!是对象(决策)) throw Error(`部件 ${件.id} 缺少拆分`);
 		const 分 = 件.splits.findIndex((s) => 同值(s, 决策.split));
@@ -838,9 +978,17 @@ function 解析决策(解: Record<string, unknown>, data: FeihuaData) {
 		splits.push(分);
 		if (typeof 决策.repeat !== "number" || ![1, 2, 3].includes(决策.repeat))
 			throw Error(`部件 ${件.id} 的重复次数须为 1 至 3`);
-		if (决策.whole_root !== undefined && typeof 决策.whole_root !== "boolean")
-			throw Error(`部件 ${件.id} 的 whole_root 须为布尔值`);
-		repeats.push(决策.whole_root === true ? 0 : 决策.repeat);
+		if ("whole_root" in 决策)
+			throw Error(`部件 ${件.id} 含已移除的 whole_root`);
+		repeats.push(决策.repeat);
+		let 整分 = -1;
+		if (决策.word_split !== undefined) {
+			整分 = data.部件[i].整字拆法.findIndex((_, j) =>
+				同值(整字拆分值(data, i, j), 决策.word_split),
+			);
+			if (整分 < 0) throw Error(`部件 ${件.id} 的 word_split 无效`);
+		}
+		整字拆分.push(整分);
 		const 选 = 表(
 			决策.selected_roots,
 			件.candidates.map((c) => c.strokes),
@@ -875,7 +1023,15 @@ function 解析决策(解: Record<string, unknown>, data: FeihuaData) {
 			short_lengths[i] = 项.length;
 		}
 	}
-	return { assignments, splits, selected_roots, repeats, short_lengths };
+	return {
+		assignments,
+		splits,
+		selected_roots,
+		repeats,
+		short_lengths,
+		键名根,
+		整字拆分,
+	};
 }
 
 function 分析解值(
@@ -895,6 +1051,8 @@ function 分析解值(
 		selected_roots: 选根,
 		repeats: 重复,
 		short_lengths: 简长,
+		键名根,
+		整字拆分,
 	} = 决策;
 
 	let 小集合组数 = 0;
@@ -930,24 +1088,34 @@ function 分析解值(
 		if (键位 === null) {
 			return {
 				ok: false,
-				error: `字根 ${根.名称} 的归并目标未启用或超出允许键域`,
+				error:
+					根.空间[安排[r]].类别 === "键"
+						? `字根 ${根.名称} 不能直接落在其可用声母锚点的键上`
+						: `字根 ${根.名称} 的归并目标未启用或超出允许键域`,
 			};
 		}
 		键[r] = 键位;
 	}
 
-	let 小集合根数 = 0;
-	const 声母归并覆盖 = new Set<number>();
-	for (let r = 0; r < 键.length; r++) {
-		if (是小集合(键[r])) 小集合根数++;
-		if (r === data.零声母) continue;
-		const 项 = data.根[r].空间[安排[r]];
-		声母归并覆盖.add(取A区声母归并键(项, data.零声母, 键[r]));
+	const 小集合根数 = 键.reduce((总, k) => 总 + Number(是小集合(k)), 0);
+	const 零声键 = data.零声母 === null ? 0 : 键[data.零声母];
+	for (const [i, r] of 键名根.entries()) {
+		if (
+			取键名键(data, r, data.根[r].空间[安排[r]], 键[r], 零声键) !== A区键码[i]
+		)
+			return {
+				ok: false,
+				error: `键 ${A区键[i]} 的键名字根 ${data.输入.roots[r].id} 不符合成字、声母或直接归并条件`,
+			};
 	}
-	const 缺键 = A区键码.filter((位) => !声母归并覆盖.has(位))
-		.map((位) => 键表[位 - 1])
-		.join(" ");
-	if (缺键) return { ok: false, error: `A 区按键缺少声母归并字根：${缺键}` };
+	const 直取根 = new Set(键名根);
+	for (let r = 0; r < 键.length; r++)
+		if (是无理根(data, 安排, 键, r)) 直取根.add(r);
+	const 需整字拆分 = new Set(
+		data.字
+			.filter((字) => 字.整字 !== null && !直取根.has(字.字形根))
+			.map((字) => 字.整字),
+	);
 
 	if (data.同笔主根) {
 		const 三键 = [
@@ -989,14 +1157,15 @@ function 分析解值(
 				error: `部件 #${件} 所选拆分不可行或未达到最优拆分优先级`,
 			};
 		}
-		if (重复[件] === 0) {
-			const 根 = 数据.整件根;
-			if (根 === null || !键域包含("complement", 键[根]))
-				return {
-					ok: false,
-					error: `部件 ${data.输入.components[件].id} 的整件根必须启用且位于补集合`,
-				};
-		}
+		if (
+			需整字拆分.has(件)
+				? !最优整字选项(数据, 键, 选根).includes(整字拆分[件])
+				: 整字拆分[件] !== -1
+		)
+			return {
+				ok: false,
+				error: `部件 ${data.输入.components[件].id} 的 word_split 与整字直取、最大首根或最优剩余拆分不符`,
+			};
 		const 号 = data.冲突.起点[件] + 拆分[件];
 		if (!冲突相容(data.冲突, 号, 已选)) {
 			return { ok: false, error: `部件 #${件} 违反跨部件局部拆分一致性` };
@@ -1009,11 +1178,11 @@ function 分析解值(
 		];
 	}
 
-	const 全码首选 = new Map<number, number>();
+	const 全码集 = new Set<number>();
 	const 全码 = new Uint32Array(data.字.length);
 	const 码表行: Array<[number, string]> = [];
 	let 有效条目数 = 0;
-	const 权重 = 取条目权重(data, data.零声母 === null ? 0 : 键[data.零声母]);
+	const 字频 = 取条目权重(data, data.零声母 === null ? 0 : 键[data.零声母]);
 
 	for (const [i, 字] of data.字.entries()) {
 		let 声 = 字.声;
@@ -1026,20 +1195,22 @@ function 分析解值(
 		let c0 = 0;
 		let c1 = 0;
 		let c2 = 0;
-		if (字.整字 !== null) {
-			const 次数 = 重复[字.整字];
-			const 整件根 = data.部件[字.整字].整件根;
-			if (次数 === 0 && 整件根 !== null) {
-				c0 = 键[整件根];
+		if (直取根.has(字.字形根)) {
+			c0 = 键[字.字形根];
+			if (c0 === 声 && !键名根.includes(字.字形根))
+				return {
+					ok: false,
+					error: `无理字根 ${data.输入.roots[字.字形根].id} 与成字「${data.输入.chars[字.字序号].char}」的声母同键`,
+				};
+		} else if (字.整字 !== null) {
+			const { 根, 余 } = data.部件[字.整字].整字拆法[整字拆分[字.整字]];
+			c0 = 键[根];
+			if (余.length) {
+				c1 = 键[选根[余[0]]];
+				if (余.length >= 2) c2 = 键[选根[余[1]]];
 			} else {
-				const 码 = 部件码[字.整字];
-				c0 = 码[0];
-				c1 = 码[1];
-				c2 = 码[2];
-				if (c1 === 0) {
-					if (次数 >= 2) c1 = c0;
-					if (次数 >= 3) c2 = c0;
-				}
+				if (重复[字.整字] >= 2) c1 = c0;
+				if (重复[字.整字] >= 3) c2 = c0;
 			}
 		} else {
 			const 取 = (源: 来源): number => {
@@ -1053,23 +1224,20 @@ function 分析解值(
 		}
 		const 编码 = 拼全码(声, c0 | (c1 << 5) | (c2 << 10));
 		全码[i] = 编码;
-		const 首选 = 全码首选.get(编码);
-		if (首选 === undefined || 是优先条目(权重.首选字频, i, 首选))
-			全码首选.set(编码, i);
+		全码集.add(编码);
 		有效条目数++;
 		码表行.push([字.字序号, 码字符串(编码)]);
 	}
 
-	const 简码集 = new Set<number>();
+	const 实际码集 = new Set<number>();
+	const 选重码集 = new Set<number>();
 	const 简码行: FeihuaAnalysis["简码行"] = [];
-	let 字频序加权选重率 = 0;
-	let 字频加权选重率 = 0;
 	let 平均码长 = 0;
-	let 均衡码长 = 0;
 	for (const [i, 字] of data.字.entries()) {
 		const 码 = 全码[i];
 		const 全长 = 码长(码);
 		const 长 = 简长[i];
+		let 实际码 = 码;
 		if (长 !== 0) {
 			if (长 > 3 || 长 >= 全长)
 				return {
@@ -1077,43 +1245,47 @@ function 分析解值(
 					error: `short_lengths[${i}] 必须为 0 或严格短于全码的 1–3`,
 				};
 			const 简码 = 码 & ((1 << (5 * 长)) - 1);
-			if (全码首选.has(简码) || 简码集.has(简码))
+			if (全码集.has(简码) || 实际码集.has(简码))
 				return {
 					ok: false,
 					error: `short_lengths[${i}] 的简码 ${码字符串(简码)} 与全码或另一简码冲突`,
 				};
-			简码集.add(简码);
+			实际码 = 简码;
 			简码行.push([字.字序号, 码字符串(码), 码字符串(简码)]);
 		}
 		if (!码) continue;
-		const 实长 = 长 || 全长;
-		平均码长 += 权重.字频[i] * (长 === 1 ? 一级简码码长 : 实长);
-		均衡码长 += 权重.字频[i] * (长 === 1 ? 一级简码均衡码长 : 实长);
-		if (全码首选.get(码) !== i) {
-			字频序加权选重率 += 权重.频序[i];
-			字频加权选重率 += 权重.字频[i];
-		}
+		实际码集.add(实际码);
+		const 选重码 = 长 === 1 || 长 === 2 ? 实际码 : 码;
+		选重码集.add(选重码);
+		平均码长 += 字频[i] * (长 === 1 ? 一级简码码长 : 码长(实际码));
 	}
 
 	return {
 		ok: true,
 		analysis: {
-			决策: { 安排, 拆分, 选根, 重复 },
+			决策: { 安排, 拆分, 选根, 重复, 键名根, 整字拆分 },
+			直取根,
 			键: Array.from(键, (位) => (位 === 0 ? null : 键表[位 - 1])),
-			重码: 有效条目数 - 全码首选.size,
-			字频序加权选重率,
-			字频加权选重率,
+			重码: 有效条目数 - 选重码集.size,
 			平均码长,
-			均衡码长,
 			小集合组数,
 			小集合根数,
 			补集合例外组数,
-			唯一码数: 全码首选.size,
+			唯一码数: 实际码集.size,
 			有效条目数,
 			码表行,
 			简码行,
 		},
 	};
+}
+
+function 预算错误({ 小集合组数, 小集合根数, 补集合例外组数 }: FeihuaAnalysis) {
+	if (
+		小集合组数 > B_GROUP_LIMIT ||
+		小集合根数 > B_ROOT_LIMIT ||
+		补集合例外组数 > COMPLEMENT_GROUP_LIMIT
+	)
+		return `超出固定预算上限：B ${小集合组数}/${B_GROUP_LIMIT} 组、${小集合根数}/${B_ROOT_LIMIT} 根，补集合 ${补集合例外组数}/${COMPLEMENT_GROUP_LIMIT} 组`;
 }
 
 /** 独立客观评分入口：固定硬上限（B≤50组、B≤150根、补集合例外≤30组），不接受外部参数覆盖 */
@@ -1125,42 +1297,23 @@ export function score(
 	if (!结果.ok) return { valid: false, error: 结果.error };
 	const { analysis } = 结果;
 
-	const metrics: Record<string, number> = {
-		total_collisions: analysis.重码,
-		rank_weighted_collision_rate: analysis.字频序加权选重率,
-		frequency_weighted_collision_rate: analysis.字频加权选重率,
+	const objectives = {
 		average_code_length: analysis.平均码长,
-		balanced_code_length: analysis.均衡码长,
+		total_collisions: analysis.重码,
+	};
+	const metrics = {
 		b_groups: analysis.小集合组数,
 		b_roots: analysis.小集合根数,
 		complement_groups: analysis.补集合例外组数,
 		unique_codes: analysis.唯一码数,
 		total_entries: analysis.有效条目数,
 	};
-
-	const 超标: string[] = [];
-	if (analysis.小集合组数 > B_GROUP_LIMIT) {
-		超标.push(`B 组数 ${analysis.小集合组数} > ${B_GROUP_LIMIT}`);
-	}
-	if (analysis.小集合根数 > B_ROOT_LIMIT) {
-		超标.push(`B 根数 ${analysis.小集合根数} > ${B_ROOT_LIMIT}`);
-	}
-	if (analysis.补集合例外组数 > COMPLEMENT_GROUP_LIMIT) {
-		超标.push(
-			`补集合例外组数 ${analysis.补集合例外组数} > ${COMPLEMENT_GROUP_LIMIT}`,
-		);
-	}
-	if (超标.length > 0) {
-		return {
-			valid: false,
-			metrics,
-			error: `超出固定预算上限：${超标.join("，")}`,
-		};
-	}
+	const error = 预算错误(analysis);
+	if (error) return { valid: false, metrics, error };
 
 	return {
 		valid: true,
-		objective: analysis.字频序加权选重率 + 默认码长系数 * analysis.均衡码长,
+		objectives,
 		metrics,
 	};
 }
