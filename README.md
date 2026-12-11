@@ -1,6 +1,6 @@
 # 汉字编码算法・冰雪拼音特化
 
-飞花用 Bun 运行 TypeScript 求解器 `feihua/solver.ts`，由 `feihua/score.ts` 独立评分。搜索从全码相同的字对定位可调整的字根或拆分，通过多轮退火改进解。A 区 20 个键各指定一个成字键名字根，全码为叠键。无理字根成字直取声母加根键，其余部件字先取含首笔或末笔的最大可行根，再取至多两个 B 区余根。字频加权平均码长按实际编码计算，一级简码计 2 键。选重只用一、二级简码避重。例如两个四码全码相同，给其中一个分配三级简码能缩短码长，该组仍计一次选重。后处理导出全码表 `code.txt` 和简码表 `short-code.txt`。
+飞花用 Bun 运行 TypeScript 求解器 `feihua/solver.ts`，由 `feihua/score.ts` 独立评分。搜索从全码相同的字对定位可调整的字根或拆分，通过多轮退火改进解。A 区 20 个键各指定一个成字键名字根（可连同按字源归并的同源字根构成键名字根组），对应成字全码为叠键。无理字根成字直取声母加根键，其余部件字从冻结候选中选择扩展拆分，可沿用基本拆分，也可先取任意位置的扩展根或按最常用音定键的 minimal 成字部件，再按余笔顺序取基本根。整字取 B 区单根时，全码固定为 `ABB`，可分配二级简码 `AB`。优化目标为均衡平均码长（一级简码计 1.5 键，常规平均码长记在 `metrics.average_code_length` 中，一级简码计 2 键）与选重数。选重只用一、二级简码避重。例如两个四码全码相同，给其中一个分配三级简码能缩短码长，该组仍计一次选重。后处理导出全码表 `code.txt` 和简码表 `short-code.txt`。
 
 ```bash
 # 1. 下载知乎字频并生成问题输入（output/feihua/input.json）
@@ -56,17 +56,17 @@ npm install -D ../libchai-evolve
 bun feihua/preprocess.ts
 bun scripts/prepare-evolve.ts feihua output/feihua
 
-# 同时降低字频加权平均码长与选重数
+# 同时降低均衡平均码长与选重数
 npx libchai-evolve run -p ./output/evolve/feihua \
-  --targets average_code_length=2.3,total_collisions=0 \
+  --targets balanced_average_code_length=2.2,total_collisions=100 \
   --cores 12 --eval-concurrency 12 --wall-budget 1h --agent codex_astra
 
 # 用同一份冻结数据独立复算解文件
 npx libchai-evolve score ./output/evolve/feihua /path/to/solution.json \
-  --targets average_code_length=2.3,total_collisions=0
+  --targets balanced_average_code_length=2.2,total_collisions=100
 ```
 
-`2.3` 和 `0` 是供 Agent 判断取舍的软参考值。每个种子的解单独验算。若一个解在两项上都不差且至少一项更好，它就支配另一个解。运行目录的 `solutions/pool.json` 保存已发现的各个非支配向量、对应解文件以及 Agent 推荐的解和理由。
+`2.2` 和 `100` 是供 Agent 判断取舍的软参考值。每个种子的解单独验算。若一个解在两项上都不差且至少一项更好，它就支配另一个解。运行目录的 `solutions/pool.json` 保存已发现的各个非支配向量、对应解文件以及 Agent 推荐的解和理由。
 
 省略 `--targets` 时，框架同时最小化评分器 `objectives` 中的全部指标。二拼和四拼也使用相同格式，各有一个目标。
 

@@ -22,16 +22,21 @@ import {
 	代表有效,
 	冲突相容,
 	分组顺位,
+	取扩展首根,
 	取条目权重,
 	取根键,
+	取键名终点,
 	取键名键,
+	可行扩展选项,
+	均衡一级简码码长,
+	字源强组合法,
 	导出解,
 	拼全码,
 	无根,
+	是字源归并边,
 	是小集合,
 	是无理根,
 	最优拆分选项,
-	最优整字选项,
 	码长,
 	键域包含,
 } from "./score.ts";
@@ -43,6 +48,7 @@ type 修改 = [number, number];
 
 interface 编码指标 {
 	重码: number;
+	均衡码长: number;
 	平均码长: number;
 }
 interface 指标 extends 编码指标 {
@@ -60,9 +66,8 @@ interface 动作 {
 	安排?: 修改[];
 	拆分?: 修改;
 	选根?: 修改;
-	重复?: 修改;
 	键名?: 修改;
-	换整字拆分?: number;
+	换扩展拆分?: number;
 }
 
 const 默认预算: 预算 = {
@@ -73,11 +78,12 @@ const 默认预算: 预算 = {
 const 种子步长 = 0x9e3779b97f4a7c15n;
 const 空编码指标 = (): 编码指标 => ({
 	重码: 0,
+	均衡码长: 0,
 	平均码长: 0,
 });
 
 function 纪录更优(甲: 编码指标, 乙: 编码指标, 选重优先: boolean) {
-	const 长差 = 甲.平均码长 - 乙.平均码长;
+	const 长差 = 甲.均衡码长 - 乙.均衡码长;
 	const 码长差 = Math.abs(长差) > 1e-12 ? 长差 : 0;
 	const 重差 = 甲.重码 - 乙.重码;
 	return (选重优先 ? 重差 || 码长差 : 码长差 || 重差) < 0;
@@ -122,9 +128,8 @@ function 复制决策(解: FeihuaDecision): FeihuaDecision {
 		安排: 解.安排.slice(),
 		拆分: 解.拆分.slice(),
 		选根: 解.选根.slice(),
-		重复: 解.重复.slice(),
 		键名根: 解.键名根.slice(),
-		整字拆分: 解.整字拆分.slice(),
+		扩展拆分: 解.扩展拆分.slice(),
 	};
 }
 
@@ -188,10 +193,11 @@ class 模型 {
 	readonly 整字: number[][];
 	readonly 首根部件: number[][];
 	readonly 字形成字: number[][];
+	readonly 根字源强组: number[][][];
 	readonly 可作键名: number[];
 	readonly 候选部件: Uint32Array;
 	readonly 可变根: number[] = [];
-	readonly 可重复: number[] = [];
+	readonly 成字部件: number[] = [];
 	readonly 可换候选: number[] = [];
 	readonly 允许键: number[];
 	readonly 拆分部件: Uint32Array;
@@ -208,6 +214,10 @@ class 模型 {
 		this.整字 = 部件.map(() => []);
 		this.首根部件 = 根.map(() => []);
 		this.字形成字 = 根.map(() => []);
+		this.根字源强组 = 根.map(() => []);
+		for (const 组 of 数据.字源强组) {
+			for (const r of 组) this.根字源强组[r].push(组);
+		}
 		this.可作键名 = 根.flatMap((_, r) => (数据.键名声[r] >= 0 ? [r] : []));
 		this.候选部件 = new Uint32Array(候选.length);
 		this.拆分部件 = new Uint32Array(冲突.掩码.length);
@@ -253,9 +263,9 @@ class 模型 {
 			}
 		}
 		for (const [件, 字] of this.整字.entries()) {
-			if (字.length) this.可重复.push(件);
-			for (const r of new Set(部件[件].整字拆法.map((分) => 分.根)))
-				this.首根部件[r].push(件);
+			if (字.length) this.成字部件.push(件);
+			for (const r of new Set(部件[件].扩展拆法.map((分) => 分.根)))
+				if (r !== 无根) this.首根部件[r].push(件);
 		}
 	}
 
@@ -303,6 +313,19 @@ class 模型 {
 				const k = 取根键(根, i, 键);
 				if (k === null || !(this.允许键[r] & (1 << k))) continue;
 				if (
+					k !== 0 &&
+					this.根字源强组[r].some((组) =>
+						组.some(
+							(u) =>
+								u !== r &&
+								键[u] !== 0 &&
+								是小集合(键[u]) === 是小集合(k) &&
+								键[u] !== k,
+						),
+					)
+				)
+					continue;
+				if (
 					数据.同笔主根?.includes(r) &&
 					(k < 6 || k > 8 || 数据.同笔主根.some((p) => p !== r && 键[p] === k))
 				)
@@ -340,14 +363,13 @@ class 模型 {
 			选根,
 			拆分,
 			键名根,
-			重复: 拆分.map(() => 1),
-			整字拆分: 拆分.map(() => -1),
+			扩展拆分: 拆分.map(() => -1),
 		};
-		for (const 件 of this.可重复) {
-			if (!this.需整字拆分(件, 解, 键)) continue;
-			const 分 = 随机.抽样(最优整字选项(数据.部件[件], 键, 选根));
+		for (const 件 of this.成字部件) {
+			if (!this.需扩展拆分(件, 解, 键)) continue;
+			const 分 = 随机.抽样(可行扩展选项(数据.部件[件], 拆分[件], 键, 选根));
 			if (分 === undefined) return;
-			解.整字拆分[件] = 分;
+			解.扩展拆分[件] = 分;
 		}
 		return 解;
 	}
@@ -358,7 +380,7 @@ class 模型 {
 		return 键[字.字形根] === 声 && 是无理根(this.数据, 安排, 键, 字.字形根);
 	}
 
-	需整字拆分(件: number, 解: FeihuaDecision, 键: Uint8Array) {
+	需扩展拆分(件: number, 解: FeihuaDecision, 键: Uint8Array) {
 		return this.整字[件].some((i) => {
 			const r = this.数据.字[i].字形根;
 			return (
@@ -368,7 +390,7 @@ class 模型 {
 		});
 	}
 
-	键名安排(位: number, 键: Uint8Array) {
+	键名安排(位: number, 键: Uint8Array, 安排?: number[]) {
 		const { 数据 } = this;
 		const 零声键 = 数据.零声母 === null ? 0 : 键[数据.零声母];
 		const 候选: 修改[] = [];
@@ -376,10 +398,23 @@ class 模型 {
 			if ((数据.键名声[r] || 零声键) !== 位 || !(this.允许键[r] & (1 << 位)))
 				continue;
 			for (const [i, 项] of 数据.根[r].空间.entries()) {
+				const 目标键 = 取根键(数据.根[r], i, 键);
+				if (目标键 !== 位) continue;
 				if (
-					取键名键(数据, r, 项, 取根键(数据.根[r], i, 键) ?? 0, 零声键) === 位
-				)
+					(项.类别 === "声" && 项.锚点.startsWith("声-")) ||
+					(项.类别 === "归并" && 项.目标 === 数据.零声母)
+				) {
 					候选.push([r, i]);
+					continue;
+				}
+				if (
+					安排 &&
+					是字源归并边(数据, r, 项) &&
+					键[项.目标] === 位 &&
+					取键名终点(数据, 安排, 项.目标) !== 无根
+				) {
+					候选.push([r, i]);
+				}
 			}
 		}
 		return 候选;
@@ -446,6 +481,7 @@ class 搜索状态 {
 			const 分组 = this.选简码并评分(声);
 			this.分组指标[声] = 分组;
 			this.指标.重码 += 分组.重码;
+			this.指标.均衡码长 += 分组.均衡码长;
 			this.指标.平均码长 += 分组.平均码长;
 		}
 		this.指标.分数 = this.取分数(this.指标);
@@ -453,7 +489,7 @@ class 搜索状态 {
 
 	private 取分数(指标: 编码指标) {
 		if (this.模型.选重优先) return 指标.重码;
-		return 指标.平均码长;
+		return 指标.均衡码长;
 	}
 
 	private 取权重() {
@@ -478,7 +514,7 @@ class 搜索状态 {
 		for (let 长 = 1; 长 <= 3; 长++) {
 			const 掩码 = (1 << (5 * 长)) - 1;
 			const 可消重 = 长 <= 2;
-			const 计分长 = 长 === 1 ? 一级简码码长 : 长;
+			const 计分长 = 长 === 1 ? 均衡一级简码码长 : 长;
 			const 前缀表: number[] = [];
 			for (const i of 条目) {
 				const 码 = 字码[i];
@@ -509,6 +545,7 @@ class 搜索状态 {
 			const 简长 = 简码长度[i];
 			if (输出) 输出[i] = 简长;
 			const 实长 = 简长 || 码长(码);
+			指标.均衡码长 += 字频[i] * (简长 === 1 ? 均衡一级简码码长 : 实长);
 			指标.平均码长 += 字频[i] * (简长 === 1 ? 一级简码码长 : 实长);
 			if ((简长 === 0 || 简长 === 3) && 全码剩余[码]-- > 1) 指标.重码++;
 			简码长度[i] = 0;
@@ -565,15 +602,15 @@ class 搜索状态 {
 				(this.取来源键(字.来源[1]) << 5) |
 				(this.取来源键(字.来源[2]) << 10);
 		} else {
-			const { 根, 余 } = 数据.部件[字.整字].整字拆法[this.解.整字拆分[字.整字]];
-			const 首键 = this.键[根];
+			const 分法 = 数据.部件[字.整字].扩展拆法[this.解.扩展拆分[字.整字]];
+			const { 余 } = 分法;
+			const 首键 = this.键[取扩展首根(分法, this.解.选根)];
 			形 = 首键;
 			if (余.length) {
 				形 |= this.键[this.解.选根[余[0]]] << 5;
 				if (余.length > 1) 形 |= this.键[this.解.选根[余[1]]] << 10;
 			} else {
-				if (this.解.重复[字.整字] >= 2) 形 |= 首键 << 5;
-				if (this.解.重复[字.整字] >= 3) 形 |= 首键 << 10;
+				形 |= 首键 << 5;
 			}
 		}
 		return 拼全码(声, 形);
@@ -690,6 +727,11 @@ class 搜索状态 {
 				for (const 字 of 模型.根字[r]) 受影响字.add(字);
 			}
 			if (!同笔合法(数据, this.键)) return 回退();
+			for (const r of 待更新) {
+				for (const 组 of 模型.根字源强组[r]) {
+					if (!字源强组合法(组, this.键)) return 回退();
+				}
+			}
 			for (const c of 候选) {
 				const 旧 = 解.选根[c];
 				if (旧 !== 无根 && 是小集合(this.键[旧])) continue;
@@ -704,15 +746,16 @@ class 搜索状态 {
 			for (const [i, 位] of A区键码.entries()) {
 				const 旧 = 解.键名根[i];
 				let r = 动作.键名?.[0] === i ? 动作.键名[1] : 旧;
-				if (
-					取键名键(数据, r, 数据.根[r].空间[解.安排[r]], this.键[r], 零声键) !==
-					位
-				) {
+				if (取键名键(数据, 解.安排, this.键, 零声键, r) !== 位) {
 					if (动作.键名?.[0] === i) return 回退();
 					const 替代 = 随机.抽样(
 						模型
-							.键名安排(位, this.键)
-							.filter(([候, 安排]) => 解.安排[候] === 安排),
+							.键名安排(位, this.键, 解.安排)
+							.filter(
+								([候, 安排]) =>
+									解.安排[候] === 安排 &&
+									取键名键(数据, 解.安排, this.键, 零声键, 候) === 位,
+							),
 					);
 					if (!替代) return 回退();
 					r = 替代[0];
@@ -729,11 +772,6 @@ class 搜索状态 {
 			写(解.选根, c, r);
 			需检查整字.add(模型.候选部件[c]);
 			受影响件.add(模型.候选部件[c]);
-		}
-		if (动作.重复) {
-			const [件, 次] = 动作.重复;
-			写(解.重复, 件, 次);
-			for (const 字 of 模型.整字[件]) 受影响字.add(字);
 		}
 		if (动作.拆分) {
 			const [件, 分] = 动作.拆分;
@@ -760,25 +798,26 @@ class 搜索状态 {
 			const 选择 = 相容拆分(数据, 菜单, this.已选);
 			if (!选择) return 回退();
 			for (const [件, 分] of 选择) {
+				需检查整字.add(件);
 				写(解.拆分, 件, 分);
 				翻(数据.冲突.起点[件] + 分);
 				受影响件.add(件);
 			}
 		}
 
-		if (动作.换整字拆分 !== undefined) 需检查整字.add(动作.换整字拆分);
+		if (动作.换扩展拆分 !== undefined) 需检查整字.add(动作.换扩展拆分);
 		for (const 件 of 需检查整字) {
 			if (!模型.整字[件].length) continue;
 			let 新 = -1;
-			if (模型.需整字拆分(件, 解, this.键)) {
-				const 选项 = 最优整字选项(数据.部件[件], this.键, 解.选根);
+			if (模型.需扩展拆分(件, 解, this.键)) {
+				const 选项 = 可行扩展选项(数据.部件[件], 解.拆分[件], this.键, 解.选根);
 				if (!选项.length) return 回退();
 				新 =
-					动作.换整字拆分 !== 件 && 选项.includes(解.整字拆分[件])
-						? 解.整字拆分[件]
+					动作.换扩展拆分 !== 件 && 选项.includes(解.扩展拆分[件])
+						? 解.扩展拆分[件]
 						: 选项[随机.范围(选项.length)];
 			}
-			写(解.整字拆分, 件, 新);
+			写(解.扩展拆分, 件, 新);
 			for (const i of 模型.整字[件]) 受影响字.add(i);
 		}
 		for (const 件 of 受影响件) {
@@ -819,6 +858,7 @@ class 搜索状态 {
 			const 旧 = this.分组指标[声];
 			const 新 = this.选简码并评分(声);
 			指标.重码 += 新.重码 - 旧.重码;
+			指标.均衡码长 += 新.均衡码长 - 旧.均衡码长;
 			指标.平均码长 += 新.平均码长 - 旧.平均码长;
 			新指标.push([声, 新]);
 		}
@@ -887,8 +927,10 @@ function 取码位置(状态: 搜索状态, i: number, 位: number) {
 		件 = 源.部件;
 		位 = 源.偏移;
 	} else {
-		const { 根, 余 } = 数据.部件[件].整字拆法[解.整字拆分[件]];
-		if (位 === 0 || (!余.length && 位 < 解.重复[件])) return { 根 };
+		const 分法 = 数据.部件[件].扩展拆法[解.扩展拆分[件]];
+		const { 余 } = 分法;
+		const 根 = 取扩展首根(分法, 解.选根);
+		if (位 === 0 || (!余.length && 位 === 1)) return { 根 };
 		return 位 <= 余.length ? { 根: 解.选根[余[位 - 1]] } : undefined;
 	}
 	const 分 = 数据.部件[件].拆分[解.拆分[件]];
@@ -1035,31 +1077,22 @@ function 提议(
 	const { 模型, 解 } = 状态;
 	const { 数据 } = 模型;
 	const 模式 = 随机.范围(100);
-	if (模式 < 3) {
-		const 件 = 随机.抽样(模型.可重复);
-		if (
-			件 !== undefined &&
-			数据.部件[件].整字拆法[解.整字拆分[件]]?.余.length === 0
-		)
-			return { 重复: [件, 1 + ((解.重复[件] + 随机.范围(2)) % 3)] };
-		return;
-	}
-	if (模式 === 3 || 模式 === 92) return 交换键位(状态, 随机);
-	if (模式 === 4) {
+	if (模式 === 0 || 模式 === 92) return 交换键位(状态, 随机);
+	if (模式 === 1) {
 		const h = 随机.抽样(模型.可换候选);
 		if (h === undefined) return;
 		const r = 随机.抽样(数据.候选[h]);
 		if (r !== undefined && 是小集合(状态.键[r])) return { 选根: [h, r] };
 		return;
 	}
-	if (模式 >= 5 && 模式 < 9) {
+	if (模式 < 6) {
 		const i = 随机.范围(A区键码.length);
-		const 替代 = 随机.抽样(模型.键名安排(A区键码[i], 状态.键));
+		const 替代 = 随机.抽样(模型.键名安排(A区键码[i], 状态.键, 解.安排));
 		if (替代 && 替代[0] !== 解.键名根[i])
 			return { 键名: [i, 替代[0]], 安排: [替代] };
 		return;
 	}
-	if (模式 >= 9 && 模式 < 13) return { 换整字拆分: 随机.抽样(模型.可重复) };
+	if (模式 < 13) return { 换扩展拆分: 随机.抽样(模型.成字部件) };
 	let r: number | undefined;
 	if (模式 < 50) {
 		const 对 = 随机.抽样(邻域.字对);
@@ -1396,6 +1429,7 @@ async function 主程序() {
 		const { analysis } = 结果;
 		if (
 			analysis.重码 !== 最好.重码 ||
+			Math.abs(analysis.均衡平均码长 - 最好.均衡码长) > 1e-9 ||
 			Math.abs(analysis.平均码长 - 最好.平均码长) > 1e-9 ||
 			analysis.小集合组数 !== 最好.小组 ||
 			analysis.小集合根数 !== 最好.小根 ||
@@ -1408,7 +1442,7 @@ async function 主程序() {
 		rmSync(临时, { force: true });
 	}
 	console.log(
-		`选重数 ${最好.重码}，平均码长 ${最终状态.指标.平均码长.toFixed(4)}，B ${最好.小组} 组 ${最好.小根} 根，补例外 ${最好.补组}，${线程数} 线程，总耗时 ${((Date.now() - 载入开始) / 1000).toFixed(3)} 秒，解文件 ${输出}`,
+		`选重数 ${最好.重码}，均衡平均码长 ${最终状态.指标.均衡码长.toFixed(4)}，平均码长 ${最终状态.指标.平均码长.toFixed(4)}，B ${最好.小组} 组 ${最好.小根} 根，补例外 ${最好.补组}，${线程数} 线程，总耗时 ${((Date.now() - 载入开始) / 1000).toFixed(3)} 秒，解文件 ${输出}`,
 	);
 }
 

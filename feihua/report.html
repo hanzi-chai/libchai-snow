@@ -190,7 +190,7 @@ function 绘制(){
  document.getElementById('hint').textContent=按组?'一、二级简码按简码计选重，三级简码按全码计。忽略第 1 位声母。第 2–4 位只比较字根间的归并，共用声母锚点仍分别比较。':基本?
   (笔顺筛选===null?'笔顺正则无效，请检查括号或斜杠是否成对。':'笔顺正则示例：^1234$。1 横、2 竖、3 撇、4 点、5 折。'):
   只看精简?'保留全部部件字，以及覆盖全部正部和余部的复合体字。':'显示各读音的全码与简码。选重时，一、二级简码取简码，三级简码及无简码条目取全码。';
- document.getElementById('summary').textContent=基本?`${数据.统计.部件数} 个部件 · 完整基本拆分`:`${数据.统计.minimal字数} 个 minimal 字 · 字频加权平均码长 ${数据.指标.平均码长.toFixed(3)} · 选重数 ${数据.指标.重码} · ${数据.统计.重码组数} 组重码`;
+ document.getElementById('summary').textContent=基本?`${数据.统计.部件数} 个部件 · 完整基本拆分`:`${数据.统计.minimal字数} 个 minimal 字 · 均衡平均码长 ${(数据.指标.均衡平均码长??数据.指标.平均码长).toFixed(3)} · 平均码长 ${数据.指标.平均码长.toFixed(3)} · 选重数 ${数据.指标.重码} · ${数据.统计.重码组数} 组重码`;
  document.getElementById('view').setAttribute('aria-labelledby',`${当前}-tab`);
  document.querySelectorAll('[data-mode]').forEach(钮=>{const 选中=钮.dataset.mode===当前;钮.setAttribute('aria-selected',String(选中));钮.tabIndex=选中?0:-1;});
  document.querySelectorAll('.pager').forEach(栏=>{栏.hidden=!分页;});
