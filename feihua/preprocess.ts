@@ -2032,11 +2032,11 @@ export function 准备飞花(
 		同形.push(名);
 		扩展根认同.set(k, 同形);
 	}
-	// 每个 minimal 成字部件独立绑定最高频的完整读音，可与同形的布局字根并存。
+	// 必要根和可选根只走布局字根路径，同形认同和基础笔画沿用查根规则。
 	const 成字首根: 求解字根[] = [];
 	for (const { 字, 字形 } of 字列表) {
 		const 形 = 取字形(字形);
-		if (!是部件(形)) continue;
+		if (!是部件(形) || 启用空间.has(根名(字形)) || 查根(形, 启用空间)) continue;
 		const 频数 = 确保存在(读音频数.get(字), `成字部件缺少读音：${字}`);
 		const [pinyin] = [...频数].sort(
 			([甲音, 甲频], [乙音, 乙频]) =>
@@ -2351,6 +2351,7 @@ export function 准备飞花(
 			},
 		);
 		const 报告 = 生成核查页(
+			输入,
 			展示,
 			报告图形,
 			[...报告归并类表.values()],
@@ -2625,6 +2626,7 @@ function 查子图位置差异(
 }
 
 function 生成核查页(
+	输入: 飞花输入,
 	展示: 飞花展示数据,
 	报告图形: ReadonlyMap<number, 矢量图形数据>,
 	归并类: 报告归并类[],
@@ -2649,6 +2651,28 @@ function 生成核查页(
 			...件,
 			笔顺: 笔画名称.map((名) => 分类器[名]).join(""),
 		}));
+	const 冻结部件 = new Map(输入.components.map((件) => [件.id, 件]));
+	const 扩展拆分 = 部件列表.flatMap(({ id }) => {
+		const 件 = 确保存在(冻结部件.get(格式化字形ID(id)), 根名(id));
+		const 取法 = new Map<
+			string,
+			{ id: number; 首根: string; 笔画: number[]; 余拆: number[][] }
+		>();
+		for (const 分 of 件.extended_splits ?? []) {
+			if (!("root" in 分)) continue;
+			const 标识 = `${分.root}/${分.strokes}`;
+			const 项 = 取法.get(标识);
+			if (项) 项.余拆.push(分.rest);
+			else
+				取法.set(标识, {
+					id,
+					首根: 分.root,
+					笔画: 分.strokes.split(",").map(Number),
+					余拆: [分.rest],
+				});
+		}
+		return [...取法.values()];
+	});
 	const 来源部件 = new Map<string, Set<number>>();
 	for (const 件 of 部件列表)
 		for (const h of 件.候选)
@@ -2687,6 +2711,15 @@ function 生成核查页(
 		确保存在(字根顺位.get(名), `归并类缺少字根：${名}`);
 	const 数据 = JSON.stringify({
 		部件: 部件列表,
+		扩展拆分,
+		首根读音: Object.fromEntries(
+			输入.roots
+				.filter((根) => 根.pinyin)
+				.map(({ id, pinyin, space: [项] }) => [
+					id,
+					{ 拼音: pinyin, 键: Array.isArray(项) ? 项[1] : "零声母键" },
+				]),
+		),
 		复合体: 展示.复合体,
 		字: 展示.字,
 		键域,

@@ -208,6 +208,9 @@ code { font: .86em ui-monospace, monospace; }
 .candidate-ref { color: var(--accent); font-weight: 650; }
 .split { display: flex; align-items: baseline; gap: .4rem; flex-wrap: wrap; }
 .split .chip { font-size: .84rem; }
+#rows[data-layout="扩展拆分"] .chip { align-items: center; }
+#rows[data-layout="扩展拆分"] .chip .glyph { width: 1.5rem; height: 1.5rem; }
+#rows[data-layout="扩展拆分"] summary { cursor: pointer; }
 .parts section > div { display: grid; gap: .45rem; padding: .75rem; }
 .parts h4:not(:first-child) { margin-top: .4rem; }
 .empty { padding: 1rem; color: var(--muted); grid-column: 1 / -1; }
@@ -249,6 +252,7 @@ code { font: .86em ui-monospace, monospace; }
 <div class="toolbar">
 	<nav class="modes" aria-label="核查内容">
 		<a class="mode" href="#components" data-mode="部件">部件</a>
+		<a class="mode" href="#extended-splits" data-mode="扩展拆分">部件-扩展拆分</a>
 		<a class="mode" href="#compounds" data-mode="复合体">复合体</a>
 		<a class="mode" href="#roots" data-mode="字根">字根与决策空间</a>
 		<a class="mode" href="#excluded" data-mode="危险">剔除备选</a>
@@ -295,6 +299,7 @@ code { font: .86em ui-monospace, monospace; }
 		<button type="button" id="reset-root-filters">清除筛选</button>
 	</form>
 	<label id="excluded-filter" hidden>剔除原因 <select id="excluded-reason"><option value="">不限</option><option>手动</option><option>分部变化</option></select></label>
+	<label id="head-filter" hidden>首根类别 <select id="head-kind"><option value="">不限</option><option>扩展字根</option><option>minimal 成字部件</option></select></label>
 	<label id="jump-filter" hidden>候选类别 <select id="jump-kind"><option value="">不限</option><option>部件</option><option>复合体</option></select></label>
 	<div id="extra-actions" hidden>
 		<button type="button" id="save-extra">保存到 extra.yaml</button>
@@ -377,6 +382,7 @@ code { font: .86em ui-monospace, monospace; }
 <script>
 const 数据 = JSON.parse(document.getElementById("report-data").textContent);
 const 图形 = new Map(数据.图形.map((项) => [项.id, 项.路径]));
+const 部件索引 = new Map(数据.部件.map((件) => [件.id, 件]));
 const 字名 = new Map();
 for (const 项 of 数据.字) {
 	if (!字名.has(项.字形)) 字名.set(项.字形, new Set());
@@ -514,6 +520,35 @@ function 部件卡片(项) {
 	</button>`;
 }
 
+const 首根类别 = (项) => 数据.首根读音[项.首根] ? "minimal 成字部件" : "扩展字根";
+function 首根标题(项) {
+	if (!数据.首根读音[项.首根]) return 字形标题(Number.parseInt(项.首根, 16));
+	const [, id, 字] = 项.首根.split("-");
+	return `${字} / ${id}`;
+}
+
+function 扩展拆分卡片(项) {
+	const 件 = 部件索引.get(项.id);
+	const 音 = 数据.首根读音[项.首根];
+	const 图 = 字图(项.id, { 大图: true, 单元: [{ strokes: 项.笔画 }], 淡化: true });
+	const 各拆 = 项.余拆.map((分) => {
+		const 余根 = 分.map((i) => {
+			const 根 = 件.候选[i];
+			const 图文 = 根.字根.map((名) => `${根图(名)} ${转义(根标题(名))}`).join(" / ");
+			return `<span class="chip">${图文} · ${笔序(根.笔画)}</span>`;
+		});
+		return `<li class="split">${余根.join(" + ")}</li>`;
+	}).join("");
+	const 余拆 = `<ol class="choices">${各拆}</ol>`;
+	const 余拆区 = 项.余拆.length > 1
+		? `<details><summary>余笔拆分（${项.余拆.length} 种）</summary>${余拆}</details>`
+		: `<h3>余笔拆分</h3>${余拆}`;
+	return `<article class="card"><header class="card-head">${图}<div><h2>${转义(字形标题(项.id))}</h2>
+		<p>${首根类别(项)} · <strong>${转义(首根标题(项))}</strong></p>
+		<p class="muted">${笔序(项.笔画)}${音 ? ` · ${转义(音.拼音)} → ${转义(音.键)}` : ""}</p></div></header>
+		<div class="card-body">${余拆区}</div></article>`;
+}
+
 function 部件详情(项) {
 	const 候选 = 项.候选.map((组, 序) => '<li class="candidate">' +
 		字图(项.id, { 单元: [{ strokes: 组.笔画 }], 淡化: true }) +
@@ -573,6 +608,7 @@ function 跳取行(项) {
 
 function 卡片(项) {
 	if (模式 === "部件") return 部件卡片(项);
+	if (模式 === "扩展拆分") return 扩展拆分卡片(项);
 	const 根名 = 项.名称 ?? 项.字根;
 	const 标题 = 根名 ? 根标题(根名) : 字形标题(项.id);
 	const 图 = 根名 ? 根图(根名, true) : 字图(项.id, { 大图: true, 单元: 项.单元 });
@@ -650,6 +686,7 @@ function 编辑状态() {
 };
 取("excluded-reason").onchange = () => 绘制();
 取("jump-kind").onchange = () => 绘制();
+取("head-kind").onchange = () => 绘制();
 
 function 绘制第二码() {
 	const { 全部, 高频, 高频B区, 字根排行, 键位 } = 数据.第二码B区;
@@ -684,6 +721,7 @@ function 绘制第二码() {
 function 绘制() {
 	编辑状态();
 	取("excluded-filter").hidden = 模式 !== "危险";
+	取("head-filter").hidden = 模式 !== "扩展拆分";
 	const 跳取模式 = 模式 === "跳取";
 	取("jump-filter").hidden = !跳取模式;
 	取("jump-summary").hidden = !跳取模式;
@@ -720,7 +758,7 @@ function 绘制() {
 	const 支持笔顺 = 模式 === "部件" || 模式 === "字根";
 	查询.placeholder = 支持笔顺
 		? "搜索汉字、字形 ID、字根或笔顺（12345）"
-		: 模式 === "跳取" ? "搜索字形 ID、字根或例字" : "搜索汉字、字形 ID 或字根";
+		: 模式 === "扩展拆分" ? "搜索部件、首根或字形 ID" : 模式 === "跳取" ? "搜索字形 ID、字根或例字" : "搜索汉字、字形 ID 或字根";
 	const 条件 = 模式 === "字根" ? Object.fromEntries(new FormData(筛选表)) : null;
 	取("reset-root-filters").disabled = !条件 || !Object.values(条件).some(Boolean);
 	const 词 = 查询.value.trim().toLowerCase();
@@ -728,6 +766,12 @@ function 绘制() {
 	const 匹配字形 = new Set(数据.字.filter((项) => 项.字 === 词).map((项) => 项.字形));
 	const 匹配根名 = new Set([...匹配字形].map(根键));
 	结果 = 数据[模式].filter((项) => {
+		if (模式 === "扩展拆分") {
+			const 类别 = 取("head-kind").value;
+			const 关键词 = 词.replace(/^字形-/, "");
+			return (!类别 || 类别 === 首根类别(项)) &&
+				(字形标题(项.id).includes(关键词) || 首根标题(项).includes(关键词) || 项.首根.includes(关键词));
+		}
 		if (模式 === "危险" && 取("excluded-reason").value && 项.原因 !== 取("excluded-reason").value) return false;
 		if (模式 === "跳取" && 取("jump-kind").value && 项.类别 !== 取("jump-kind").value) return false;
 		if (条件 && !符合筛选(项, 条件)) return false;
@@ -740,6 +784,11 @@ function 绘制() {
 	取("count").textContent = 结果.length === 数据[模式].length
 		? `${结果.length.toLocaleString("zh-CN")} 项`
 		: `${结果.length.toLocaleString("zh-CN")} / ${数据[模式].length.toLocaleString("zh-CN")} 项`;
+	if (模式 === "扩展拆分") {
+		const 部件数 = new Set(结果.map((项) => 项.id)).size;
+		const 拆分数 = 结果.reduce((和, 项) => 和 + 项.余拆.length, 0);
+		取("count").textContent = `${部件数} 个部件 · ${结果.length} 种首根取法 · ${拆分数} 种扩展拆分`;
+	}
 	if (跳取模式)
 		跳取行组.innerHTML = 结果.length ? "" : '<tr><td colspan="8">没有匹配结果。</td></tr>';
 	else {

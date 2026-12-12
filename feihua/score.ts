@@ -479,6 +479,12 @@ function 编号表(名称: string[]) {
 
 // 求解与评分使用紧凑索引。冻结文件保留稳定的字形 ID 和部件内笔位。
 function 索引化输入(输入: 飞花输入): 索引输入 {
+	const 已定义字根 = new Set(输入.roots.map((根) => 根.id));
+	const 整件有基本根 = new Set(
+		输入.components
+			.filter((件) => 件.splits.some((分) => 分.length === 1))
+			.map((件) => 件.id),
+	);
 	const 成字部件 = new Map(
 		输入.chars
 			.filter((c) => c.whole === c.glyph)
@@ -487,6 +493,8 @@ function 索引化输入(输入: 飞花输入): 索引输入 {
 	for (const { id, space, pinyin, domain } of 输入.roots) {
 		const 成字 = 成字部件.get(id);
 		if (成字) {
+			if (已定义字根.has(成字.glyph) || 整件有基本根.has(成字.glyph))
+				throw Error(`成字部件 ${id} 已定义为布局字根`);
 			const [项] = space;
 			const 声母 = Array.isArray(项) ? 项[0].slice(2) : "0";
 			const 固定声键 = Array.isArray(项)
