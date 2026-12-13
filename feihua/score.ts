@@ -10,6 +10,9 @@ import { pathToFileURL } from "node:url";
 import type { Solution, SolutionScoreResult } from "libchai-evolve";
 
 const A区键 = "bpmfdtnlgkhjqxzcsryw";
+export const 默认声键: Record<string, string> = Object.fromEntries(
+	[...A区键, "zh", "ch", "sh", "yu"].map((声) => [声, 声[0]]),
+);
 const 键表 = `aoeiuv;/${A区键},.`;
 export const A区键码 = [...A区键].map(键号);
 export const 无根 = 0xffffffff;
@@ -26,6 +29,7 @@ export type 英文键域 = "small" | "complement" | "full";
 export type 求解字根 = {
 	id: string;
 	pinyin?: string;
+	requires_disabled?: string;
 	domain: 英文键域;
 	space: 空间项[];
 };
@@ -34,6 +38,7 @@ export type 求解部件 = {
 	candidates: { strokes: string; roots: string[] }[];
 	splits: string[][];
 	split_priorities: number[];
+	enclosed_split?: number;
 	extended_splits?: (
 		| { basic: number }
 		| { strokes: string; root: string; rest: number[] }
@@ -50,6 +55,8 @@ export type 求解字 = {
 	sources?: 求解来源[];
 };
 export type 飞花输入 = {
+	initial_mode?: "fixed" | "free";
+	words: [词: string, 声母: string | string[], 频数: number][];
 	merge_classes: { reason: string; members: string[] }[];
 	etymology_strong_groups?: string[][];
 	zero_initial: string | null;
@@ -79,11 +86,13 @@ interface 部件数据 {
 	候选起点: number;
 	拆分: number[][];
 	拆分优先级: number[];
+	框内拆分?: number;
 	扩展拆法: {
 		基本: number;
 		首笔位: string;
 		首候: number;
 		根: number;
+		需停用?: number;
 		余: number[];
 	}[];
 }
@@ -99,6 +108,16 @@ export function 最优拆分选项(件: 部件数据, 选根: number[]) {
 			最优 = 优先级;
 		}
 	}
+	// 保留当前可行的大根优先结果，只额外放行同为两根的框内拆分。
+	const 框 = 件.框内拆分;
+	if (
+		框 !== undefined &&
+		选项.length > 0 &&
+		件.拆分[选项[0]].length === 2 &&
+		件.拆分优先级[框] > 最优 &&
+		件.拆分[框].every((候) => 选根[候] !== 无根)
+	)
+		选项.push(框);
 	return 选项;
 }
 
@@ -114,6 +133,7 @@ export function 可行扩展选项(
 				? 分.基本 === 基本
 				: 键[分.根] !== 0 &&
 					!是小集合(键[分.根]) &&
+					(分.需停用 === undefined || 键[分.需停用] === 0) &&
 					分.余.every((h) => 选根[h] !== 无根);
 		return 可用 ? [i] : [];
 	});
@@ -138,6 +158,7 @@ interface 字数据 {
 	声母占比?: number;
 	零声母占比: number;
 	字频: number;
+	频序权重: number;
 	来源: [来源, 来源, 来源];
 	整字: number | null;
 }
@@ -149,7 +170,11 @@ interface 冲突索引 {
 }
 
 export interface FeihuaData {
+	冻结: 飞花输入;
+	声键: Record<string, string>;
 	输入: 飞花输入;
+	词: 词数据[];
+	总词频: number;
 	零声母: number | null;
 	同笔主根: [number, number, number] | null;
 	根: 根数据[];
@@ -179,6 +204,10 @@ export interface FeihuaAnalysis {
 	直取根: Set<number>;
 	键: (string | null)[];
 	重码: number;
+	单字重码率: number;
+	单字指数重码率: number;
+	词重码率: number;
+	混合重码率: number;
 	均衡平均码长: number;
 	平均码长: number;
 	小集合组数: number;
@@ -195,6 +224,7 @@ export function 取声母比例(频数: readonly number[]) {
 
 export function 取条目权重(数据: FeihuaData, 零声键: number) {
 	const 字频 = new Float64Array(数据.字.length);
+	const 频序权重 = new Float64Array(数据.字.length);
 	for (const [i, 字] of 数据.字.entries()) {
 		const 合并零声母 = 字.有零声母 && (字.同字声键 & (1 << 零声键)) !== 0;
 		if (合并零声母 && 字.声 === 0) continue;
@@ -203,8 +233,73 @@ export function 取条目权重(数据: FeihuaData, 零声键: number) {
 				? 1 / (字.声母数 - Number(合并零声母))
 				: 字.声母占比 + (合并零声母 && 字.声 === 零声键 ? 字.零声母占比 : 0);
 		字频[i] = 字.字频 * 占比;
+		频序权重[i] = 字.频序权重 * 占比;
 	}
-	return 字频;
+	return { 字频, 频序权重 };
+}
+
+export function 混合重码率(单字指数率: number, 词率: number) {
+	return 单字指数率 + 0.1 * 词率;
+}
+
+// 词中的声母由读音冻结。第二、四码需要的形键引用任一始终有效的同字条目。
+interface 词数据 {
+	底码: number;
+	零声位: number;
+	第二码来源: number;
+	第四码来源: number;
+	频数: number;
+}
+
+function 索引词库(输入: 飞花输入, 字列表: 字数据[]) {
+	if (!Array.isArray(输入.words) || !输入.words.length)
+		throw Error("缺少冻结词库 words，请用当前 preprocess.ts 重新生成输入");
+	const 条目 = new Map<string, number>();
+	for (const [i, 字] of 字列表.entries()) {
+		if (字.声 || !字.同字声键) 条目.set(输入.chars[字.字序号].char, i);
+	}
+	const 词 = 输入.words.map(([词, 声母, 频数]) => {
+		const 字 = [...词].map((字) => {
+			const i = 条目.get(字);
+			if (i === undefined) throw Error(`冻结词条含字集外汉字：${词}`);
+			return i;
+		});
+		if (
+			字.length < 2 ||
+			声母.length !== Math.min(字.length, 4) ||
+			!Number.isFinite(频数) ||
+			频数 < 0
+		)
+			throw Error(`冻结词条无效：${词}`);
+		let 底码 = 0;
+		let 零声位 = 0;
+		for (let i = 0; i < 声母.length; i++) {
+			const 位 = 1 << (5 * i * (字.length === 2 ? 2 : 1));
+			const 声 = 声母[i];
+			if (声 === "0" && 输入.zero_initial !== null) 零声位 |= 位;
+			else if (A区键.includes(声)) 底码 |= 位 * 键号(声);
+			else throw Error(`冻结词条声母无效：${词} ${声}`);
+		}
+		return {
+			底码,
+			零声位,
+			频数,
+			第二码来源: 字.length === 2 ? 字[0] : -1,
+			第四码来源: 字.length <= 3 ? 字[字.length - 1] : -1,
+		};
+	});
+	词.sort((甲, 乙) => 乙.频数 - 甲.频数);
+	const 总词频 = 词.reduce((和, 项) => 和 + 项.频数, 0);
+	if (!Number.isFinite(总词频) || 总词频 <= 0)
+		throw Error("词频总和必须为有限正数");
+	return { 词, 总词频 };
+}
+
+export function 拼词码(词: 词数据, 全码: Uint32Array, 零声键: number) {
+	let 码 = 词.底码 | (词.零声位 * 零声键);
+	if (词.第二码来源 >= 0) 码 |= 全码[词.第二码来源] & (31 << 5);
+	if (词.第四码来源 >= 0) 码 |= (全码[词.第四码来源] & (31 << 5)) << 10;
+	return 码;
 }
 
 export function 拼全码(声: number, 形: number) {
@@ -335,7 +430,7 @@ export function 键域包含(域: 键域, 键: number): boolean {
 	return true;
 }
 
-function 键号(键: string): number {
+export function 键号(键: string): number {
 	if (键.length !== 1) throw Error(`键必须是一个 ASCII 字符：${键}`);
 	const 位 = 键表.indexOf(键);
 	if (位 < 0) throw Error(`未知键：${键}`);
@@ -478,28 +573,39 @@ function 编号表(名称: string[]) {
 }
 
 // 求解与评分使用紧凑索引。冻结文件保留稳定的字形 ID 和部件内笔位。
-function 索引化输入(输入: 飞花输入): 索引输入 {
-	const 已定义字根 = new Set(输入.roots.map((根) => 根.id));
-	const 整件有基本根 = new Set(
-		输入.components
-			.filter((件) => 件.splits.some((分) => 分.length === 1))
-			.map((件) => 件.id),
-	);
+function 索引化输入(
+	输入: 飞花输入,
+	冻结: 飞花输入,
+	声键: Record<string, string>,
+): 索引输入 {
+	const 字根表 = new Map(输入.roots.map((根) => [根.id, 根]));
+	const 整件根 = new Map<string, string>();
+	for (const 件 of 输入.components) {
+		const 单根 = 件.splits.find((分) => 分.length === 1);
+		if (!单根) continue;
+		const 候选 = 件.candidates.find((项) => 项.strokes === 单根[0]);
+		if (候选) 整件根.set(件.id, 候选.roots[0]);
+	}
 	const 成字部件 = new Map(
-		输入.chars
+		冻结.chars
 			.filter((c) => c.whole === c.glyph)
 			.map((c) => [`成字-${c.glyph}-${c.char}`, c]),
 	);
-	for (const { id, space, pinyin, domain } of 输入.roots) {
+	for (const { id, space, pinyin, domain, requires_disabled } of 输入.roots) {
 		const 成字 = 成字部件.get(id);
 		if (成字) {
-			if (已定义字根.has(成字.glyph) || 整件有基本根.has(成字.glyph))
-				throw Error(`成字部件 ${id} 已定义为布局字根`);
+			const 布局根 = 字根表.has(成字.glyph)
+				? 成字.glyph
+				: 整件根.get(成字.glyph);
+			if (布局根 !== undefined && !字根表.get(布局根)?.space.includes(null))
+				throw Error(`成字部件 ${id} 已定义为必要字根`);
+			if (requires_disabled !== 布局根)
+				throw Error(`成字部件 ${id} 的可选字根停用条件无效`);
 			const [项] = space;
 			const 声母 = Array.isArray(项) ? 项[0].slice(2) : "0";
 			const 固定声键 = Array.isArray(项)
 				? 项[0] === `声-${声母}` &&
-					(声母 === "0" ? 输入.zero_initial === null : 项[1] === 声母)
+					(声母 === "0" ? 输入.zero_initial === null : 项[1] === 声键[声母])
 				: 项 !== null && 项 === 输入.zero_initial;
 			if (
 				typeof pinyin !== "string" ||
@@ -511,6 +617,7 @@ function 索引化输入(输入: 飞花输入): 索引输入 {
 			)
 				throw Error(`成字部件 ${id} 的读音锚点无效`);
 		} else if (
+			requires_disabled !== undefined ||
 			typeof id !== "string" ||
 			!/^(?:[0-9a-f]{5}|[1-5]|声-0)$/.test(id)
 		)
@@ -636,6 +743,7 @@ function 索引扩展拆法(
 	件: 求解部件,
 	起点: number,
 	根号: ReadonlyMap<string, number>,
+	停用条件: ReadonlyMap<number, number>,
 	基本拆分: number[][],
 ): 部件数据["扩展拆法"] {
 	const 笔位 = 件.candidates.map(({ strokes }) =>
@@ -677,6 +785,7 @@ function 索引扩展拆法(
 			首候: -1,
 			首笔位: 项.strokes,
 			根,
+			需停用: 停用条件.get(根),
 			余: 项.rest.map((h) => 起点 + h),
 		};
 	});
@@ -690,7 +799,78 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 	const 输入: 飞花输入 = JSON.parse(readFileSync(路径, "utf8"));
 	if (!是对象(输入) || Object.hasOwn(输入, "version"))
 		throw Error("请用当前预处理程序生成无版本号的飞花输入");
-	const 原始 = 索引化输入(输入);
+	return 按声键加载(输入, 默认声键);
+}
+
+// 先按实际首键合计非零声母。零声母在退火过程中仍可换键，沿用增量去重。
+export function 按声键加载(
+	冻结: 飞花输入,
+	声键: Record<string, string>,
+): FeihuaData {
+	if (
+		冻结.initial_mode !== undefined &&
+		冻结.initial_mode !== "fixed" &&
+		冻结.initial_mode !== "free"
+	)
+		throw Error("未知声母模式");
+	if (
+		!是对象(声键) ||
+		Object.keys(声键).length !== Object.keys(默认声键).length ||
+		Object.keys(默认声键).some((声) => {
+			const 键 = 声键[声];
+			return (
+				typeof 键 !== "string" ||
+				键.length !== 1 ||
+				!A区键.includes(键) ||
+				(冻结.initial_mode !== "free" && 键 !== 默认声键[声])
+			);
+		})
+	)
+		throw Error("initial_keys 中的非零声母须完整且符合声母模式和 A 区键域");
+	const 取键 = (声: string) => {
+		if (声 === "0") return 声;
+		if (!Object.hasOwn(声键, 声)) throw Error(`未知声母：${声}`);
+		return 声键[声];
+	};
+	const 输入: 飞花输入 =
+		冻结.initial_mode === undefined
+			? 冻结
+			: {
+					...冻结,
+					roots: 冻结.roots.map((根) => ({
+						...根,
+						space: 根.space.map(
+							(项): 空间项 =>
+								Array.isArray(项) ? [项[0], 取键(项[0].slice(2))] : 项,
+						),
+					})),
+					words: 冻结.words.map(([词, 声, 频]) => [
+						词,
+						[...声].map(取键).join(""),
+						频,
+					]),
+					chars: 冻结.chars.map((字) => {
+						const { initials, initial_counts } = 字;
+						if (
+							new Set(initials).size !== initials.length ||
+							!initial_counts ||
+							initial_counts.length !== initials.length ||
+							initial_counts.some((x) => !Number.isFinite(x) || x < 0)
+						)
+							throw Error(`声母或频数无效：${字.char}`);
+						const 合计 = new Map<string, number>();
+						for (const [i, 声] of initials.entries()) {
+							const 键 = 取键(声);
+							合计.set(键, (合计.get(键) ?? 0) + initial_counts[i]);
+						}
+						return {
+							...字,
+							initials: [...合计.keys()],
+							initial_counts: [...合计.values()],
+						};
+					}),
+				};
+	const 原始 = 索引化输入(输入, 冻结, 声键);
 	const 是索引 = (i: number, 长度: number) =>
 		Number.isInteger(i) && i >= 0 && i < 长度;
 	if (!原始.roots.length) throw Error("字根列表为空");
@@ -801,14 +981,22 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 	const 候选: number[][] = [];
 	const 部件: 部件数据[] = [];
 	const 根号表 = new Map(输入.roots.map(({ id }, i) => [id, i]));
+	const 停用条件 = new Map<number, number>();
+	for (const [i, 根] of 输入.roots.entries()) {
+		if (根.requires_disabled === undefined) continue;
+		const 目标 = 根号表.get(根.requires_disabled);
+		if (目标 === undefined)
+			throw Error(`未知可选字根：${根.requires_disabled}`);
+		停用条件.set(i, 目标);
+	}
 	const 整字部件 = new Set(原始.chars.map(({ whole }) => whole));
 	const 键名声 = 根列表.map(() => -1);
 	const 已见字根 = new Set<number>();
-	for (const { glyph, initials } of 输入.chars) {
+	for (const [i, { glyph, initials }] of 输入.chars.entries()) {
 		const r = 根号表.get(glyph);
 		if (r === undefined) continue;
 		键名声[r] =
-			已见字根.has(r) || initials.length !== 1
+			已见字根.has(r) || 冻结.chars[i].initials.length !== 1
 				? -1
 				: initials[0] === "0"
 					? 0
@@ -848,6 +1036,12 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 		)
 			throw Error(`部件 #${部件.length} 的拆分优先级无效`);
 		const 原件 = 输入.components[i];
+		const 框内拆分 = 原件.enclosed_split;
+		if (
+			框内拆分 !== undefined &&
+			(!是索引(框内拆分, 件.splits.length) || 件.splits[框内拆分].length !== 2)
+		)
+			throw Error(`部件 ${原件.id} 的框内拆分无效`);
 		if (整字部件.has(i) !== Array.isArray(原件.extended_splits))
 			throw Error(
 				`部件 ${原件.id} 的 extended_splits 缺失或多余，请重新生成冻结输入`,
@@ -856,7 +1050,8 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 			候选起点: 起点,
 			拆分: 件.splits.map((分法) => 分法.map((j) => 起点 + j)),
 			拆分优先级: 优先级,
-			扩展拆法: 索引扩展拆法(原件, 起点, 根号表, 件.splits),
+			框内拆分,
+			扩展拆法: 索引扩展拆法(原件, 起点, 根号表, 停用条件, 件.splits),
 		});
 	}
 
@@ -877,6 +1072,10 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 	const 总频数 = 频数.reduce((和, 频) => 和 + 频, 0);
 	if (!Number.isFinite(总频数) || 总频数 <= 0)
 		throw Error("字频总和必须为有限正数");
+	const 频序权重 = new Float64Array(频数.length);
+	const 字序 = [...频数.keys()].sort((甲, 乙) => 频数[乙] - 频数[甲]);
+	for (const [i, 序号] of 字序.entries()) 频序权重[序号] = Math.exp(-i / 2000);
+	const 总权重 = 频序权重.reduce((和, 权) => 和 + 权, 0);
 	const 字列表: 字数据[] = [];
 	for (let 字序号 = 0; 字序号 < 原始.chars.length; 字序号++) {
 		const 字 = 原始.chars[字序号];
@@ -922,8 +1121,14 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 				throw Error(
 					`字 #${字序号} 的声母频数须与不同声母逐项对应，且为非负有限数`,
 				);
-			for (const [i, 占比] of 取声母比例(声母频数).entries())
-				比例.set(字.initials[i], 占比);
+			// 全零频数也先按原声母均分，再合计同键读音。
+			const 原字 = 冻结.chars[字序号];
+			const 原频 = 原字.initial_counts ?? 声母频数;
+			for (const [i, 占比] of 取声母比例(原频).entries()) {
+				const 声 = 原字.initials[i];
+				const 键 = 声键[声] ?? 声;
+				比例.set(键, (比例.get(键) ?? 0) + 占比);
+			}
 		}
 		let 固定声键 = 0;
 		if (!声母.size) throw Error(`字 #${字序号} 缺少声母`);
@@ -947,6 +1152,7 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 				声母占比: 比例.get(声),
 				零声母占比: 比例.get("0") ?? 0,
 				字频: 频数[字序号] / 总频数,
+				频序权重: 频序权重[字序号] / 总权重,
 				来源: 来源表,
 				整字,
 			});
@@ -955,6 +1161,8 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 	if (!字列表.length) throw Error("输入没有可编码字");
 
 	return {
+		冻结,
+		声键,
 		输入,
 		零声母: 原始.zero_initial,
 		同笔主根: 原始.same_stroke_roots,
@@ -968,25 +1176,48 @@ export function loadData(inputPathOrDir: string): FeihuaData {
 		候选,
 		部件,
 		字: 字列表,
+		...索引词库(输入, 字列表),
 		冲突,
 	};
+}
+
+/** 仅在本地读取历史快照时迁移旧布局，框架提交的解直接按新协议核验。 */
+export function 读取解文件(路径: string, 数据: FeihuaData) {
+	const 解: ReturnType<typeof 导出解> = JSON.parse(readFileSync(路径, "utf8"));
+	const 零 = 数据.冻结.zero_initial;
+	if (
+		零 !== null &&
+		是对象(解) &&
+		是对象(解.assignments) &&
+		Object.hasOwn(解.assignments, 零)
+	) {
+		if (解.initial_keys === undefined && 数据.冻结.initial_mode !== "free")
+			解.initial_keys = { ...默认声键 };
+		if (是对象(解.initial_keys) && !Object.hasOwn(解.initial_keys, "0")) {
+			const 键 = 解.assignments[零];
+			if (typeof 键 !== "string") throw Error("旧解的零声母键位无效");
+			解.initial_keys["0"] = 键;
+			delete 解.assignments[零];
+		}
+	}
+	return 解;
 }
 
 /** 核验单个解文件（solution.json）并计算精确重码、组数、根数与完整码表 */
 export function analyzeSolution(
 	solutionPath: string,
 	data: FeihuaData,
-): { ok: true; analysis: FeihuaAnalysis } | { ok: false; error: string } {
-	let 文本: string;
+):
+	| {
+			ok: true;
+			analysis: FeihuaAnalysis;
+			data: FeihuaData;
+			solution: ReturnType<typeof 导出解>;
+	  }
+	| { ok: false; error: string } {
+	let 解析: ReturnType<typeof 导出解>;
 	try {
-		文本 = readFileSync(solutionPath, "utf8");
-	} catch {
-		return { ok: false, error: `未找到或无法读取解文件：${solutionPath}` };
-	}
-
-	let 解析: unknown;
-	try {
-		解析 = JSON.parse(文本);
+		解析 = 读取解文件(solutionPath, data);
 	} catch (错误) {
 		return {
 			ok: false,
@@ -997,7 +1228,7 @@ export function analyzeSolution(
 	const 结果 = 分析解值(解析, data);
 	if (!结果.ok) return 结果;
 	const error = 预算错误(结果.analysis);
-	return error ? { ok: false, error } : 结果;
+	return error ? { ok: false, error } : { ...结果, solution: 解析 };
 }
 
 function 安排值(data: FeihuaData, 输入: 飞花输入, r: number, i: number) {
@@ -1010,13 +1241,22 @@ function 安排值(data: FeihuaData, 输入: 飞花输入, r: number, i: number)
 
 export function 导出解(data: FeihuaData, 解: FeihuaDecision, 简长?: number[]) {
 	const 输入 = data.输入;
+	// 内部沿用虚拟根以便增量换键，解文件中所有声母的键位统一写入 initial_keys。
+	const initial_keys = { ...data.声键 };
+	const assignments: Record<string, ReturnType<typeof 安排值>> = {};
+	for (const [r, 根] of 输入.roots.entries()) {
+		const 值 = 安排值(data, 输入, r, 解.安排[r]);
+		if (r === data.零声母) {
+			if (typeof 值 !== "string") throw Error("零声母须直接落键");
+			initial_keys["0"] = 值;
+		} else assignments[根.id] = 值;
+	}
 	return {
+		initial_keys,
 		key_name_roots: Object.fromEntries(
 			[...A区键].map((k, i) => [k, 输入.roots[解.键名根[i]].id]),
 		),
-		assignments: Object.fromEntries(
-			输入.roots.map(({ id }, r) => [id, 安排值(data, 输入, r, 解.安排[r])]),
-		),
+		assignments,
 		components: Object.fromEntries(
 			输入.components.map((件, i) => [
 				件.id,
@@ -1041,7 +1281,11 @@ export function 导出解(data: FeihuaData, 解: FeihuaDecision, 简长?: number
 	};
 }
 
-function 解析决策(解: Record<string, unknown>, data: FeihuaData) {
+function 解析决策(
+	解: Record<string, unknown>,
+	data: FeihuaData,
+	零声键: unknown,
+) {
 	const 输入 = data.输入;
 	const 表 = (值: unknown, 名称: string[], 标签: string) => {
 		if (
@@ -1054,13 +1298,13 @@ function 解析决策(解: Record<string, unknown>, data: FeihuaData) {
 	};
 	const 键位 = 表(
 		解.assignments,
-		输入.roots.map((r) => r.id),
+		输入.roots.filter((r) => r.id !== 输入.zero_initial).map((r) => r.id),
 		"assignments",
 	);
 	const 同值 = (a: unknown, b: unknown) =>
 		JSON.stringify(a) === JSON.stringify(b);
 	const assignments = 输入.roots.map(({ id }, r) => {
-		const 值 = 键位[id];
+		const 值 = r === data.零声母 ? 零声键 : 键位[id];
 		const pos = data.根[r].空间.findIndex((_, i) => {
 			const v = 安排值(data, 输入, r, i);
 			if (是对象(v))
@@ -1154,11 +1398,28 @@ function 解析决策(解: Record<string, unknown>, data: FeihuaData) {
 function 分析解值(
 	解析: unknown,
 	data: FeihuaData,
-): { ok: true; analysis: FeihuaAnalysis } | { ok: false; error: string } {
+):
+	| { ok: true; analysis: FeihuaAnalysis; data: FeihuaData }
+	| { ok: false; error: string } {
 	if (!是对象(解析)) return { ok: false, error: "解文件顶层必须是 JSON 对象" };
 	let 决策: ReturnType<typeof 解析决策>;
 	try {
-		决策 = 解析决策(解析, data);
+		if (!是对象(解析.initial_keys)) throw Error("缺少 initial_keys");
+		const { "0": 零声键, ...非零声键 } = 解析.initial_keys;
+		if (
+			data.零声母 === null
+				? 零声键 !== undefined
+				: typeof 零声键 !== "string" ||
+					零声键.length !== 1 ||
+					!A区键.includes(零声键)
+		)
+			throw Error('initial_keys["0"] 须指定零声母的 A 区键');
+		if (
+			Object.keys(非零声键).length !== Object.keys(默认声键).length ||
+			Object.keys(默认声键).some((声) => 非零声键[声] !== data.声键[声])
+		)
+			data = 按声键加载(data.冻结, 非零声键 as Record<string, string>);
+		决策 = 解析决策(解析, data, 零声键);
 	} catch (e) {
 		return { ok: false, error: e instanceof Error ? e.message : String(e) };
 	}
@@ -1224,6 +1485,11 @@ function 分析解值(
 
 	const 小集合根数 = 键.reduce((总, k) => 总 + Number(是小集合(k)), 0);
 	const 零声键 = data.零声母 === null ? 0 : 键[data.零声母];
+	if (
+		data.冻结.initial_mode === "free" &&
+		new Set([...Object.values(data.声键), 键表[零声键 - 1]]).size !== 20
+	)
+		return { ok: false, error: "声母布局须覆盖 A 区 20 键" };
 	const 键名组: number[][] = [];
 	for (const [i, r] of 键名根.entries()) {
 		const 组 = 取键名组(data, 安排, 键, 零声键, r);
@@ -1290,7 +1556,7 @@ function 分析解值(
 		)
 			return {
 				ok: false,
-				error: `部件 ${data.输入.components[件].id} 的 extended_split 与直取、当前基本拆分或根键域不符`,
+				error: `部件 ${data.输入.components[件].id} 的 extended_split 与直取、当前基本拆分、可选根启停或根键域不符`,
 			};
 		const 号 = data.冲突.起点[件] + 拆分[件];
 		if (!冲突相容(data.冲突, 号, 已选)) {
@@ -1308,7 +1574,7 @@ function 分析解值(
 	const 全码 = new Uint32Array(data.字.length);
 	const 码表行: Array<[number, string]> = [];
 	let 有效条目数 = 0;
-	const 字频 = 取条目权重(data, data.零声母 === null ? 0 : 键[data.零声母]);
+	const { 字频, 频序权重 } = 取条目权重(data, 零声键);
 
 	for (const [i, 字] of data.字.entries()) {
 		let 声 = 字.声;
@@ -1356,7 +1622,9 @@ function 分析解值(
 	}
 
 	const 实际码集 = new Set<number>();
-	const 选重码集 = new Set<number>();
+	const 首选权重 = new Map<number, { 字频: number; 频序: number }>();
+	let 单字重码率 = 0;
+	let 单字指数重码率 = 0;
 	const 简码行: FeihuaAnalysis["简码行"] = [];
 	let 平均码长 = 0;
 	let 均衡平均码长 = 0;
@@ -1383,20 +1651,43 @@ function 分析解值(
 		if (!码) continue;
 		实际码集.add(实际码);
 		const 选重码 = 长 === 1 || 长 === 2 ? 实际码 : 码;
-		选重码集.add(选重码);
+		// 两套权重分别决定组内首选，尤其是声母占比不同时。
+		const 首选 = 首选权重.get(选重码);
+		if (首选) {
+			单字重码率 += Math.min(首选.字频, 字频[i]);
+			单字指数重码率 += Math.min(首选.频序, 频序权重[i]);
+			首选.字频 = Math.max(首选.字频, 字频[i]);
+			首选.频序 = Math.max(首选.频序, 频序权重[i]);
+		} else {
+			首选权重.set(选重码, { 字频: 字频[i], 频序: 频序权重[i] });
+		}
 		const 实长 = 码长(实际码);
 		平均码长 += 字频[i] * (长 === 1 ? 一级简码码长 : 实长);
 		均衡平均码长 += 字频[i] * (长 === 1 ? 均衡一级简码码长 : 实长);
 	}
 
+	// 词已按频数降序排列，不同词长共享一个候选表。
+	const 已见词码 = new Uint8Array(1 << 20);
+	let 选重词频 = 0;
+	for (const 词 of data.词) {
+		const 码 = 拼词码(词, 全码, 零声键);
+		if (已见词码[码]) 选重词频 += 词.频数;
+		已见词码[码] = 1;
+	}
+	const 词重码率 = 选重词频 / data.总词频;
 	return {
 		ok: true,
+		data,
 		analysis: {
 			决策: { 安排, 拆分, 选根, 键名根, 扩展拆分 },
 			键名组,
 			直取根,
 			键: Array.from(键, (位) => (位 === 0 ? null : 键表[位 - 1])),
-			重码: 有效条目数 - 选重码集.size,
+			重码: 有效条目数 - 首选权重.size,
+			单字重码率,
+			单字指数重码率,
+			词重码率,
+			混合重码率: 混合重码率(单字指数重码率, 词重码率),
 			均衡平均码长,
 			平均码长,
 			小集合组数,
@@ -1428,9 +1719,13 @@ export function score(
 
 	const objectives = {
 		balanced_average_code_length: analysis.均衡平均码长,
-		total_collisions: analysis.重码,
+		mixed_collision_rate: analysis.混合重码率,
 	};
 	const metrics = {
+		total_collisions: analysis.重码,
+		character_collision_rate: analysis.单字重码率,
+		character_exponential_collision_rate: analysis.单字指数重码率,
+		word_collision_rate: analysis.词重码率,
 		b_groups: analysis.小集合组数,
 		b_roots: analysis.小集合根数,
 		complement_groups: analysis.补集合例外组数,
@@ -1452,6 +1747,7 @@ export function applyDecisionToMapping(
 	analysis: FeihuaAnalysis,
 	mapping: Record<string, unknown>,
 ): void {
+	for (const [声, 键] of Object.entries(data.声键)) mapping[`声-${声}`] = 键;
 	for (let i = 0; i < data.根.length; i++) {
 		const 根 = data.根[i];
 		const 项 = 根.空间[analysis.决策.安排[i]];

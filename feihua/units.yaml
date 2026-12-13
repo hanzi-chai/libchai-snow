@@ -580,11 +580,11 @@
 - { id: "0810c", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "0810e", units: [] }
 - { id: "08114", units: [] }
+- { id: "0820a", units: [{type: 封闭框, strokes: [3, 4, 5]}] }
 - { id: "08217", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "08313", units: [{type: 左右对称, strokes: [3, 4]}, {type: 左右对称, strokes: [5, 6]}] }
 - { id: "0831f", units: [{type: 左右对称, strokes: [5, 6]}, {type: 左右对称, strokes: [3, 4]}] }
 - { id: "08329", units: [{type: 左右对称, strokes: [3, 4]}] }
-- { id: "0832b", units: [{type: 左右对称, strokes: [3, 4]}, {type: 左右对称, strokes: [5, 6]}] }
 - { id: "08421", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "08422", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "0930e", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [3, 4]}, {type: 左右对称, strokes: [5, 6]}] }

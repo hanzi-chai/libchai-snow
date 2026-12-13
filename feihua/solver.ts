@@ -32,12 +32,16 @@ import {
 	字源强组合法,
 	导出解,
 	拼全码,
+	拼词码,
+	按声键加载,
 	无根,
 	是字源归并边,
 	是小集合,
 	是无理根,
 	最优拆分选项,
+	混合重码率,
 	码长,
+	键号,
 	键域包含,
 } from "./score.ts";
 
@@ -48,16 +52,19 @@ type 修改 = [number, number];
 
 interface 编码指标 {
 	重码: number;
+	单字指数重码率: number;
 	均衡码长: number;
 	平均码长: number;
 }
 interface 指标 extends 编码指标 {
+	词重码率: number;
 	分数: number;
 	小组: number;
 	小根: number;
 	补组: number;
 }
 interface 记录 extends 指标 {
+	声键: Record<string, string>;
 	解: FeihuaDecision;
 }
 type 预算 = Pick<指标, "小组" | "小根" | "补组">;
@@ -78,14 +85,20 @@ const 默认预算: 预算 = {
 const 种子步长 = 0x9e3779b97f4a7c15n;
 const 空编码指标 = (): 编码指标 => ({
 	重码: 0,
+	单字指数重码率: 0,
 	均衡码长: 0,
 	平均码长: 0,
 });
 
-function 纪录更优(甲: 编码指标, 乙: 编码指标, 选重优先: boolean) {
+function 取混合率(项: 指标) {
+	return 混合重码率(项.单字指数重码率, 项.词重码率);
+}
+
+function 纪录更优(甲: 指标, 乙: 指标, 选重优先: boolean) {
 	const 长差 = 甲.均衡码长 - 乙.均衡码长;
 	const 码长差 = Math.abs(长差) > 1e-12 ? 长差 : 0;
-	const 重差 = 甲.重码 - 乙.重码;
+	const 差 = 取混合率(甲) - 取混合率(乙);
+	const 重差 = Math.abs(差) > 1e-12 ? 差 : 0;
 	return (选重优先 ? 重差 || 码长差 : 码长差 || 重差) < 0;
 }
 
@@ -185,6 +198,8 @@ function 相容拆分(
 }
 
 class 模型 {
+	readonly 取形词: number[][];
+	readonly 零声词: number[] = [];
 	readonly 权重表 = new Map<number, ReturnType<typeof 取条目权重>>();
 	readonly 下游: number[][];
 	readonly 根候选: number[][];
@@ -207,6 +222,12 @@ class 模型 {
 		readonly 选重优先: boolean,
 	) {
 		const { 根, 候选, 部件, 字, 零声母, 归并顺序, 冲突 } = 数据;
+		this.取形词 = 字.map(() => []);
+		for (const [i, 词] of 数据.词.entries()) {
+			if (词.零声位) this.零声词.push(i);
+			for (const 字 of [词.第二码来源, 词.第四码来源])
+				if (字 >= 0) this.取形词[字].push(i);
+		}
 		this.下游 = 根.map(() => []);
 		this.根候选 = 根.map(() => []);
 		this.根字 = 根.map(() => []);
@@ -264,8 +285,12 @@ class 模型 {
 		}
 		for (const [件, 字] of this.整字.entries()) {
 			if (字.length) this.成字部件.push(件);
-			for (const r of new Set(部件[件].扩展拆法.map((分) => 分.根)))
-				if (r !== 无根) this.首根部件[r].push(件);
+			const 关联根 = new Set<number>();
+			for (const 分 of 部件[件].扩展拆法) {
+				if (分.根 !== 无根) 关联根.add(分.根);
+				if (分.需停用 !== undefined) 关联根.add(分.需停用);
+			}
+			for (const r of 关联根) this.首根部件[r].push(件);
 		}
 	}
 
@@ -277,9 +302,15 @@ class 模型 {
 		const 零声母 = 数据.零声母;
 		if (零声母 !== null) {
 			const 根 = 数据.根[零声母];
+			const 已用 = new Set(Object.values(数据.声键).map(键号));
+			const 空键 = A区键码.find((键) => !已用.has(键));
 			const 选项 = 根.空间.flatMap((_, i) => {
 				const 位 = 取根键(根, i, 键);
-				return 位 !== null && this.允许键[零声母] & (1 << 位) ? [i] : [];
+				return 位 !== null &&
+					(空键 === undefined || 空键 === 位) &&
+					this.允许键[零声母] & (1 << 位)
+					? [i]
+					: [];
 			});
 			const 选 = 随机.抽样(选项);
 			if (选 === undefined) return;
@@ -434,6 +465,51 @@ class 模型 {
 	}
 }
 
+// 各词长共用同一张表。一个词换码时，只有新旧两组的首选词频可能变化。
+class 词码统计 {
+	private readonly 分组 = new Map<number, Set<number>>();
+	private readonly 词码: Uint32Array;
+	private 选重频数 = 0;
+
+	constructor(
+		private readonly 数据: FeihuaData,
+		private readonly 字码: Uint32Array,
+		零声键: number,
+	) {
+		this.词码 = new Uint32Array(数据.词.length);
+		for (let i = 0; i < 数据.词.length; i++) this.更新(i, 零声键);
+	}
+
+	get 重码率() {
+		return this.选重频数 / this.数据.总词频;
+	}
+
+	private 最高频数(组: Set<number>) {
+		let 最高 = 0;
+		for (const i of 组) 最高 = Math.max(最高, this.数据.词[i].频数);
+		return 最高;
+	}
+
+	更新(i: number, 零声键: number) {
+		const 词 = this.数据.词[i];
+		const 旧 = this.词码[i];
+		const 新 = 拼词码(词, this.字码, 零声键);
+		if (新 === 旧) return;
+		if (旧) {
+			const 组 = this.分组.get(旧);
+			if (!组?.delete(i)) throw Error("词码索引不一致");
+			if (!组.size) this.分组.delete(旧);
+			else this.选重频数 -= Math.min(词.频数, this.最高频数(组));
+		}
+		const 组 = this.分组.get(新);
+		if (组) {
+			this.选重频数 += Math.min(词.频数, this.最高频数(组));
+			组.add(i);
+		} else this.分组.set(新, new Set([i]));
+		this.词码[i] = 新;
+	}
+}
+
 class 搜索状态 {
 	readonly 键: Uint8Array;
 	readonly 部件码: Uint16Array;
@@ -442,10 +518,19 @@ class 搜索状态 {
 	readonly 已选: BigUint64Array;
 	readonly 声母组 = Array.from({ length: 31 }, () => new Set<number>());
 	readonly 分组指标 = this.声母组.map(空编码指标);
-	private readonly 全码剩余 = new Uint32Array(1 << 20);
+	private readonly 词统计: 词码统计;
+	private readonly 首权 = new Float64Array(1 << 20);
+	private readonly 次权 = new Float64Array(1 << 20);
 	private readonly 简码候选 = new Uint32Array(1 << 15);
 	private readonly 简码长度: Uint8Array;
-	指标: 指标 = { ...空编码指标(), 分数: 0, 小组: 0, 小根: 0, 补组: 0 };
+	指标: 指标 = {
+		...空编码指标(),
+		词重码率: 0,
+		分数: 0,
+		小组: 0,
+		小根: 0,
+		补组: 0,
+	};
 
 	constructor(
 		readonly 模型: 模型,
@@ -477,18 +562,25 @@ class 搜索状态 {
 				this.声母组[码 & 31].add(i);
 			}
 		}
+		this.词统计 = new 词码统计(
+			数据,
+			this.字码,
+			数据.零声母 === null ? 0 : this.键[数据.零声母],
+		);
+		this.指标.词重码率 = this.词统计.重码率;
 		for (let 声 = 1; 声 < this.声母组.length; 声++) {
 			const 分组 = this.选简码并评分(声);
 			this.分组指标[声] = 分组;
 			this.指标.重码 += 分组.重码;
+			this.指标.单字指数重码率 += 分组.单字指数重码率;
 			this.指标.均衡码长 += 分组.均衡码长;
 			this.指标.平均码长 += 分组.平均码长;
 		}
 		this.指标.分数 = this.取分数(this.指标);
 	}
 
-	private 取分数(指标: 编码指标) {
-		if (this.模型.选重优先) return 指标.重码;
+	private 取分数(指标: 指标) {
+		if (this.模型.选重优先) return 取混合率(指标);
 		return 指标.均衡码长;
 	}
 
@@ -507,13 +599,24 @@ class 搜索状态 {
 		const 条目 = this.声母组[声];
 		const 指标 = 空编码指标();
 		if (!条目.size) return 指标;
-		const { 字码, 全码剩余, 简码候选, 简码长度, 计数 } = this;
-		const 字频 = this.取权重();
-		for (const i of 条目) 全码剩余[字码[i]] = 计数[字码[i]];
+		const { 字码, 首权, 次权, 简码候选, 简码长度, 计数 } = this;
+		const { 字频, 频序权重 } = this.取权重();
 		// 短前缀先分配。同一长度内，各前缀互不争用条目。
 		for (let 长 = 1; 长 <= 3; 长++) {
 			const 掩码 = (1 << (5 * 长)) - 1;
 			const 可消重 = 长 <= 2;
+			// 给首选分简码只能省下次选的权重，其余条目省下自身权重。
+			if (可消重) {
+				for (const i of 条目) 首权[字码[i]] = 次权[字码[i]] = 0;
+				for (const i of 条目) {
+					const 码 = 字码[i];
+					if (简码长度[i] || 计数[码] < 2) continue;
+					次权[码] = Math.max(次权[码], Math.min(首权[码], 频序权重[i]));
+					首权[码] = Math.max(首权[码], 频序权重[i]);
+				}
+			}
+			const 消重收益 = (i: number) =>
+				可消重 ? Math.min(频序权重[i], 次权[字码[i]]) : 0;
 			const 计分长 = 长 === 1 ? 均衡一级简码码长 : 长;
 			const 前缀表: number[] = [];
 			for (const i of 条目) {
@@ -521,13 +624,13 @@ class 搜索状态 {
 				const 前缀 = 码 & 掩码;
 				if (简码长度[i] || 计数[前缀]) continue;
 				const 收益 = 字频[i] * (码长(码) - 计分长);
-				const 消重 = Number(可消重 && 全码剩余[码] > 1);
+				const 消重 = 消重收益(i);
 				if (收益 === 0 && 消重 === 0) continue;
 				const 旧 = 简码候选[前缀] - 1;
 				if (旧 < 0) 前缀表.push(前缀);
 				else {
 					const 长差 = 收益 - 字频[旧] * (码长(字码[旧]) - 计分长);
-					const 重差 = 消重 - Number(可消重 && 全码剩余[字码[旧]] > 1);
+					const 重差 = 消重 - 消重收益(旧);
 					const 差 = this.模型.选重优先 ? 重差 || 长差 : 长差 || 重差;
 					if (差 < 0 || (差 === 0 && i > 旧)) continue;
 				}
@@ -536,10 +639,10 @@ class 搜索状态 {
 			for (const 前缀 of 前缀表) {
 				const i = 简码候选[前缀] - 1;
 				简码长度[i] = 长;
-				if (可消重) 全码剩余[字码[i]]--;
 				简码候选[前缀] = 0;
 			}
 		}
+		for (const i of 条目) 首权[字码[i]] = -1;
 		for (const i of 条目) {
 			const 码 = 字码[i];
 			const 简长 = 简码长度[i];
@@ -547,7 +650,13 @@ class 搜索状态 {
 			const 实长 = 简长 || 码长(码);
 			指标.均衡码长 += 字频[i] * (简长 === 1 ? 均衡一级简码码长 : 实长);
 			指标.平均码长 += 字频[i] * (简长 === 1 ? 一级简码码长 : 实长);
-			if ((简长 === 0 || 简长 === 3) && 全码剩余[码]-- > 1) 指标.重码++;
+			if (简长 === 0 || 简长 === 3) {
+				if (首权[码] >= 0) {
+					指标.重码++;
+					指标.单字指数重码率 += Math.min(首权[码], 频序权重[i]);
+				}
+				首权[码] = Math.max(首权[码], 频序权重[i]);
+			}
 			简码长度[i] = 0;
 		}
 		return 指标;
@@ -617,7 +726,7 @@ class 搜索状态 {
 	}
 
 	记录(): 记录 {
-		return { ...this.指标, 解: 复制决策(this.解) };
+		return { ...this.指标, 声键: this.模型.数据.声键, 解: 复制决策(this.解) };
 	}
 
 	试算(
@@ -827,11 +936,13 @@ class 搜索状态 {
 			for (const 字 of 模型.部件字[件]) 受影响字.add(字);
 		}
 		const 受影响声 = new Set<number>();
+		const 形键变化: number[] = [];
 		for (const 字 of 受影响字) {
 			if (模型.无理成字叠键(数据.字[字], 解.安排, this.键)) return 回退();
 			const 新 = this.取字码(字);
 			const 旧 = this.字码[字];
 			if (新 === 旧) continue;
+			if ((新 ^ 旧) & (31 << 5)) 形键变化.push(字);
 			写(this.字码, 字, 新);
 			if (旧) {
 				受影响声.add(旧 & 31);
@@ -850,7 +961,8 @@ class 搜索状态 {
 			}
 		}
 		// 零声母换键可能改变同字其他声母分摊的权重。
-		if (零声母 !== null && this.键[零声母] !== 旧零声键) {
+		const 新零声键 = 零声母 === null ? 0 : this.键[零声母];
+		if (新零声键 !== 旧零声键) {
 			for (let 声 = 1; 声 < this.声母组.length; 声++) 受影响声.add(声);
 		}
 		const 新指标: Array<[number, 编码指标]> = [];
@@ -858,15 +970,27 @@ class 搜索状态 {
 			const 旧 = this.分组指标[声];
 			const 新 = this.选简码并评分(声);
 			指标.重码 += 新.重码 - 旧.重码;
+			指标.单字指数重码率 += 新.单字指数重码率 - 旧.单字指数重码率;
 			指标.均衡码长 += 新.均衡码长 - 旧.均衡码长;
 			指标.平均码长 += 新.平均码长 - 旧.平均码长;
 			新指标.push([声, 新]);
 		}
+		const 更新词 = (零声键: number) => {
+			for (const 字 of 形键变化)
+				for (const i of 模型.取形词[字]) this.词统计.更新(i, 零声键);
+			if (新零声键 !== 旧零声键)
+				for (const i of 模型.零声词) this.词统计.更新(i, 零声键);
+		};
+		更新词(新零声键);
+		指标.词重码率 = this.词统计.重码率;
 		指标.分数 = this.取分数(指标);
 		if (接受(指标)) {
 			this.指标 = 指标;
 			for (const [声, 分组] of 新指标) this.分组指标[声] = 分组;
-		} else 回退();
+		} else {
+			回退();
+			更新词(旧零声键);
+		}
 		return 指标;
 	}
 }
@@ -1042,14 +1166,20 @@ function 拆分提议(
 		模型: { 数据 },
 		解,
 	} = 状态;
-	const { 拆分, 拆分优先级 } = 数据.部件[件];
+	const { 拆分, 拆分优先级, 框内拆分 } = 数据.部件[件];
 	const 当前 = 解.拆分[件];
-	const 上限 = 拆分优先级[当前];
-	let 末 = 当前 + 1;
+	const 常规 =
+		当前 === 框内拆分 ? 最优拆分选项(数据.部件[件], 解.选根)[0] : 当前;
+	const 上限 = 拆分优先级[常规];
+	let 末 = 常规 + 1;
 	while (拆分优先级[末] === 上限) 末++;
-	const 起 = 随机.范围(末);
-	for (let i = 0; i < Math.min(32, 末); i++) {
-		const 目标 = (起 + i) % 末;
+	const 追加框 =
+		框内拆分 !== undefined && 框内拆分 >= 末 && 拆分[当前].length === 2;
+	const 数量 = 末 + Number(追加框);
+	const 起 = 随机.范围(数量);
+	for (let i = 0; i < Math.min(32, 数量); i++) {
+		const 序 = (起 + i) % 数量;
+		const 目标 = 序 === 末 && 追加框 ? 框内拆分 : 序;
 		const 分 = 拆分[目标];
 		if (分[位] === 拆分[当前][位]) continue;
 		const 缺失 = 分.filter((h) => 解.选根[h] === 无根);
@@ -1150,15 +1280,45 @@ interface 搜索参数 {
 	截止: number;
 }
 
+// 自由模式每个冷启动线程独立抽样，优先选择各首键字数较均衡的分组。
+// 先让 20 个键各有一个声母，其余五个可任意同键。退火时零声母仍可移动。
+function 抽取声键(数据: FeihuaData, 随机: 随机数) {
+	const 声母 = [...Object.keys(数据.声键), "0"];
+	const 键列 = [...new Set(Object.values(数据.声键))];
+	const 字数 = 声母.map(
+		(声) => 数据.冻结.chars.filter((字) => 字.initials.includes(声)).length,
+	);
+	const 顺序 = 声母.map((_, i) => i);
+	let 最低 = Infinity;
+	let 最佳 = 数据.声键;
+	for (let i = 0; i < 128; i++) {
+		随机.洗牌(顺序);
+		const 合计 = 键列.map(() => 0);
+		const 声键: Record<string, string> = {};
+		for (const [j, 号] of 顺序.entries()) {
+			const 位 = j < 键列.length ? j : 随机.范围(键列.length);
+			合计[位] += 字数[号];
+			if (声母[号] !== "0") 声键[声母[号]] = 键列[位];
+		}
+		const 值 = 合计.reduce((和, n) => 和 + n * n, 0);
+		if (值 < 最低) {
+			最低 = 值;
+			最佳 = 声键;
+		}
+	}
+	return 按声键加载(数据.冻结, 最佳);
+}
+
 async function 搜索(
 	参数: 搜索参数,
 	广播: (记录: 记录) => void,
 	读榜: () => 记录 | undefined,
 ): Promise<记录 | undefined> {
 	const { 数据, 选重优先, 种子, 预算, 开始, 截止 } = 参数;
-	const 模型数据 = new 模型(数据, 选重优先);
-	const 评分倍率 = 选重优先 ? 1 : 1000;
+	const 评分倍率 = 选重优先 ? 10000 : 1000;
 	const 随机 = new 随机数(种子);
+	const 独立布局 = !参数.起点 && 数据.冻结.initial_mode === "free";
+	const 模型数据 = new 模型(独立布局 ? 抽取声键(数据, 随机) : 数据, 选重优先);
 	let 解 = 参数.起点 && 复制决策(参数.起点);
 	for (let 尝试 = 0; !解 && Date.now() < 截止; 尝试++)
 		解 = 模型数据.冷启动(随机, 尝试);
@@ -1196,7 +1356,7 @@ async function 搜索(
 		const 新阶段 = Math.floor(轮次);
 		if (新阶段 !== 阶段) {
 			if (最好) 广播(最好);
-			const 公布 = 读榜();
+			const 公布 = 独立布局 ? undefined : 读榜();
 			if (公布 && (!最好 || 纪录更优(公布, 最好, 选重优先))) 最好 = 公布;
 			if (阶段 >= 0 && 最好) 状态 = new 搜索状态(模型数据, 复制决策(最好.解));
 			阶段 = 新阶段;
@@ -1273,7 +1433,9 @@ async function 并行搜索(参数: 搜索参数, 线程数: number) {
 								(最好 === undefined || 纪录更优(记录, 最好, 参数.选重优先))
 							) {
 								最好 = 记录;
-								for (const 邻 of 线程组) if (邻 !== 线程) 邻.postMessage(记录);
+								if (参数.起点 || 参数.数据.冻结.initial_mode !== "free")
+									for (const 邻 of 线程组)
+										if (邻 !== 线程) 邻.postMessage(记录);
 							}
 							if (类型 === "完成") 完成();
 						});
@@ -1300,7 +1462,7 @@ const 用法 = `用法：bun feihua/solver.ts [选项]
   -t, --threads <N>          搜索线程数（默认可用并行度）
   --seed <uint64>            随机种子（默认 42）
   --init <file>              从当前格式的可行解热启动
-  --unweighted               优先降低选重数，同分时取平均码长较短的解
+  --collision-first          优先降低混合重码率，同分时取均衡码长较短的解（旧别名 --unweighted）
   --b-budget <N>             B 区组数上限（默认 50）
   --b-root-budget <N>        B 区根数上限（默认 150）
   --complement-budget <N>    补集合例外组数上限（默认 30）`;
@@ -1339,6 +1501,7 @@ async function 主程序() {
 			threads: { type: "string", short: "t" },
 			seed: { type: "string" },
 			unweighted: { type: "boolean" },
+			"collision-first": { type: "boolean" },
 			init: { type: "string" },
 			"b-budget": { type: "string" },
 			"b-root-budget": { type: "string" },
@@ -1402,13 +1565,14 @@ async function 主程序() {
 		),
 	};
 	const 载入开始 = Date.now();
-	const 选重优先 = values.unweighted ?? false;
-	const 数据 = loadData(输入);
+	const 选重优先 = values["collision-first"] || values.unweighted || false;
+	let 数据 = loadData(输入);
 	console.log(`载入输入：${((Date.now() - 载入开始) / 1000).toFixed(3)} 秒`);
 	let 起点: FeihuaDecision | undefined;
 	if (values.init) {
 		const 起始 = analyzeSolution(resolve(values.init), 数据);
 		if (!起始.ok) throw Error(`初始解无效：${起始.error}`);
+		数据 = 起始.data;
 		起点 = 起始.analysis.决策;
 	}
 	const 开始 = Date.now();
@@ -1418,6 +1582,8 @@ async function 主程序() {
 	);
 	if (!最好) throw Error("限时内未找到满足 A 区键名字根和三项字根预算约束的解");
 
+	if (数据.冻结.initial_mode === "free")
+		数据 = 按声键加载(数据.冻结, 最好.声键);
 	const 最终状态 = new 搜索状态(new 模型(数据, 选重优先), 最好.解);
 	const 简长 = 最终状态.导出简码();
 	mkdirSync(dirname(输出), { recursive: true });
@@ -1429,6 +1595,8 @@ async function 主程序() {
 		const { analysis } = 结果;
 		if (
 			analysis.重码 !== 最好.重码 ||
+			Math.abs(analysis.单字指数重码率 - 最好.单字指数重码率) > 1e-9 ||
+			Math.abs(analysis.词重码率 - 最好.词重码率) > 1e-9 ||
 			Math.abs(analysis.均衡平均码长 - 最好.均衡码长) > 1e-9 ||
 			Math.abs(analysis.平均码长 - 最好.平均码长) > 1e-9 ||
 			analysis.小集合组数 !== 最好.小组 ||
@@ -1442,7 +1610,7 @@ async function 主程序() {
 		rmSync(临时, { force: true });
 	}
 	console.log(
-		`选重数 ${最好.重码}，均衡平均码长 ${最终状态.指标.均衡码长.toFixed(4)}，平均码长 ${最终状态.指标.平均码长.toFixed(4)}，B ${最好.小组} 组 ${最好.小根} 根，补例外 ${最好.补组}，${线程数} 线程，总耗时 ${((Date.now() - 载入开始) / 1000).toFixed(3)} 秒，解文件 ${输出}`,
+		`混合重码率 ${取混合率(最好).toFixed(8)}（单字指数 ${最好.单字指数重码率.toFixed(8)}，词 ${最好.词重码率.toFixed(8)}），选重数 ${最好.重码}，均衡平均码长 ${最终状态.指标.均衡码长.toFixed(4)}，平均码长 ${最终状态.指标.平均码长.toFixed(4)}，B ${最好.小组} 组 ${最好.小根} 根，补例外 ${最好.补组}，${线程数} 线程，总耗时 ${((Date.now() - 载入开始) / 1000).toFixed(3)} 秒，解文件 ${输出}`,
 	);
 }
 

@@ -51,6 +51,8 @@ import {
 	applyDecisionToMapping,
 	loadData,
 	取扩展首根,
+	取条目权重,
+	键号,
 } from "./score.ts";
 
 const 报告配色 = {
@@ -74,7 +76,7 @@ const 基本拆分配色 = [
 ];
 
 const 用法 =
-	"bun feihua/postprocess.ts --solution <solution.json> [--tree-data output/feihua/input.json] [--inkscape inkscape]\n固定输出至 output/feihua-current/：feihua-beta.json、report.html、report.json、root-chart.svg/png/pdf、component-splits.pdf 及当前解文件";
+	"bun feihua/postprocess.ts --solution <solution.json> [--tree-data output/feihua/input.json] [--inkscape inkscape] [--output-dir <目录>]\n默认输出至 output/feihua-current/：feihua-beta.json、report.html、report.json、root-chart.svg/png/pdf、component-splits.pdf 及当前解文件";
 if (process.argv.slice(2).includes("--help")) {
 	console.log(用法);
 	process.exit(0);
@@ -84,7 +86,7 @@ for (let i = 2; i < process.argv.length; i += 2) {
 	const 名 = process.argv[i];
 	const 值 = process.argv[i + 1];
 	if (
-		!["--solution", "--tree-data", "--inkscape"].includes(名) ||
+		!["--solution", "--tree-data", "--inkscape", "--output-dir"].includes(名) ||
 		值 === undefined ||
 		参数.has(名)
 	)
@@ -93,20 +95,22 @@ for (let i = 2; i < process.argv.length; i += 2) {
 }
 const 输入路径 = resolve(参数.get("--tree-data") ?? "output/feihua/input.json");
 const 快照路径 = resolve(确保存在(参数.get("--solution"), 用法));
-const 输出目录 = resolve("output/feihua-current");
+const 输出目录 = resolve(参数.get("--output-dir") ?? "output/feihua-current");
 const 编码目录 = mkdtempSync(join(tmpdir(), "feihua-postprocess-"));
 process.on("exit", () => rmSync(编码目录, { recursive: true, force: true }));
 const 输入字节 = readFileSync(输入路径);
-const 快照字节 = readFileSync(快照路径);
 // 由独立评分模块 score.ts 核验索引、最少根与一致性约束。
-const 评分数据 = loadData(输入路径);
-const 评分解析 = analyzeSolution(快照路径, 评分数据);
+const 评分解析 = analyzeSolution(快照路径, loadData(输入路径));
 if (!评分解析.ok) throw Error(`快照校验失败：${评分解析.error}`);
-const { analysis } = 评分解析;
+const { analysis, data: 评分数据 } = 评分解析;
 // 从当前方案配置重建展示元数据（字形笔画、分部、词典等），并核对与 input.json 一致。
-const { 展示: 输入 } = 重建飞花输入(评分数据.输入);
+const { 展示: 输入 } = 重建飞花输入(评分数据.冻结);
 const 导出指标 = {
 	重码: analysis.重码,
+	单字重码率: analysis.单字重码率,
+	单字指数重码率: analysis.单字指数重码率,
+	词重码率: analysis.词重码率,
+	混合重码率: analysis.混合重码率,
 	均衡平均码长: analysis.均衡平均码长,
 	平均码长: analysis.平均码长,
 	小集合组数: analysis.小集合组数,
@@ -630,17 +634,20 @@ const characters: Record<string, 演示> = {};
 const 字频表 = new Map<string, number>();
 const 字声频表 = new Map<string, Map<string, number>>();
 const 字声权重表 = new Map<string, Map<string, number>>();
+const { 频序权重 } = 取条目权重(
+	评分数据,
+	评分数据.零声母 === null ? 0 : 键号(取键("声-0")),
+);
+let 字音序号 = 0;
 for (const 条 of 评分数据.输入.chars) {
 	字频表.set(条.char, 条.frequency);
 	const 声频 = 字声频表.get(条.char) ?? new Map<string, number>();
 	const 声权 = 字声权重表.get(条.char) ?? new Map<string, number>();
-	const 总声频 = (条.initial_counts ?? []).reduce((和, 值) => 和 + 值, 0);
 	for (const [i, 声] of 条.initials.entries()) {
 		const 键 = 声 === "0" ? 取键("声-0") : 声;
 		const 频 = 条.initial_counts?.[i] ?? 0;
-		const 占比 = 总声频 > 0 ? 频 / 总声频 : 1 / 条.initials.length;
 		声频.set(键, (声频.get(键) ?? 0) + 频);
-		声权.set(键, (声权.get(键) ?? 0) + 条.frequency * 占比);
+		声权.set(键, (声权.get(键) ?? 0) + 频序权重[字音序号++]);
 	}
 	字声频表.set(条.char, 声频);
 	字声权重表.set(条.char, 声权);
@@ -926,7 +933,7 @@ const 拆分页图 = resolve(编码目录, "component-splits");
 writeFileSync(`${拆分页图}.svg`, 生成基本拆分分页图(报告数据, 部件排序键));
 const 产物: Record<string, string | Buffer> = {
 	"input.json": 输入字节,
-	"solution.json": 快照字节,
+	"solution.json": JSON.stringify(评分解析.solution, null, 2),
 	"short-code.txt": 简码文本,
 	"feihua-beta.json": JSON.stringify(小鱼数据),
 	"report.json": JSON.stringify(报告数据),
@@ -1240,7 +1247,7 @@ function 生成字根图() {
 	文本(
 		边距,
 		114,
-		"B 集合 · 紫色　 /　 A 集合 · 蓝色　 /　 A 区右上 · 绿色键名字根　 /　 顶栏中央 · zh、ch、sh、零声母　 /　 无理字根 · 红色",
+		"B 集合 · 紫色　 /　 A 集合 · 蓝色　 /　 A 区右上 · 绿色键名字根　 /　 顶栏中央 · 声母　 /　 无理字根 · 红色",
 		17,
 		"#617380",
 	);
@@ -1251,12 +1258,8 @@ function 生成字根图() {
 		]),
 	);
 	const 键中标 = new Map<string, string[]>();
-	for (const [声, 标记] of [
-		["z", "zh"],
-		["c", "ch"],
-		["s", "sh"],
-		["0", "零声母"],
-	]) {
+	for (const 声 of [...Object.keys(评分数据.声键), "0"]) {
+		const 标记 = 声 === "0" ? "零声母" : 声;
 		const 键 = 取键(`声-${声}`);
 		键中标.set(键, [...(键中标.get(键) ?? []), 标记]);
 	}
@@ -1285,7 +1288,7 @@ function 生成字根图() {
 				if (!中标) return { 宽度: [] as number[], 总宽: 0 };
 				const 间隔 = 5;
 				const 宽度 = 中标.map((标) =>
-					标 === "零声母" ? 3 * 大小 : 大小 * 1.1,
+					标 === "零声母" ? 3 * 大小 : 大小 * (标.length === 1 ? 0.6 : 1.1),
 				);
 				return {
 					宽度,
@@ -1328,8 +1331,9 @@ function 生成字根图() {
 			}
 			if (中标) {
 				const 间隔 = 5;
-				const { 宽度, 总宽 } = 中标宽(中号);
 				const 左界 = 横 + 42;
+				while (中号 > 8 && 中标宽(中号).总宽 + 6 > 右左 - 左界) 中号--;
+				const { 宽度, 总宽 } = 中标宽(中号);
 				let 左 = 横 + (格宽 - 总宽) / 2;
 				if (左 + 总宽 + 6 > 右左) {
 					左 = 左界 + Math.max(0, (右左 - 左界 - 总宽) / 2);

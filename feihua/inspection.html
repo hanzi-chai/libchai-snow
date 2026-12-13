@@ -74,7 +74,7 @@ code { font: .86em ui-monospace, monospace; }
 	display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
 	gap: clamp(.65rem, 1vw, 1.1rem);
 }
-#rows[data-layout="字根"], #rows[data-layout="危险"] {
+#rows[data-layout="字根"] {
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
 }
 #rows[data-layout="部件"] {
@@ -108,7 +108,15 @@ code { font: .86em ui-monospace, monospace; }
 	background-image: linear-gradient(transparent 49.5%, var(--line) 50%, transparent 50.5%),
 		linear-gradient(90deg, transparent 49.5%, var(--line) 50%, transparent 50.5%);
 }
-#jump-table { max-width: 72rem; overflow-x: auto; }
+#jump-table:not([hidden]) {
+	display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem;
+}
+:where(#jump-table) section { min-width: 0; }
+#jump-table header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .8rem; margin-bottom: .5rem; }
+#jump-table .table-scroll { overflow-x: auto; }
+@media (max-width: 60rem) {
+	#jump-table:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+}
 #jump-table table {
 	width: 100%; border-collapse: collapse; background: var(--surface);
 	font-size: .86rem; line-height: 1.35;
@@ -122,29 +130,50 @@ code { font: .86em ui-monospace, monospace; }
 #jump-table .number { text-align: right; font-variant-numeric: tabular-nums; }
 :where(#jump-table) .glyph { width: 1.65rem; height: 1.65rem; margin-right: .35rem; vertical-align: middle; }
 #jump-table .unlisted { color: var(--muted); font-size: .74rem; white-space: nowrap; }
-#jump-table .examples { width: 100%; min-width: 13rem; overflow-wrap: anywhere; }
+#jump-table .examples { width: 100%; min-width: 7rem; overflow-wrap: anywhere; }
 #jump-table details summary { cursor: pointer; }
-#second-code-b { margin-bottom: .75rem; overflow-x: auto; }
-#second-code-b table { border-collapse: collapse; background: var(--surface); font-size: .84rem; white-space: nowrap; }
-#second-code-b :is(thead, tbody) :is(th, td) {
-	padding: .2rem .65rem; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums;
+#stat-panel { display: grid; gap: .75rem; }
+#stat-panel[hidden] { display: none; }
+#stat-panel h2 { margin-bottom: .2rem; }
+.stat-controls, .stat-summary, .stat-pager:not([hidden]) {
+	display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem;
 }
-#second-code-b th:first-child { text-align: left; }
-#second-code-b thead { background: var(--selected); }
-#second-code-b p { margin-top: .25rem; }
-#second-code-b h2 { margin-top: .9rem; }
-#second-code-b .frequency-list { margin-top: .45rem; }
-.second-code-columns {
-	display: grid; grid-template-columns: minmax(22rem, max-content) repeat(2, minmax(11rem, max-content));
-	align-items: start; gap: 1rem;
+.stat-controls { padding: .75rem; }
+.stat-controls fieldset:not([hidden]) {
+	display: flex; flex-wrap: wrap; gap: .35rem;
+	min-width: 0; padding: 0; margin: 0; border: 0;
 }
-#second-code-b .root-rank table { width: 100%; }
-#second-code-b .root-rank td:nth-child(2) { text-align: left; }
-:where(#second-code-b) .root-rank .glyph { width: 1.4rem; height: 1.4rem; margin-right: .3rem; vertical-align: middle; }
-@media (max-width: 760px) {
-	.second-code-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
-	#second-code-b .root-rank table { width: auto; min-width: 11rem; }
+.stat-controls legend { font-size: .83rem; color: var(--muted); margin-bottom: .25rem; }
+.stat-controls label, .stat-pager button {
+	display: inline-flex; align-items: center; gap: .35rem; cursor: pointer;
+	background: var(--surface); border: 1px solid var(--line);
+	border-radius: .4rem; padding: .32rem .6rem; font-size: .9rem;
 }
+.stat-controls input { margin: 0; accent-color: var(--accent); }
+.stat-controls label:has(:checked) {
+	border-color: var(--accent); color: #0b514a; background: var(--selected);
+}
+.stat-summary { justify-content: space-between; font-variant-numeric: tabular-nums; }
+.stat-pager { gap: .5rem; }
+.stat-pager button:disabled { cursor: default; }
+.stat-scroll { overflow-x: auto; }
+#stat-panel table {
+	width: 100%; border-collapse: collapse; font-size: .88rem; white-space: nowrap;
+	font-variant-numeric: tabular-nums; text-align: right;
+}
+#stat-panel :is(th, td) { padding: .38rem .65rem; border-bottom: 1px solid var(--line); }
+#stat-panel thead { background: var(--selected); }
+#stat-panel tbody tr:hover { background: #f6faf9; }
+#stat-panel tbody th { color: var(--muted); font-weight: 400; }
+#stat-panel .part { text-align: left; }
+:where(#stat-panel) .part .glyph { width: 1.7rem; height: 1.7rem; margin-right: .35rem; vertical-align: middle; }
+#stat-panel .share { min-width: 7rem; }
+:where(#stat-panel) .share span {
+	display: block; padding: .15rem .3rem;
+	background: linear-gradient(to right, #dcefe9 var(--ratio), transparent var(--ratio));
+}
+#stat-panel .examples { width: 100%; min-width: 12rem; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+#stat-panel details summary { cursor: pointer; color: var(--accent); }
 .figure-list, .chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .figure-list figure { display: grid; justify-items: center; gap: .25rem; }
 .figure-list figcaption { font-size: .8rem; color: var(--muted); text-align: center; }
@@ -208,6 +237,12 @@ code { font: .86em ui-monospace, monospace; }
 .candidate-ref { color: var(--accent); font-weight: 650; }
 .split { display: flex; align-items: baseline; gap: .4rem; flex-wrap: wrap; }
 .split .chip { font-size: .84rem; }
+#rows[data-layout="扩展拆分"] { align-items: start; }
+.head-choice { display: flex; align-items: flex-start; gap: .8rem; padding: .75rem .9rem; }
+.head-choice + .head-choice { border-top: 1px solid var(--line); }
+.head-choice > div { min-width: 0; }
+.head-choice .choices li { padding: .35rem 0 0; }
+.head-choice .muted { margin-bottom: .3rem; }
 #rows[data-layout="扩展拆分"] .chip { align-items: center; }
 #rows[data-layout="扩展拆分"] .chip .glyph { width: 1.5rem; height: 1.5rem; }
 #rows[data-layout="扩展拆分"] summary { cursor: pointer; }
@@ -255,9 +290,8 @@ code { font: .86em ui-monospace, monospace; }
 		<a class="mode" href="#extended-splits" data-mode="扩展拆分">部件-扩展拆分</a>
 		<a class="mode" href="#compounds" data-mode="复合体">复合体</a>
 		<a class="mode" href="#roots" data-mode="字根">字根与决策空间</a>
-		<a class="mode" href="#excluded" data-mode="危险">剔除备选</a>
-		<a class="mode" href="#jump-impact" data-mode="跳取">跳取其他影响</a>
-		<a class="mode" href="#second-code" data-mode="第二码">第二码 B 区统计</a>
+		<a class="mode" href="#jump-impact" data-mode="跳取">跳取影响</a>
+		<a class="mode" href="#statistics" data-mode="统计">统计</a>
 		<a class="mode" href="#config" data-mode="配置">字形配置与效果</a>
 	</nav>
 	<input id="query" type="search" aria-label="搜索当前分类" placeholder="搜索汉字、字形 ID、字根或笔顺（12345）">
@@ -295,10 +329,14 @@ code { font: .86em ui-monospace, monospace; }
 				<option>核心</option><option>准核心</option><option>动态候选</option><option>其他</option>
 			</select>
 		</label>
+		<label>手动禁用
+			<select name="禁用">
+				<option value="">不限</option><option value="是">已禁用</option><option value="否">未禁用</option>
+			</select>
+		</label>
 		<label class="position-filter"><input type="checkbox" name="子图位置">仅子图位置不同</label>
 		<button type="button" id="reset-root-filters">清除筛选</button>
 	</form>
-	<label id="excluded-filter" hidden>剔除原因 <select id="excluded-reason"><option value="">不限</option><option>手动</option><option>分部变化</option></select></label>
 	<label id="head-filter" hidden>首根类别 <select id="head-kind"><option value="">不限</option><option>扩展字根</option><option>minimal 成字部件</option></select></label>
 	<label id="jump-filter" hidden>候选类别 <select id="jump-kind"><option value="">不限</option><option>部件</option><option>复合体</option></select></label>
 	<div id="extra-actions" hidden>
@@ -308,54 +346,52 @@ code { font: .86em ui-monospace, monospace; }
 	</div>
 </div>
 <main class="workspace">
-	<section id="second-code-b" aria-label="第二码 B 区统计" hidden>
-		<table aria-label="第二码必在 B 区">
-			<thead><tr><th scope="col">范围</th><th scope="col">必在 B 区 / 总数</th><th scope="col">比例</th><th scope="col">较键位比例（百分点）</th></tr></thead>
-			<tbody id="second-code-b-rows"></tbody>
-		</table>
-		<p class="muted">第二码为声母后的首个形码。知乎字频按原始词典的声母频数比例分配，零声母单独计入。</p>
-		<p class="muted">本页给出保守下界。可能整字直取补集合的字形，以及具有扩展根候选的部件字，均不计入。排行采用仅启用必选 B 区根时的代表根，每个命中的字—声母组合计一次。</p>
-		<div class="second-code-columns">
-			<section>
-				<h2>频率前 600 中第二码必在 B 区的组合</h2>
-				<p id="second-code-count" class="muted" aria-live="polite"></p>
-				<table class="frequency-list" aria-label="高频字—声母明细">
-					<thead><tr><th scope="col">频序</th><th scope="col">字</th><th scope="col">声母</th><th scope="col">组合频数</th><th scope="col">形码来源</th></tr></thead>
-					<tbody id="second-code-detail"></tbody>
-				</table>
-			</section>
-			<section class="root-rank">
-				<h2 id="high-root-heading">前 600 字根排行</h2>
-				<p id="high-root-count" class="muted"></p>
-				<table class="frequency-list" aria-labelledby="high-root-heading">
-					<thead><tr><th scope="col">名次</th><th scope="col">字根</th><th scope="col">次数</th></tr></thead>
-					<tbody id="high-root-rank"></tbody>
-				</table>
-			</section>
-			<section class="root-rank">
-				<h2 id="all-root-heading">全量字根排行</h2>
-				<p id="all-root-count" class="muted"></p>
-				<table class="frequency-list" aria-labelledby="all-root-heading">
-					<thead><tr><th scope="col">名次</th><th scope="col">字根</th><th scope="col">次数</th></tr></thead>
-					<tbody id="all-root-rank"></tbody>
-				</table>
-			</section>
+	<section id="stat-panel" aria-label="统计" hidden>
+		<div>
+			<h2>初始拆分的边际分布</h2>
+			<p class="muted">B 区仅含必选根。部件按基本拆分取根，单根成字重复取两次。复合体沿用冻结的正根与余根。停用扩展拆分、键名、无理字根和可选根。</p>
+		</div>
+		<form id="stat-controls" class="card stat-controls">
+			<fieldset>
+				<legend>字音范围</legend>
+				<label><input type="radio" name="scope" value="all" checked>全部</label>
+				<label><input type="radio" name="scope" value="620">前 620 字音</label>
+			</fieldset>
+			<fieldset>
+				<legend>码位（可多选）</legend>
+				<label><input type="checkbox" name="position" value="0">1 声母</label>
+				<label><input type="checkbox" name="position" value="1" checked>2 首根</label>
+				<label><input type="checkbox" name="position" value="2">3 次根</label>
+				<label><input type="checkbox" name="position" value="3">4 第三根</label>
+			</fieldset>
+			<fieldset id="stat-second" hidden>
+				<legend>码位 2 的落键范围</legend>
+				<label><input type="radio" name="second" value="" checked>全部</label>
+				<label><input type="radio" name="second" value="小集合">必在小集合</label>
+				<label><input type="radio" name="second" value="补集合">必在补集合</label>
+			</fieldset>
+		</form>
+		<p class="muted">每个字与声母的组合计一条。按北语字频乘以词典声母占比排序，先选字音，再筛选码位 2。零声母单列，缺位记为「空」。条目占比以筛选后的总条目数为分母，搜索只筛选显示的分组。</p>
+		<div class="stat-summary">
+			<p id="stat-summary" aria-live="polite"></p>
+			<div class="stat-pager" id="stat-pager" hidden>
+				<button type="button" id="stat-prev">上一页</button>
+				<span class="muted" id="stat-page"></span>
+				<button type="button" id="stat-next">下一页</button>
+			</div>
+		</div>
+		<div class="card stat-scroll">
+			<table aria-label="初始拆分边际分布">
+				<thead id="stat-head"></thead>
+				<tbody id="stat-rows"></tbody>
+			</table>
 		</div>
 	</section>
 	<div id="shape-panel">
 		<p id="jump-summary" class="muted" hidden></p>
 		<p id="count" aria-live="polite"></p>
 		<div id="rows"></div>
-		<div id="jump-table" hidden>
-			<table aria-label="跳取其他影响">
-				<thead><tr>
-					<th scope="col">字根 / ID</th><th scope="col">类别</th>
-					<th scope="col" class="number">减少</th><th scope="col" class="number">完整</th><th scope="col" class="number">前缀</th>
-					<th scope="col" class="number">正根</th><th scope="col" class="number">性价比</th><th scope="col">例字</th>
-				</tr></thead>
-				<tbody id="jump-rows"></tbody>
-			</table>
-		</div>
+		<div id="jump-table" hidden></div>
 		<div id="more" aria-hidden="true"></div>
 	</div>
 	<div id="data-panel" hidden>
@@ -395,7 +431,7 @@ const 单元简称 = new Map([["左右对称", "对称"], ["平行笔画", "平�
 const 每批 = 40;
 const 取 = (id) => document.getElementById(id);
 const 查询 = 取("query"), 列表 = 取("rows");
-const 跳取表 = 取("jump-table"), 跳取行组 = 取("jump-rows");
+const 跳取表 = 取("jump-table");
 const 筛选表 = 取("root-filters");
 const 配置面板 = 取("data-panel");
 const 配置分区 = Array.from(配置面板.querySelectorAll("[data-section]"), (区) => ({
@@ -416,8 +452,8 @@ const 笔序 = (序列) => `第 ${序列.join("、")} 笔`;
 const 标签 = (值) => `<span class="chip">${转义(值)}</span>`;
 const 可写 = !!document.querySelector('meta[name="extra-editor"]');
 const 待保存 = new Map();
-const 可禁用 = new Set(数据.字根.filter(项 => 项.备选 && /^字形-f[0-9a-f]{4}$/.test(项.名称)).map(项 => 项.名称.slice(3)));
-const 可恢复 = new Set(数据.危险.filter(项 => 项.原因 === "手动").map(项 => 项.字根.slice(3)));
+const 可禁用 = new Set(数据.字根.filter(项 => 项.备选 && !项.禁用 && /^字形-f[0-9a-f]{4}$/.test(项.名称)).map(项 => 项.名称.slice(3)));
+const 可恢复 = new Set(数据.字根.filter(项 => 项.禁用).map(项 => 项.名称.slice(3)));
 let 保存中 = false;
 function 可编辑(id, 禁用) { return (禁用 ? 可禁用 : 可恢复).has(id); }
 if (可写) {
@@ -476,6 +512,7 @@ const 根选项 = new Map(数据.字根.map((项) => {
 }));
 
 function 符合筛选(项, 条件) {
+	if (条件.禁用 && (条件.禁用 === "是") !== !!项.禁用) return false;
 	const { 直落, 完整键域, 归并 } = 根选项.get(项.名称);
 	const { 落键, 覆盖, 键位, 归并: 归并要求, 类别 } = 条件;
 	const 覆盖符合 = 覆盖 === "无" ? 直落.size === 0
@@ -527,7 +564,7 @@ function 首根标题(项) {
 	return `${字} / ${id}`;
 }
 
-function 扩展拆分卡片(项) {
+function 首根取法(项) {
 	const 件 = 部件索引.get(项.id);
 	const 音 = 数据.首根读音[项.首根];
 	const 图 = 字图(项.id, { 大图: true, 单元: [{ strokes: 项.笔画 }], 淡化: true });
@@ -542,11 +579,20 @@ function 扩展拆分卡片(项) {
 	const 余拆 = `<ol class="choices">${各拆}</ol>`;
 	const 余拆区 = 项.余拆.length > 1
 		? `<details><summary>余笔拆分（${项.余拆.length} 种）</summary>${余拆}</details>`
-		: `<h3>余笔拆分</h3>${余拆}`;
-	return `<article class="card"><header class="card-head">${图}<div><h2>${转义(字形标题(项.id))}</h2>
+		: `<h3 class="muted">余笔拆分</h3>${余拆}`;
+	return `<section class="head-choice">${图}<div>
 		<p>${首根类别(项)} · <strong>${转义(首根标题(项))}</strong></p>
-		<p class="muted">${笔序(项.笔画)}${音 ? ` · ${转义(音.拼音)} → ${转义(音.键)}` : ""}</p></div></header>
-		<div class="card-body">${余拆区}</div></article>`;
+		<p class="muted">${笔序(项.笔画)}${音 ? ` · ${转义(音.拼音)} → ${转义(音.键)}` : ""}</p>
+		${音?.需停用 ? `<p class="muted">仅在可选字根 ${转义(字形标题(Number.parseInt(音.需停用, 16)))} 未启用时可取</p>` : ""}
+		${余拆区}</div></section>`;
+}
+
+function 扩展拆分卡片({ id, 取法 }) {
+	return `<article class="card">
+		<header class="card-head"><h2>${转义(字形标题(id))}</h2>
+			<span class="muted">${取法.length} 种首根取法</span></header>
+		${取法.map(首根取法).join("")}
+	</article>`;
 }
 
 function 部件详情(项) {
@@ -554,7 +600,8 @@ function 部件详情(项) {
 		字图(项.id, { 单元: [{ strokes: 组.笔画 }], 淡化: true }) +
 		'<div><div><code class="candidate-ref">#' + 序 + '</code> ' +
 		组.字根.map((名) => 转义(根标签(名))).join(" / ") + '</div><span class="muted">' + 笔序(组.笔画) + '</span></div></li>').join("");
-	const 拆分 = 项.拆分.map((组) => '<li class="split"><span class="muted">' + 组.length + ' 根</span>' +
+	const 拆分 = 项.拆分.map((组, i) => '<li class="split"><span class="muted">' + 组.length + ' 根</span>' +
+		(i === 项.框内拆分 ? '<span class="chip" title="最少为两根时，与当前可行的大根优先拆法并列">框内成根</span>' : '') +
 		组.map((序) => '<span class="chip"><code class="candidate-ref">#' + 序 + '</code> ' +
 			项.候选[序].字根.map((名) => 转义(根标签(名))).join(" / ") + '</span>').join("") + '</li>').join("");
 	return '<section><h3>字根候选 <span>' + 项.候选.length +
@@ -580,6 +627,7 @@ function 内容(项) {
 			${项.余部.map(预览).join("")}</div><h4>余根</h4>${余根}</div></section></div>`;
 	}
 	if (模式 === "字根") {
+		if (项.禁用) return '<p class="muted">已手动禁用</p>';
 		const 来源 = 项.来源?.map(预览).join("");
 		return '<dl class="facts">' +
 			`<div><dt>落键</dt><dd class="chips">${落键标签(项)}</dd></div>` +
@@ -587,14 +635,10 @@ function 内容(项) {
 			(筛选表.elements.子图位置.checked ? `<div><dt>子图位置对照</dt><dd class="figure-list">${数据.子图位置差异[项.名称].map(归并图).join("")}</dd></div>` : "") +
 			(项.来源 ? `<div><dt>来源部件</dt><dd class="figure-list">${来源 || "无来源部件记录"}</dd></div>` : "") + '</dl>';
 	}
-	if (项.原因 === "手动") return '<dl class="facts"><div><dt>剔除原因</dt><dd>手动</dd></div></dl>';
-	return `<dl class="facts"><div><dt>剔除原因</dt><dd>${转义(项.原因)}</dd></div><div><dt>受影响的复合体（${项.影响.length}）</dt>
-		<dd class="figure-list">${项.影响.map(预览).join("")}</dd></div></dl>`;
 }
 
 function 跳取行(项) {
 	const 例字 = 项.例字.map(({ 字 }) => 字);
-	const 完整 = 项.例字.filter(({ 完整 }) => 完整).length;
 	const 性价比 = 项.性价比 === null ? "—" : 项.性价比.toFixed(2);
 	const 短例 = 转义(例字.slice(0, 8).join("、"));
 	const 例字栏 = 例字.length > 8
@@ -602,24 +646,50 @@ function 跳取行(项) {
 	const 收录状态 = 项.已收录 ? "" : ' <small class="unlisted">未收录</small>';
 	return `<tr><th scope="row" title="${转义(项.字根)}">${字图(项.id)}${转义(字形标题(项.id))}</th>
 		<td class="kind">${转义(项.类别)}${收录状态}</td><td class="number"><strong>${项.减少}</strong></td>
-		<td class="number">${完整}</td><td class="number">${项.减少 - 完整}</td><td class="number">${项.正根字数}</td>
+		<td class="number">${项.正根字数}</td>
 		<td class="number">${性价比}</td><td class="examples">${例字栏}</td></tr>`;
+}
+
+function 绘制跳取() {
+	查询.placeholder = "搜索字形 ID、字根或例字";
+	const 词 = 查询.value.trim().toLowerCase().replace(/^字形-/, "");
+	const 类别 = 取("jump-kind").value;
+	const { 字数, 必在B区 } = 数据.跳取基线;
+	取("jump-summary").textContent = `基线只用 ${必在B区} 个必在 B 区的根。保持分部不变，试算将复合余部的第一部整件取入后能减少多少字的跳取。两栏各按减少字数排序，部件的性价比为减少字数除以正根字数。`;
+	跳取表.innerHTML = Object.entries(数据.跳取).map(([类型, 候选]) => {
+		const 匹配 = 候选.filter(项 => (!类别 || 项.类别 === 类别) &&
+			(!词 || 项.字根.includes(词) || 项.同形.some(id => 字形标题(id).includes(词)) ||
+				项.例字.some(例 => 例.字 === 词 || 五位ID(例.字形).includes(词))));
+		const 数量 = 匹配.length === 候选.length ? 候选.length : `${匹配.length} / ${候选.length}`;
+		return `<section>
+			<header><h2>${类型}</h2><p class="muted">基线 ${字数[类型].toLocaleString("zh-CN")} 字 · ${数量} 个候选</p></header>
+			<div class="table-scroll"><table aria-label="${类型}">
+				<thead><tr>
+					<th scope="col">字根 / ID</th><th scope="col">类别</th>
+					<th scope="col" class="number">减少</th><th scope="col" class="number">正根</th>
+					<th scope="col" class="number">性价比</th><th scope="col">例字</th>
+				</tr></thead>
+				<tbody>${匹配.map(跳取行).join("") || '<tr><td colspan="6">没有匹配结果。</td></tr>'}</tbody>
+			</table></div>
+		</section>`;
+	}).join("");
+	window.scrollTo(0, 0);
 }
 
 function 卡片(项) {
 	if (模式 === "部件") return 部件卡片(项);
 	if (模式 === "扩展拆分") return 扩展拆分卡片(项);
-	const 根名 = 项.名称 ?? 项.字根;
+	const 根名 = 项.名称;
 	const 标题 = 根名 ? 根标题(根名) : 字形标题(项.id);
 	const 图 = 根名 ? 根图(根名, true) : 字图(项.id, { 大图: true, 单元: 项.单元 });
 	const 类别 = 模式 === "字根" ? 根类别(项) : "";
 	const id = 根名?.slice(3);
-	const 禁用 = 模式 === "字根";
-	const 编辑 = (禁用 || 模式 === "危险") && 可编辑(id, 禁用)
+	const 禁用 = !项.禁用;
+	const 编辑 = 模式 === "字根" && 可编辑(id, 禁用)
 		? `<button type="button" data-extra="${id}" aria-pressed="${待保存.has(id)}">${待保存.has(id) ? "撤销" : ""}${禁用 ? "禁用" : "恢复"}</button>` : "";
 	return `<article class="card">
 		<header class="card-head">${图}<h2>${转义(标题)}</h2>${类别 ? `<div class="root-actions">${编辑}<span class="chip root-category">${转义(类别)}</span></div>` : ""}</header>
-		<div class="card-body">${内容(项)}${禁用 ? "" : 编辑}</div>
+		<div class="card-body">${内容(项)}</div>
 	</article>`;
 }
 
@@ -632,7 +702,7 @@ const 观察 = new IntersectionObserver(([记录]) => {
 	const 编辑 = 事件.target.closest("button[data-extra]");
 	if (编辑) {
 		if (保存中) return;
-		const id = 编辑.dataset.extra, 禁用 = 模式 === "字根";
+		const id = 编辑.dataset.extra, 禁用 = 可禁用.has(id);
 		if (待保存.has(id)) 待保存.delete(id); else 待保存.set(id, 禁用);
 		编辑.textContent = (待保存.has(id) ? "撤销" : "") + (禁用 ? "禁用" : "恢复");
 		编辑.setAttribute("aria-pressed", String(待保存.has(id)));
@@ -652,15 +722,13 @@ const 观察 = new IntersectionObserver(([记录]) => {
 function 加载() {
 	观察.unobserve(加载点);
 	const 批次 = 结果.slice(已展示, 已展示 + 每批);
-	const 跳取模式 = 模式 === "跳取";
-	const 容器 = 跳取模式 ? 跳取行组 : 列表;
-	容器.insertAdjacentHTML("beforeend", 批次.map(跳取模式 ? 跳取行 : 卡片).join(""));
+	列表.insertAdjacentHTML("beforeend", 批次.map(卡片).join(""));
 	已展示 += 批次.length;
 	if (已展示 < 结果.length) 观察.observe(加载点);
 }
 
 function 编辑状态() {
-	取("extra-actions").hidden = 模式 !== "字根" && 模式 !== "危险";
+	取("extra-actions").hidden = 模式 !== "字根";
 	取("save-extra").disabled = 取("discard-extra").disabled = 保存中 || !待保存.size;
 	取("save-extra").textContent = 可写 ? "保存到 extra.yaml" : "前往本地编辑页保存";
 	取("extra-status").textContent = 保存中 ? "正在保存并重新生成报告…" : 待保存.size
@@ -684,64 +752,107 @@ function 编辑状态() {
 		保存中 = false; 编辑状态(); 取("extra-status").textContent = 错误.message;
 	}
 };
-取("excluded-reason").onchange = () => 绘制();
 取("jump-kind").onchange = () => 绘制();
 取("head-kind").onchange = () => 绘制();
 
-function 绘制第二码() {
-	const { 全部, 高频, 高频B区, 字根排行, 键位 } = 数据.第二码B区;
-	const 原生比例 = 100 * 键位.B区 / 键位.总数;
-	取("second-code-b-rows").innerHTML = [["全部字—声母", 全部], ["频率前 600", 高频], ["键位原生比例", 键位]]
-		.map(([名称, { B区, 总数 }]) => {
-			const 比例 = 100 * B区 / 总数;
-			const 差 = 比例 - 原生比例;
-			const 偏差 = 名称 === "键位原生比例" ? "—" : `${差 > 0 ? "+" : ""}${差.toFixed(2)}`;
-			return `<tr><th scope="row">${名称}</th><td>${B区.toLocaleString("zh-CN")} / ${总数.toLocaleString("zh-CN")}</td><td>${比例.toFixed(2)}%</td><td>${偏差}</td></tr>`;
-		}).join("");
-	查询.placeholder = "搜索汉字、字形 ID 或声母";
-	const 词 = 查询.value.trim().toLowerCase().replace(/^字形-/, "");
-	const 匹配 = 高频B区.filter(({ 字, 声母, 字形 }) =>
-		字.includes(词) || 字形.includes(词) || 声母 === 词 || (声母 === "0" && 词 === "零声母"));
-	const 字数 = new Set(高频B区.map((项) => 项.字)).size;
-	取("second-code-count").textContent = `${匹配.length} / ${高频B区.length} 个组合 · 全部涉及 ${字数} 个汉字`;
-	取("second-code-detail").innerHTML = 匹配.map(({ 频序, 字, 字形, 声母, 频数, 来源 }) =>
-		`<tr><th scope="row">${频序}</th><td title="字形-${转义(字形)}">${转义(字)}</td>
-		<td>${转义(声母 === "0" ? "零声母" : 声母)}</td>
-		<td>${频数.toLocaleString("zh-CN", {maximumFractionDigits: 2})}</td><td>${转义(来源)}</td></tr>`
-	).join("") || '<tr><td colspan="5">没有匹配结果。</td></tr>';
-	for (const [前缀, 项] of [["high", 字根排行.高频], ["all", 字根排行.全部]]) {
-		const 次数 = 项.reduce((和, 根) => 和 + 根.次数, 0);
-		取(`${前缀}-root-count`).textContent = `${项.length} 根 · ${次数.toLocaleString("zh-CN")} 次`;
-		取(`${前缀}-root-rank`).innerHTML = 项.map(({ 字根, 次数 }, i) =>
-			`<tr><th scope="row">${i + 1}</th><td>${根图(字根)}${转义(根标题(字根))}</td><td>${次数.toLocaleString("zh-CN")}</td></tr>`
-		).join("") || '<tr><td colspan="3">没有可计数的字根。</td></tr>';
+const 统计选项 = 取("stat-controls");
+const 码位名 = ["1 声母", "2 首根", "3 次根", "4 第三根"];
+const 每页组数 = 100;
+
+function 统计边际分布(字音表, 码位) {
+	const 分组 = new Map();
+	for (const { 字, 字形, 形码, 声母 } of 字音表) {
+		const 组合 = 码位.map((位) => 位 === 0 ? 声母 : 形码[位 - 1] ?? null);
+		const 键 = JSON.stringify(组合);
+		if (!分组.has(键)) 分组.set(键, { 组合, 条目: 0, 例字: new Map() });
+		const 组 = 分组.get(键);
+		组.条目++;
+		组.例字.set(字, 字形);
 	}
+	return { 分组: [...分组.values()], 总条目: 字音表.length };
 }
+
+function 码位标题(值, 位) {
+	if (值 === null) return "空";
+	if (位 === 0) return 值 === "0" ? "零声母" : 值;
+	return 根标题(值);
+}
+
+function 绘制统计() {
+	查询.placeholder = "筛选例字、字形 ID、声母或所选字根";
+	const 词 = 查询.value.trim().toLowerCase().replace(/^字形-/, "");
+	const 选项 = new FormData(统计选项);
+	const 码位 = 选项.getAll("position").map(Number);
+	取("stat-second").hidden = 码位.includes(1);
+	const 键域 = 码位.includes(1) ? "" : 选项.get("second");
+	const 范围 = 选项.get("scope") === "620" ? 数据.初始拆分表.slice(0, 620) : 数据.初始拆分表;
+	const 字音表 = 键域 ? 范围.filter((项) => 项.首根键域 === 键域) : 范围;
+	const { 分组, 总条目 } = 统计边际分布(字音表, 码位);
+	分组.sort((甲, 乙) => 乙.条目 - 甲.条目);
+	const 匹配 = 词 ? 分组.filter(({ 组合, 例字 }) =>
+		例字.has(词) || [...例字.values()].some((id) => id.includes(词)) ||
+		组合.some((值, i) => 值 === 词 || 码位标题(值, 码位[i]).includes(词))) : 分组;
+	const 标题 = 码位.map((位) => `<th scope="col" class="part">${码位名[位]}</th>`).join("");
+	取("stat-head").innerHTML = `<tr><th scope="col">名次</th>${标题 || '<th scope="col">合计</th>'}
+		<th scope="col">条目数</th><th scope="col">条目占比</th>
+		<th scope="col" class="examples">例字</th></tr>`;
+	取("stat-summary").textContent = `${总条目} 条 · ${词 ? `${匹配.length} / ` : ""}${分组.length} 组`;
+	function 画组({ 组合, 条目, 例字 }) {
+		const 比例 = 100 * 条目 / 总条目;
+		const 宽度 = 100 * 条目 / 分组[0].条目;
+		const 单元格 = 组合.map((值, i) => {
+			const 图 = 码位[i] && 值?.startsWith("字形-") ? 根图(值) : "";
+			return `<td class="part">${图}${转义(码位标题(值, 码位[i]))}</td>`;
+		}).join("");
+		const 字 = [...例字.keys()];
+		const 样例 = 字.length <= 18 ? 转义(字.join("")) :
+			`<details><summary>${转义(字.slice(0, 18).join(""))}…</summary>${转义(字.slice(18).join(""))}</details>`;
+		return `${单元格 || "<td>全部</td>"}<td>${条目}</td>
+			<td class="share"><span style="--ratio:${宽度}%" title="${比例}%">${比例.toFixed(4)}%</span></td>
+			<td class="examples">${样例}</td>`;
+	}
+	const 页数 = Math.max(1, Math.ceil(匹配.length / 每页组数));
+	取("stat-pager").hidden = 页数 <= 1;
+	function 翻页(页) {
+		取("stat-page").textContent = `${页 + 1} / ${页数}`;
+		取("stat-prev").disabled = 页 === 0;
+		取("stat-next").disabled = 页 + 1 >= 页数;
+		取("stat-prev").onclick = () => 翻页(页 - 1);
+		取("stat-next").onclick = () => 翻页(页 + 1);
+		const 起点 = 页 * 每页组数;
+		取("stat-rows").innerHTML = 匹配.slice(起点, 起点 + 每页组数)
+			.map((组, i) => `<tr><th scope="row">${词 ? 分组.indexOf(组) + 1 : 起点 + i + 1}</th>${画组(组)}</tr>`)
+			.join("") || `<tr><td class="empty" colspan="${4 + Math.max(1, 码位.length)}">没有匹配结果。</td></tr>`;
+	}
+	翻页(0);
+}
+统计选项.onchange = 绘制统计;
 
 function 绘制() {
 	编辑状态();
-	取("excluded-filter").hidden = 模式 !== "危险";
 	取("head-filter").hidden = 模式 !== "扩展拆分";
 	const 跳取模式 = 模式 === "跳取";
 	取("jump-filter").hidden = !跳取模式;
 	取("jump-summary").hidden = !跳取模式;
-	取("second-code-b").hidden = 模式 !== "第二码";
+	取("stat-panel").hidden = 模式 !== "统计";
 	跳取表.hidden = !跳取模式;
 	列表.hidden = 跳取模式;
-	if (跳取模式) {
-		const { 字数, 必在B区 } = 数据.跳取基线;
-		取("jump-summary").textContent = `基线只用 ${必在B区} 个必在 B 区的根，${字数.toLocaleString("zh-CN")} 字属于「跳取其他」。按冻结分部试算完整取复合余部的第一部，按减少字数排序。部件的性价比为减少字数除以正根字数。`;
-	}
+	取("count").hidden = 跳取模式;
 	筛选表.hidden = 模式 !== "字根";
 	配置面板.hidden = 模式 !== "配置";
-	取("shape-panel").hidden = 模式 === "配置" || 模式 === "第二码";
+	取("shape-panel").hidden = 模式 === "配置" || 模式 === "统计";
 	for (const 项 of 选项) {
 		if (项.dataset.mode === 模式) 项.setAttribute("aria-current", "page");
 		else 项.removeAttribute("aria-current");
 	}
-	if (模式 === "第二码") {
+	if (跳取模式) {
 		观察.unobserve(加载点);
-		绘制第二码();
+		绘制跳取();
+		return;
+	}
+	if (模式 === "统计") {
+		观察.unobserve(加载点);
+		绘制统计();
 		return;
 	}
 	if (模式 === "配置") {
@@ -758,7 +869,7 @@ function 绘制() {
 	const 支持笔顺 = 模式 === "部件" || 模式 === "字根";
 	查询.placeholder = 支持笔顺
 		? "搜索汉字、字形 ID、字根或笔顺（12345）"
-		: 模式 === "扩展拆分" ? "搜索部件、首根或字形 ID" : 模式 === "跳取" ? "搜索字形 ID、字根或例字" : "搜索汉字、字形 ID 或字根";
+		: 模式 === "扩展拆分" ? "搜索部件、首根或字形 ID" : "搜索汉字、字形 ID 或字根";
 	const 条件 = 模式 === "字根" ? Object.fromEntries(new FormData(筛选表)) : null;
 	取("reset-root-filters").disabled = !条件 || !Object.values(条件).some(Boolean);
 	const 词 = 查询.value.trim().toLowerCase();
@@ -772,8 +883,6 @@ function 绘制() {
 			return (!类别 || 类别 === 首根类别(项)) &&
 				(字形标题(项.id).includes(关键词) || 首根标题(项).includes(关键词) || 项.首根.includes(关键词));
 		}
-		if (模式 === "危险" && 取("excluded-reason").value && 项.原因 !== 取("excluded-reason").value) return false;
-		if (模式 === "跳取" && 取("jump-kind").value && 项.类别 !== 取("jump-kind").value) return false;
 		if (条件 && !符合筛选(项, 条件)) return false;
 		if (笔顺查询) return 项.笔顺.startsWith(词) || 项.名称 === `字形-${词}`;
 		const id = 项.id;
@@ -781,20 +890,23 @@ function 绘制() {
 			(id !== undefined && (根键(id).includes(词) || 匹配字形.has(id))) ||
 			匹配根名.has(项.名称) || 匹配根名.has(项.字根);
 	});
-	取("count").textContent = 结果.length === 数据[模式].length
-		? `${结果.length.toLocaleString("zh-CN")} 项`
-		: `${结果.length.toLocaleString("zh-CN")} / ${数据[模式].length.toLocaleString("zh-CN")} 项`;
 	if (模式 === "扩展拆分") {
-		const 部件数 = new Set(结果.map((项) => 项.id)).size;
-		const 拆分数 = 结果.reduce((和, 项) => 和 + 项.余拆.length, 0);
-		取("count").textContent = `${部件数} 个部件 · ${结果.length} 种首根取法 · ${拆分数} 种扩展拆分`;
+		const 分组 = new Map();
+		let 拆分数 = 0;
+		for (const 项 of 结果) {
+			if (!分组.has(项.id)) 分组.set(项.id, { id: 项.id, 取法: [] });
+			分组.get(项.id).取法.push(项);
+			拆分数 += 项.余拆.length;
+		}
+		取("count").textContent = `${分组.size} 个部件 · ${结果.length} 种首根取法 · ${拆分数} 种扩展拆分`;
+		结果 = [...分组.values()];
+	} else {
+		取("count").textContent = 结果.length === 数据[模式].length
+			? `${结果.length.toLocaleString("zh-CN")} 项`
+			: `${结果.length.toLocaleString("zh-CN")} / ${数据[模式].length.toLocaleString("zh-CN")} 项`;
 	}
-	if (跳取模式)
-		跳取行组.innerHTML = 结果.length ? "" : '<tr><td colspan="8">没有匹配结果。</td></tr>';
-	else {
-		列表.dataset.layout = 模式;
-		列表.innerHTML = 结果.length ? "" : '<p class="empty">没有匹配结果。</p>';
-	}
+	列表.dataset.layout = 模式;
+	列表.innerHTML = 结果.length ? "" : '<p class="empty">没有匹配结果。</p>';
 	已展示 = 0;
 	window.scrollTo(0, 0);
 	加载();

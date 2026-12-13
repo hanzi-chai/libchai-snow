@@ -51,6 +51,7 @@
 - { type: 整体轮廓一致, group: ["003d2", "002e8", "003ac", "003e1", "d89fb"], strong: true } # 水字框 → 率字腰；鳏下角框 → 率字腰；鬯四点 → 率字腰；雨头四点 → 率字腰
 - { type: 整体轮廓一致, group: ["0341b", "0341c"], strong: true } # 差字头 → 羊
 - { type: 整体轮廓一致, group: ["0536a", "04476"], strong: true } # 祭字头 → 癶
+- { type: 笔画按类一致, group: ["00109", "0010c"], strong: true } # 豕二 → 丆
 - { type: 笔画按类一致, group: ["0011f", "00121"], strong: true } # 芈二 → 卢字头
 - { type: 笔画按类一致, group: ["00139", "0013a"], strong: true } # 亦字底无八 → 乔字底
 - { type: 笔画按类一致, group: ["00145", "00146", "00147", "001ae"], strong: true } # 全字头 → 人；入 → 人；足字底末两笔 → 人
