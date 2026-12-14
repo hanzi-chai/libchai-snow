@@ -1,11 +1,11 @@
-# 同一原因内按成员重叠合类。强归并的首项是登记主根。
+# 每条记录独立定义归并范围，共同成员不传递归并关系。强归并的首项是登记主根。
 
-# 手写
-- { type: 认同, group: ["00105", "00122"], strong: true } # 毌无框 → 十（笔顺重排）
-- { type: 认同, group: ["0010b", "00133"], strong: true } # 毋末两笔 → 左字框（笔顺重排）
-- { type: 认同, group: ["0020e", "0020f", "00247"], strong: true } # 士 → 土；里无日 → 土（笔顺重排）
-- { type: 认同, group: ["00258", "00259"], strong: true } # 囗 → 口
-- { type: 认同, group: ["00307", "0031c"], strong: true } # 噩字框 → 王（笔顺重排）
+# 同笔重复
+- { type: 同笔重复, group: ["00100", "00125", "00140", "00141", "00173", "00174", "001a6", "001aa"], strong: true } # 临字旁 → 二；纵两撇 → 二；横两撇 → 纵两撇；冬字底 → 二；横两点 → 冬字底；两撇折 → 二；巜 → 二
+- { type: 同笔重复, group: ["00200", "0024d", "0027f", "002b2", "002f4"], strong: true } # 三竖 → 三；彡 → 三；横三点 → 三；巛 → 三
+- { type: 同笔重复, group: ["d89fc", "0035e", "003e0"], strong: true } # 四竖 → 四横；灬 → 四横
+
+# 字源
 - { type: 字源, group: ["00188", "00124", "00171"], strong: true } # 刂 → 刀；两点刀旁 → 刂
 - { type: 字源, group: ["08405", "00176"], strong: true } # 讠 → 言
 - { type: 字源, group: ["00385", "0020d", "0038a"], strong: true } # 龵 → 手；扌 → 手
@@ -31,9 +31,84 @@
 - { type: 字源, group: ["8d105", "1930b"], strong: true } # 虍 → 虎
 - { type: 字源, group: ["1e355", "1e353"], strong: true } # 足旁 → 足
 - { type: 字源, group: ["5160b", "51609"], strong: true } # 鹿旁 → 鹿
-- { type: 同笔重复, group: ["00100", "00125", "00140", "00141", "00173", "00174", "001a6", "001aa"], strong: true } # 临字旁 → 二；纵两撇 → 二；横两撇 → 纵两撇；冬字底 → 二；横两点 → 冬字底；两撇折 → 二；巜 → 二
-- { type: 同笔重复, group: ["00200", "0024d", "0027f", "002b2", "002f4"], strong: true } # 三竖 → 三；彡 → 三；横三点 → 三；巛 → 三
-- { type: 同笔重复, group: ["d89fc", "0035e", "003e0"], strong: true } # 四竖 → 四横；灬 → 四横
+- { type: 字源, group: ["0031e", "7d104"] } # 耂 → 老
+- { type: 字源, group: ["003a9", "2a009"] } # 爪头 → 爪
+- { type: 字源, group: ["00486", "04656"] } # 钅 → 金
+- { type: 字源, group: ["04208", "1910a"] } # 攴 → 攵
+
+# 认同
+- { type: 认同, group: ["00105", "00122"], strong: true } # 毌无框 → 十（笔顺重排）
+- { type: 认同, group: ["0010b", "00133"], strong: true } # 毋末两笔 → 左字框（笔顺重排）
+- { type: 认同, group: ["0020e", "0020f", "00247"], strong: true } # 士 → 土；里无日 → 土（笔顺重排）
+- { type: 认同, group: ["00258", "00259"], strong: true } # 囗 → 口
+- { type: 认同, group: ["00307", "0031c"], strong: true } # 噩字框 → 王（笔顺重排）
+- { type: 认同, group: ["0012b", "00139"] }
+- { type: 认同, group: ["00130", "0017f"] }
+- { type: 认同, group: ["00153", "0018a"] }
+- { type: 认同, group: ["0015e", "00189"] }
+- { type: 认同, group: ["00201", "00212"] }
+- { type: 认同, group: ["0025b", "002c1"] }
+- { type: 认同, group: ["00385", "00397"] }
+- { type: 认同, group: ["0040a", "00425"] }
+- { type: 认同, group: ["0042c", "00458"] }
+- { type: 认同, group: ["00104", "f0013"] }
+- { type: 认同, group: ["00109", "f0025"] }
+- { type: 认同, group: ["00115", "f0057"] }
+- { type: 认同, group: ["0016e", "f0007"] }
+- { type: 认同, group: ["00201", "00212", "f0264"] }
+- { type: 认同, group: ["0020d", "f0202"] }
+- { type: 认同, group: ["00248", "f027e"] }
+- { type: 认同, group: ["00251", "f02af"] }
+- { type: 认同, group: ["00271", "f02a8"] }
+- { type: 认同, group: ["00279", "f0283"] }
+- { type: 认同, group: ["002a5", "f0235"] }
+- { type: 认同, group: ["00308", "f0418", "f0498"] }
+- { type: 认同, group: ["00327", "f04a1"] }
+- { type: 认同, group: ["0032c", "f04c3"] }
+- { type: 认同, group: ["00398", "f04fb"] }
+- { type: 认同, group: ["003d9", "f0525"] }
+- { type: 认同, group: ["0042c", "00458", "f06ba"] }
+- { type: 认同, group: ["0048c", "f06ce", "f06f9"] }
+- { type: 认同, group: ["004b0", "f0610"] }
+- { type: 认同, group: ["00535", "f0889"] }
+- { type: 认同, group: ["0060e", "f0a1c"] }
+- { type: 认同, group: ["0060f", "f0a3e"] }
+- { type: 认同, group: ["0062d", "f0a1d"] }
+- { type: 认同, group: ["f000f", "f0053"] }
+- { type: 认同, group: ["f001d", "f005a"] }
+- { type: 认同, group: ["f0046", "f0047"] }
+- { type: 认同, group: ["f0204", "f02ee"] }
+- { type: 认同, group: ["f0207", "f0209"] }
+- { type: 认同, group: ["f0219", "f02ef"] }
+- { type: 认同, group: ["f0231", "f02f0"] }
+- { type: 认同, group: ["f0307", "f0312"] }
+- { type: 认同, group: ["f0404", "f0417"] }
+- { type: 认同, group: ["f0429", "f0539"] }
+- { type: 认同, group: ["f042a", "f053a"] }
+- { type: 认同, group: ["f043a", "f053b"] }
+- { type: 认同, group: ["f0448", "f0482"] }
+- { type: 认同, group: ["f0449", "f0483"] }
+- { type: 认同, group: ["f0459", "f053c"] }
+- { type: 认同, group: ["f04df", "f04e2", "f04fa"] }
+- { type: 认同, group: ["f0608", "f0616"] }
+- { type: 认同, group: ["f06b6", "f06bb"] }
+- { type: 认同, group: ["f06cd", "f06d7"] }
+- { type: 认同, group: ["f083b", "f0883", "f0887"] }
+- { type: 认同, group: ["f083c", "f0840", "f0884"] }
+- { type: 认同, group: ["f0841", "f0892"] }
+- { type: 认同, group: ["f08a3", "f08a9"] }
+- { type: 认同, group: ["f08bd", "f08d5"] }
+- { type: 认同, group: ["f0a1f", "f0a45"] }
+- { type: 认同, group: ["f0a21", "f0a4e"] }
+- { type: 认同, group: ["f0a60", "f0a69"] }
+- { type: 认同, group: ["f0a62", "f0a6c"] }
+- { type: 认同, group: ["f0c0b", "f0c15"] }
+- { type: 认同, group: ["f0c0e", "f0c1a"] }
+- { type: 认同, group: ["f0c1e", "f0c23"] }
+- { type: 认同, group: ["f0c20", "f0c25"] }
+- { type: 认同, group: ["f0e06", "f0e07"] }
+
+# 整体轮廓一致
 - { type: 整体轮廓一致, group: ["00112", "00156"], strong: true } # 卬字旁 → 匚
 - { type: 整体轮廓一致, group: ["00154", "00115"], strong: true } # 比字旁 → 匕
 - { type: 整体轮廓一致, group: ["0013f", "0027d"], strong: true } # 后字框 → 反字框
@@ -51,25 +126,6 @@
 - { type: 整体轮廓一致, group: ["003d2", "002e8", "003ac", "003e1", "d89fb"], strong: true } # 水字框 → 率字腰；鳏下角框 → 率字腰；鬯四点 → 率字腰；雨头四点 → 率字腰
 - { type: 整体轮廓一致, group: ["0341b", "0341c"], strong: true } # 差字头 → 羊
 - { type: 整体轮廓一致, group: ["0536a", "04476"], strong: true } # 祭字头 → 癶
-- { type: 笔画按类一致, group: ["00109", "0010c"], strong: true } # 豕二 → 丆
-- { type: 笔画按类一致, group: ["0011f", "00121"], strong: true } # 芈二 → 卢字头
-- { type: 笔画按类一致, group: ["00139", "0013a"], strong: true } # 亦字底无八 → 乔字底
-- { type: 笔画按类一致, group: ["00145", "00146", "00147", "001ae"], strong: true } # 全字头 → 人；入 → 人；足字底末两笔 → 人
-- { type: 笔画按类一致, group: ["00148", "0014a"], strong: true } # 永末两笔 → 飞末两笔
-- { type: 笔画按类一致, group: ["00151", "0014d"], strong: true } # 风省 → 几
-- { type: 笔画按类一致, group: ["00197", "001a1"], strong: true } # 瓜字心 → 厶
-- { type: 笔画按类一致, group: ["001ac", "001ad"], strong: true } # 毌二 → 母二
-- { type: 笔画按类一致, group: ["00227", "00229"], strong: true } # 大附形 → 大
-- { type: 笔画按类一致, group: ["00250", "00251", "00252"], strong: true } # 少三 → 小；木无横 → 小
-- { type: 笔画按类一致, group: ["002bb", "002bc", "002be"], strong: true } # 聿三 → 彐；录字头 → 彐
-- { type: 笔画按类一致, group: ["0032b", "0032d"], strong: true } # 朩 → 木
-- { type: 笔画按类一致, group: ["0036a", "0036b", "00371"], strong: true } # 曰 → 日；冒字头 → 日
-- { type: 笔画按类一致, group: ["0044e", "0044f"], strong: true } # 犀字心头 → 水底
-- { type: 笔画按类一致, group: ["0055b", "0055c"], strong: true } # 睾字头 → 血
-- { type: 字源, group: ["0031e", "7d104"] } # 耂 → 老
-- { type: 字源, group: ["003a9", "2a009"] } # 爪头 → 爪
-- { type: 字源, group: ["00486", "04656"] } # 钅 → 金
-- { type: 字源, group: ["04208", "1910a"] } # 攴 → 攵
 - { type: 整体轮廓一致, group: ["00105", "0010b", "00144"] } # 左字框 → 十；乂 → 十
 - { type: 整体轮廓一致, group: ["0010a", "0013f"] } # 反字框 → 厂
 - { type: 整体轮廓一致, group: ["00115", "0019c"] } # 以字旁 → 比字旁
@@ -88,705 +144,581 @@
 - { type: 整体轮廓一致, group: ["00368", "003b2"] } # 青字底 → 月
 - { type: 整体轮廓一致, group: ["00552", "00622"] } # 聚下 → 豕
 - { type: 整体轮廓一致, group: ["0341b", "60118"] } # 美字头 → 羊
-- { type: 笔画按类一致, group: ["00104", "00105"] } # 于无横 → 十
-- { type: 笔画按类一致, group: ["0012f", "00130"] } # 见二 → 冂
-- { type: 笔画按类一致, group: ["0017d", "0017f"] } # 卩 → 阝
-- { type: 笔画按类一致, group: ["00197", "0019b"] } # 龴 → 厶
-- { type: 笔画按类一致, group: ["0019c", "001a1"] } # 以字旁 → 比字旁
-- { type: 笔画按类一致, group: ["00325", "00326"] } # 龷 → 廿
+- { type: 整体轮廓一致, group: ["00106", "00181"] }
+- { type: 整体轮廓一致, group: ["0010a", "00191"] }
+- { type: 整体轮廓一致, group: ["00112", "001a5"] }
+- { type: 整体轮廓一致, group: ["0012f", "00130", "00175", "00268"] }
+- { type: 整体轮廓一致, group: ["00212", "00237", "0031d", "00386"] }
+- { type: 整体轮廓一致, group: ["00223", "00332"] }
+- { type: 整体轮廓一致, group: ["00227", "00339"] }
+- { type: 整体轮廓一致, group: ["0023b", "00347"] }
+- { type: 整体轮廓一致, group: ["00258", "0036a", "0036b", "00376", "00464"] }
+- { type: 整体轮廓一致, group: ["0028f", "003c3"] }
+- { type: 整体轮廓一致, group: ["00291", "00292", "003c5", "003d1"] }
+- { type: 整体轮廓一致, group: ["00293", "003be"] }
+- { type: 整体轮廓一致, group: ["00300", "00385", "003ef"] }
+- { type: 整体轮廓一致, group: ["00304", "0038a", "00402"] }
+- { type: 整体轮廓一致, group: ["00307", "00398", "00405"] }
+- { type: 整体轮廓一致, group: ["00308", "00488", "004ac"] }
+- { type: 整体轮廓一致, group: ["0030a", "00407"] }
+- { type: 整体轮廓一致, group: ["00316", "00333", "003a8", "003ec", "0040f", "004ad"] }
+- { type: 整体轮廓一致, group: ["00322", "00335"] }
+- { type: 整体轮廓一致, group: ["0032b", "00426"] }
+- { type: 整体轮廓一致, group: ["0033b", "00434"] }
+- { type: 整体轮廓一致, group: ["00360", "003a5"] }
+- { type: 整体轮廓一致, group: ["00368", "00459", "004a0"] }
+- { type: 整体轮廓一致, group: ["0036f", "00451", "00470"] }
+- { type: 整体轮廓一致, group: ["00370", "003fd"] }
+- { type: 整体轮廓一致, group: ["00379", "00467"] }
+- { type: 整体轮廓一致, group: ["0037c", "d7011"] }
+- { type: 整体轮廓一致, group: ["003a9", "003af"] }
+- { type: 整体轮廓一致, group: ["003fc", "004c3"] }
+- { type: 整体轮廓一致, group: ["00436", "0051f", "00524"] }
+- { type: 整体轮廓一致, group: ["0043a", "0049d"] }
+- { type: 整体轮廓一致, group: ["00468", "0053d"] }
+- { type: 整体轮廓一致, group: ["0046d", "00545"] }
+- { type: 整体轮廓一致, group: ["00474", "00517"] }
+- { type: 整体轮廓一致, group: ["0047f", "00547"] }
+- { type: 整体轮廓一致, group: ["00498", "00564"] }
+- { type: 整体轮廓一致, group: ["00500", "0057a"] }
+- { type: 整体轮廓一致, group: ["00519", "0051d", "0061b", "0061c"] }
+- { type: 整体轮廓一致, group: ["00538", "0053a"] }
+- { type: 整体轮廓一致, group: ["00572", "00646"] }
+- { type: 整体轮廓一致, group: ["0060e", "0060f"] }
+- { type: 整体轮廓一致, group: ["00105", "f005e", "f0269"] }
+- { type: 整体轮廓一致, group: ["00106", "f005f"] }
+- { type: 整体轮廓一致, group: ["0010c", "f0067"] }
+- { type: 整体轮廓一致, group: ["00112", "f0222", "f0224"] }
+- { type: 整体轮廓一致, group: ["00120", "f0272"] }
+- { type: 整体轮廓一致, group: ["00156", "f02a7"] }
+- { type: 整体轮廓一致, group: ["0015e", "00189", "003db", "f02e1", "f02f7"] }
+- { type: 整体轮廓一致, group: ["0015f", "f004a"] }
+- { type: 整体轮廓一致, group: ["0017e", "f0280"] }
+- { type: 整体轮廓一致, group: ["00198", "f022e"] }
+- { type: 整体轮廓一致, group: ["001ac", "f0348"] }
+- { type: 整体轮廓一致, group: ["00201", "00212", "f0539"] }
+- { type: 整体轮廓一致, group: ["00210", "f041b", "f042b"] }
+- { type: 整体轮廓一致, group: ["0021f", "f02ef"] }
+- { type: 整体轮廓一致, group: ["00262", "f0439"] }
+- { type: 整体轮廓一致, group: ["00263", "00376", "f0343"] }
+- { type: 整体轮廓一致, group: ["002c3", "f0055"] }
+- { type: 整体轮廓一致, group: ["002ca", "f0563"] }
+- { type: 整体轮廓一致, group: ["002e0", "f0075"] }
+- { type: 整体轮廓一致, group: ["00322", "f0225"] }
+- { type: 整体轮廓一致, group: ["0033b", "f0676"] }
+- { type: 整体轮廓一致, group: ["0033d", "f0242"] }
+- { type: 整体轮廓一致, group: ["00341", "f0656", "f068e"] }
+- { type: 整体轮廓一致, group: ["00346", "f025d"] }
+- { type: 整体轮廓一致, group: ["0034f", "f0263"] }
+- { type: 整体轮廓一致, group: ["003a1", "f02a1"] }
+- { type: 整体轮廓一致, group: ["003a2", "f02b2"] }
+- { type: 整体轮廓一致, group: ["003bc", "f0724"] }
+- { type: 整体轮廓一致, group: ["003e6", "f02fd", "f054f"] }
+- { type: 整体轮廓一致, group: ["00419", "f0440", "f056d"] }
+- { type: 整体轮廓一致, group: ["00434", "f0677", "f085a"] }
+- { type: 整体轮廓一致, group: ["00435", "f0475"] }
+- { type: 整体轮廓一致, group: ["00436", "0051f", "00524", "f0473", "f0663", "f066f"] }
+- { type: 整体轮廓一致, group: ["0043f", "f0495"] }
+- { type: 整体轮廓一致, group: ["0045f", "f04d4"] }
+- { type: 整体轮廓一致, group: ["00461", "f04d3"] }
+- { type: 整体轮廓一致, group: ["00498", "00564", "f0518", "f0713"] }
+- { type: 整体轮廓一致, group: ["004aa", "f0529"] }
+- { type: 整体轮廓一致, group: ["004c6", "f056a"] }
+- { type: 整体轮廓一致, group: ["004cf", "f0341", "f0583", "f0587"] }
+- { type: 整体轮廓一致, group: ["00517", "f0650"] }
+- { type: 整体轮廓一致, group: ["00525", "f0a28"] }
+- { type: 整体轮廓一致, group: ["00549", "f06cc"] }
+- { type: 整体轮廓一致, group: ["00550", "f06db"] }
+- { type: 整体轮廓一致, group: ["00568", "f0a75"] }
+- { type: 整体轮廓一致, group: ["00576", "f0759"] }
+- { type: 整体轮廓一致, group: ["00606", "f0829"] }
+- { type: 整体轮廓一致, group: ["00622", "0070f", "f0a29"] }
+- { type: 整体轮廓一致, group: ["00643", "f0a1e"] }
+- { type: 整体轮廓一致, group: ["00652", "f08f8"] }
+- { type: 整体轮廓一致, group: ["00705", "f0a1a"] }
+- { type: 整体轮廓一致, group: ["00712", "f0a2e"] }
+- { type: 整体轮廓一致, group: ["00719", "f0a54", "f0a58", "f0a59"] }
+- { type: 整体轮廓一致, group: ["0071a", "f0a53"] }
+- { type: 整体轮廓一致, group: ["0071b", "f08c3", "f0a5e", "f0a5f", "f0a64"] }
+- { type: 整体轮廓一致, group: ["00802", "f0a05", "f0c00", "f0c01", "f0c04"] }
+- { type: 整体轮廓一致, group: ["00804", "f0c0c"] }
+- { type: 整体轮廓一致, group: ["0080e", "f0c1f"] }
+- { type: 整体轮廓一致, group: ["00812", "f0c24"] }
+- { type: 整体轮廓一致, group: ["d700f", "f0342"] }
+- { type: 整体轮廓一致, group: ["f000f", "f020d"] }
+- { type: 整体轮廓一致, group: ["f0011", "f007e"] }
+- { type: 整体轮廓一致, group: ["0012c", "f0286"] }
+- { type: 整体轮廓一致, group: ["f0024", "f027b", "f0295"] }
+- { type: 整体轮廓一致, group: ["f0040", "f02d2"] }
+- { type: 整体轮廓一致, group: ["f0052", "f030e", "f0333", "f057b"] }
+- { type: 整体轮廓一致, group: ["f0053", "f030f", "f0334", "f057c"] }
+- { type: 整体轮廓一致, group: ["f0058", "f0059", "f0079"] }
+- { type: 整体轮廓一致, group: ["f005c", "f031a", "f031f", "f056c"] }
+- { type: 整体轮廓一致, group: ["f005d", "f0316"] }
+- { type: 整体轮廓一致, group: ["f007c", "f033d"] }
+- { type: 整体轮廓一致, group: ["f0080", "f0349"] }
+- { type: 整体轮廓一致, group: ["f0208", "f024c"] }
+- { type: 整体轮廓一致, group: ["f0211", "f0318"] }
+- { type: 整体轮廓一致, group: ["f0216", "f0320"] }
+- { type: 整体轮廓一致, group: ["f021d", "f023a", "f024b"] }
+- { type: 整体轮廓一致, group: ["f0228", "f0236"] }
+- { type: 整体轮廓一致, group: ["f023d", "f040f", "f0478", "f0613"] }
+- { type: 整体轮廓一致, group: ["f0252", "f0253", "f025f"] }
+- { type: 整体轮廓一致, group: ["f0257", "f0300"] }
+- { type: 整体轮廓一致, group: ["f0274", "f04af"] }
+- { type: 整体轮廓一致, group: ["f0275", "f04b0"] }
+- { type: 整体轮廓一致, group: ["f02a0", "f02cb"] }
+- { type: 整体轮廓一致, group: ["f02ad", "f02de"] }
+- { type: 整体轮廓一致, group: ["f02b7", "f02c2"] }
+- { type: 整体轮廓一致, group: ["f02cf", "f02fb"] }
+- { type: 整体轮廓一致, group: ["f0331", "f0579"] }
+- { type: 整体轮廓一致, group: ["f0401", "f0607"] }
+- { type: 整体轮廓一致, group: ["f0424", "f0568"] }
+- { type: 整体轮廓一致, group: ["f0426", "f0569"] }
+- { type: 整体轮廓一致, group: ["f042f", "f062b"] }
+- { type: 整体轮廓一致, group: ["f0453", "f064c"] }
+- { type: 整体轮廓一致, group: ["f045f", "f046b"] }
+- { type: 整体轮廓一致, group: ["f0460", "f0666"] }
+- { type: 整体轮廓一致, group: ["f0465", "f0662", "f0669", "f084e"] }
+- { type: 整体轮廓一致, group: ["f046f", "f0673"] }
+- { type: 整体轮廓一致, group: ["f0471", "f066e"] }
+- { type: 整体轮廓一致, group: ["f0474", "f0612", "f067b", "f080e"] }
+- { type: 整体轮廓一致, group: ["f0480", "f0674", "f0683", "f0857"] }
+- { type: 整体轮廓一致, group: ["f04d2", "f06c5"] }
+- { type: 整体轮廓一致, group: ["f04f2", "f06e3"] }
+- { type: 整体轮廓一致, group: ["f04f5", "f06e5"] }
+- { type: 整体轮廓一致, group: ["f04f7", "f0526"] }
+- { type: 整体轮廓一致, group: ["f0500", "f0700"] }
+- { type: 整体轮廓一致, group: ["f0514", "f0712"] }
+- { type: 整体轮廓一致, group: ["f052f", "f067a"] }
+- { type: 整体轮廓一致, group: ["f056b", "f0584"] }
+- { type: 整体轮廓一致, group: ["f065f", "f066c"] }
+- { type: 整体轮廓一致, group: ["f0664", "f084f"] }
+- { type: 整体轮廓一致, group: ["f0665", "f0671"] }
+- { type: 整体轮廓一致, group: ["f0668", "f084d", "f0851", "f0a22"] }
+- { type: 整体轮廓一致, group: ["f067e", "f0855", "f085e", "f0a25"] }
+- { type: 整体轮廓一致, group: ["f0681", "f0856", "f0860", "f0a26"] }
+- { type: 整体轮廓一致, group: ["f0690", "f086c"] }
+- { type: 整体轮廓一致, group: ["f0694", "f086f"] }
+- { type: 整体轮廓一致, group: ["f06e8", "f06f4"] }
+- { type: 整体轮廓一致, group: ["f06f8", "f071b"] }
+- { type: 整体轮廓一致, group: ["f0813", "f0a0d"] }
+- { type: 整体轮廓一致, group: ["f085d", "f0a24", "f0a2a"] }
+- { type: 整体轮廓一致, group: ["f086b", "f0a30"] }
+- { type: 整体轮廓一致, group: ["f08c1", "f0a5c"] }
+- { type: 整体轮廓一致, group: ["f0a07", "f0c05"] }
+- { type: 整体轮廓一致, group: ["f0a47", "f0c17"] }
 
-# 自动生成
-- { type: 认同, group: ["0012b", "00139"], generated: true }
-- { type: 认同, group: ["00130", "0017f"], generated: true }
-- { type: 认同, group: ["00153", "0018a"], generated: true }
-- { type: 认同, group: ["0015e", "00189"], generated: true }
-- { type: 认同, group: ["00201", "00212"], generated: true }
-- { type: 认同, group: ["0025b", "002c1"], generated: true }
-- { type: 认同, group: ["00385", "00397"], generated: true }
-- { type: 认同, group: ["0040a", "00425"], generated: true }
-- { type: 认同, group: ["0042c", "00458"], generated: true }
-- { type: 整体轮廓一致, group: ["00106", "00181"], generated: true }
-- { type: 整体轮廓一致, group: ["0010a", "00191"], generated: true }
-- { type: 整体轮廓一致, group: ["00112", "001a5"], generated: true }
-- { type: 整体轮廓一致, group: ["0012f", "00130", "00175", "00268"], generated: true }
-- { type: 整体轮廓一致, group: ["00212", "00237", "0031d", "00386"], generated: true }
-- { type: 整体轮廓一致, group: ["00223", "00332"], generated: true }
-- { type: 整体轮廓一致, group: ["00227", "00339"], generated: true }
-- { type: 整体轮廓一致, group: ["0023b", "00347"], generated: true }
-- { type: 整体轮廓一致, group: ["00258", "0036a", "0036b", "00376", "00464"], generated: true }
-- { type: 整体轮廓一致, group: ["0028f", "003c3"], generated: true }
-- { type: 整体轮廓一致, group: ["00291", "00292", "003c5", "003d1"], generated: true }
-- { type: 整体轮廓一致, group: ["00293", "003be"], generated: true }
-- { type: 整体轮廓一致, group: ["00300", "00385", "003ef"], generated: true }
-- { type: 整体轮廓一致, group: ["00304", "0038a", "00402"], generated: true }
-- { type: 整体轮廓一致, group: ["00307", "00398", "00405"], generated: true }
-- { type: 整体轮廓一致, group: ["00308", "00488", "004ac"], generated: true }
-- { type: 整体轮廓一致, group: ["0030a", "00407"], generated: true }
-- { type: 整体轮廓一致, group: ["00316", "00333", "003a8", "003ec", "0040f", "004ad"], generated: true }
-- { type: 整体轮廓一致, group: ["00322", "00335"], generated: true }
-- { type: 整体轮廓一致, group: ["0032b", "00426"], generated: true }
-- { type: 整体轮廓一致, group: ["0033b", "00434"], generated: true }
-- { type: 整体轮廓一致, group: ["00360", "003a5"], generated: true }
-- { type: 整体轮廓一致, group: ["00368", "00459", "004a0"], generated: true }
-- { type: 整体轮廓一致, group: ["0036f", "00451", "00470"], generated: true }
-- { type: 整体轮廓一致, group: ["00370", "003fd"], generated: true }
-- { type: 整体轮廓一致, group: ["00379", "00467"], generated: true }
-- { type: 整体轮廓一致, group: ["0037c", "d7011"], generated: true }
-- { type: 整体轮廓一致, group: ["003a9", "003af"], generated: true }
-- { type: 整体轮廓一致, group: ["003fc", "004c3"], generated: true }
-- { type: 整体轮廓一致, group: ["00436", "0051f", "00524"], generated: true }
-- { type: 整体轮廓一致, group: ["0043a", "0049d"], generated: true }
-- { type: 整体轮廓一致, group: ["00468", "0053d"], generated: true }
-- { type: 整体轮廓一致, group: ["0046d", "00545"], generated: true }
-- { type: 整体轮廓一致, group: ["00474", "00517"], generated: true }
-- { type: 整体轮廓一致, group: ["0047f", "00547"], generated: true }
-- { type: 整体轮廓一致, group: ["00498", "00564"], generated: true }
-- { type: 整体轮廓一致, group: ["00500", "0057a"], generated: true }
-- { type: 整体轮廓一致, group: ["00519", "0051d", "0061b", "0061c"], generated: true }
-- { type: 整体轮廓一致, group: ["00538", "0053a"], generated: true }
-- { type: 整体轮廓一致, group: ["00572", "00646"], generated: true }
-- { type: 整体轮廓一致, group: ["0060e", "0060f"], generated: true }
-- { type: 笔画按类一致, group: ["00104", "00105", "00106"], generated: true }
-- { type: 笔画按类一致, group: ["00109", "0010a", "0010b", "0010c"], generated: true }
-- { type: 笔画按类一致, group: ["00110", "00111", "00112", "00113", "00115", "00117", "00119", "0011a", "0011b", "0011d"], generated: true }
-- { type: 笔画按类一致, group: ["0011f", "00120", "00122", "00123"], generated: true }
-- { type: 笔画按类一致, group: ["00127", "00128", "00129", "0012a", "0012b"], generated: true }
-- { type: 笔画按类一致, group: ["0012c", "0012e"], generated: true }
-- { type: 笔画按类一致, group: ["00133", "00134", "00135", "00136"], generated: true }
-- { type: 笔画按类一致, group: ["00137", "00139", "0013b", "0013c"], generated: true }
-- { type: 笔画按类一致, group: ["0013f", "00141"], generated: true }
-- { type: 笔画按类一致, group: ["00143", "00144", "00145", "0014a"], generated: true }
-- { type: 笔画按类一致, group: ["0014c", "0014e", "0014f", "00151", "00153", "00154", "00156", "00158", "0015a", "0015b", "0015e", "0015f", "00160", "00161", "00162"], generated: true }
-- { type: 笔画按类一致, group: ["0016d", "0016e"], generated: true }
-- { type: 笔画按类一致, group: ["00170", "00171"], generated: true }
-- { type: 笔画按类一致, group: ["00175", "00177"], generated: true }
-- { type: 笔画按类一致, group: ["00178", "00179", "0017a"], generated: true }
-- { type: 笔画按类一致, group: ["0017d", "0017e", "0017f", "00180", "00181", "00183", "00184", "00186"], generated: true }
-- { type: 笔画按类一致, group: ["00188", "00189", "0018a", "0018c", "0018d", "0018e", "0018f", "00191", "00194", "00195"], generated: true }
-- { type: 笔画按类一致, group: ["00197", "00198", "0019a", "0019b", "0019c", "0019d", "0019f", "001a2", "001a3"], generated: true }
-- { type: 笔画按类一致, group: ["001a5", "001a7", "001a8", "001a9", "001aa", "001ad"], generated: true }
-- { type: 笔画按类一致, group: ["00201", "00203"], generated: true }
-- { type: 笔画按类一致, group: ["00205", "00206"], generated: true }
-- { type: 笔画按类一致, group: ["00208", "00209", "0020b"], generated: true }
-- { type: 笔画按类一致, group: ["0020d", "0020e", "00210", "00212", "00214"], generated: true }
-- { type: 笔画按类一致, group: ["00219", "0021b"], generated: true }
-- { type: 笔画按类一致, group: ["0021d", "0021f", "00220"], generated: true }
-- { type: 笔画按类一致, group: ["00222", "00223"], generated: true }
-- { type: 笔画按类一致, group: ["00224", "00225"], generated: true }
-- { type: 笔画按类一致, group: ["00227", "00228", "0022a", "0022b"], generated: true }
-- { type: 笔画按类一致, group: ["00237", "00238"], generated: true }
-- { type: 笔画按类一致, group: ["00245", "00246", "00247"], generated: true }
-- { type: 笔画按类一致, group: ["00258", "0025a", "0025b", "0025c", "0025d"], generated: true }
-- { type: 笔画按类一致, group: ["00261", "00262", "00263"], generated: true }
-- { type: 笔画按类一致, group: ["0026a", "0026d"], generated: true }
-- { type: 笔画按类一致, group: ["0026e", "00271"], generated: true }
-- { type: 笔画按类一致, group: ["0027b", "0027c"], generated: true }
-- { type: 笔画按类一致, group: ["00280", "00281"], generated: true }
-- { type: 笔画按类一致, group: ["0028d", "0028e", "0028f"], generated: true }
-- { type: 笔画按类一致, group: ["00290", "00291", "00292", "00293", "00296", "00298", "00299", "002a1"], generated: true }
-- { type: 笔画按类一致, group: ["002b7", "002b9"], generated: true }
-- { type: 笔画按类一致, group: ["002bb", "002bd"], generated: true }
-- { type: 笔画按类一致, group: ["002c2", "002c3"], generated: true }
-- { type: 笔画按类一致, group: ["002c7", "002c8", "002ca", "002cb"], generated: true }
-- { type: 笔画按类一致, group: ["002ce", "002d0"], generated: true }
-- { type: 笔画按类一致, group: ["002d4", "002d5"], generated: true }
-- { type: 笔画按类一致, group: ["002d7", "002d8"], generated: true }
-- { type: 笔画按类一致, group: ["002df", "002e0", "002e4", "002e6", "002e7", "002e8"], generated: true }
-- { type: 笔画按类一致, group: ["002ed", "002ee"], generated: true }
-- { type: 笔画按类一致, group: ["002ef", "002f0", "002f1"], generated: true }
-- { type: 笔画按类一致, group: ["00307", "00308"], generated: true }
-- { type: 笔画按类一致, group: ["0030c", "0030e"], generated: true }
-- { type: 笔画按类一致, group: ["00311", "00314"], generated: true }
-- { type: 笔画按类一致, group: ["00332", "00333"], generated: true }
-- { type: 笔画按类一致, group: ["0033c", "0033d"], generated: true }
-- { type: 笔画按类一致, group: ["00346", "00347"], generated: true }
-- { type: 笔画按类一致, group: ["00360", "00361"], generated: true }
-- { type: 笔画按类一致, group: ["00368", "0036a", "0036e", "0036f", "00370"], generated: true }
-- { type: 笔画按类一致, group: ["00376", "00378"], generated: true }
-- { type: 笔画按类一致, group: ["00385", "00386", "00387"], generated: true }
-- { type: 笔画按类一致, group: ["0038e", "0038f"], generated: true }
-- { type: 笔画按类一致, group: ["00396", "00397", "00398", "00399"], generated: true }
-- { type: 笔画按类一致, group: ["003a1", "003a2"], generated: true }
-- { type: 笔画按类一致, group: ["003bd", "003be"], generated: true }
-- { type: 笔画按类一致, group: ["003d1", "003d2"], generated: true }
-- { type: 笔画按类一致, group: ["003d4", "003d5", "003d6"], generated: true }
-- { type: 笔画按类一致, group: ["003ec", "003ed", "003ee", "003ef"], generated: true }
-- { type: 笔画按类一致, group: ["003f6", "003f7"], generated: true }
-- { type: 笔画按类一致, group: ["00401", "00402"], generated: true }
-- { type: 笔画按类一致, group: ["00407", "00408"], generated: true }
-- { type: 笔画按类一致, group: ["00409", "0040a", "0040b"], generated: true }
-- { type: 笔画按类一致, group: ["0040f", "00410", "00411"], generated: true }
-- { type: 笔画按类一致, group: ["0041d", "0041e"], generated: true }
-- { type: 笔画按类一致, group: ["00435", "00436"], generated: true }
-- { type: 笔画按类一致, group: ["0043f", "00440"], generated: true }
-- { type: 笔画按类一致, group: ["00451", "00453"], generated: true }
-- { type: 笔画按类一致, group: ["00456", "00458", "00459", "0045c"], generated: true }
-- { type: 笔画按类一致, group: ["0045f", "00460", "00461"], generated: true }
-- { type: 笔画按类一致, group: ["00467", "00468"], generated: true }
-- { type: 笔画按类一致, group: ["0046a", "0046b"], generated: true }
-- { type: 笔画按类一致, group: ["00478", "00479"], generated: true }
-- { type: 笔画按类一致, group: ["0048a", "0048c"], generated: true }
-- { type: 笔画按类一致, group: ["0050b", "0050c"], generated: true }
-- { type: 笔画按类一致, group: ["0053d", "0053e"], generated: true }
-- { type: 认同, group: ["00104", "f0013"], generated: true }
-- { type: 认同, group: ["00109", "f0025"], generated: true }
-- { type: 认同, group: ["00115", "f0057"], generated: true }
-- { type: 认同, group: ["0016e", "f0007"], generated: true }
-- { type: 认同, group: ["00201", "00212", "f0264"], generated: true }
-- { type: 认同, group: ["0020d", "f0202"], generated: true }
-- { type: 认同, group: ["00248", "f027e"], generated: true }
-- { type: 认同, group: ["00251", "f02af"], generated: true }
-- { type: 认同, group: ["00271", "f02a8"], generated: true }
-- { type: 认同, group: ["00279", "f0283"], generated: true }
-- { type: 认同, group: ["002a5", "f0235"], generated: true }
-- { type: 认同, group: ["00308", "f0418", "f0498"], generated: true }
-- { type: 认同, group: ["00327", "f04a1"], generated: true }
-- { type: 认同, group: ["0032c", "f04c3"], generated: true }
-- { type: 认同, group: ["00398", "f04fb"], generated: true }
-- { type: 认同, group: ["003d9", "f0525"], generated: true }
-- { type: 认同, group: ["0042c", "00458", "f06ba"], generated: true }
-- { type: 认同, group: ["0048c", "f06ce", "f06f9"], generated: true }
-- { type: 认同, group: ["004b0", "f0610"], generated: true }
-- { type: 认同, group: ["00535", "f0889"], generated: true }
-- { type: 认同, group: ["0060e", "f0a1c"], generated: true }
-- { type: 认同, group: ["0060f", "f0a3e"], generated: true }
-- { type: 认同, group: ["0062d", "f0a1d"], generated: true }
-- { type: 认同, group: ["f000f", "f0053"], generated: true }
-- { type: 认同, group: ["f001d", "f005a"], generated: true }
-- { type: 认同, group: ["f0046", "f0047"], generated: true }
-- { type: 认同, group: ["f0204", "f02ee"], generated: true }
-- { type: 认同, group: ["f0207", "f0209"], generated: true }
-- { type: 认同, group: ["f0219", "f02ef"], generated: true }
-- { type: 认同, group: ["f0231", "f02f0"], generated: true }
-- { type: 认同, group: ["f0307", "f0312"], generated: true }
-- { type: 认同, group: ["f0404", "f0417"], generated: true }
-- { type: 认同, group: ["f0429", "f0539"], generated: true }
-- { type: 认同, group: ["f042a", "f053a"], generated: true }
-- { type: 认同, group: ["f043a", "f053b"], generated: true }
-- { type: 认同, group: ["f0448", "f0482"], generated: true }
-- { type: 认同, group: ["f0449", "f0483"], generated: true }
-- { type: 认同, group: ["f0459", "f053c"], generated: true }
-- { type: 认同, group: ["f04df", "f04e2", "f04fa"], generated: true }
-- { type: 认同, group: ["f0608", "f0616"], generated: true }
-- { type: 认同, group: ["f06b6", "f06bb"], generated: true }
-- { type: 认同, group: ["f06cd", "f06d7"], generated: true }
-- { type: 认同, group: ["f083b", "f0883", "f0887"], generated: true }
-- { type: 认同, group: ["f083c", "f0840", "f0884"], generated: true }
-- { type: 认同, group: ["f0841", "f0892"], generated: true }
-- { type: 认同, group: ["f08a3", "f08a9"], generated: true }
-- { type: 认同, group: ["f08bd", "f08d5"], generated: true }
-- { type: 认同, group: ["f0a1f", "f0a45"], generated: true }
-- { type: 认同, group: ["f0a21", "f0a4e"], generated: true }
-- { type: 认同, group: ["f0a60", "f0a69"], generated: true }
-- { type: 认同, group: ["f0a62", "f0a6c"], generated: true }
-- { type: 认同, group: ["f0c0b", "f0c15"], generated: true }
-- { type: 认同, group: ["f0c0e", "f0c1a"], generated: true }
-- { type: 认同, group: ["f0c1e", "f0c23"], generated: true }
-- { type: 认同, group: ["f0c20", "f0c25"], generated: true }
-- { type: 认同, group: ["f0e06", "f0e07"], generated: true }
-- { type: 整体轮廓一致, group: ["00105", "f005e", "f0269"], generated: true }
-- { type: 整体轮廓一致, group: ["00106", "f005f"], generated: true }
-- { type: 整体轮廓一致, group: ["0010c", "f0067"], generated: true }
-- { type: 整体轮廓一致, group: ["00112", "f0222", "f0224"], generated: true }
-- { type: 整体轮廓一致, group: ["00120", "f0272"], generated: true }
-- { type: 整体轮廓一致, group: ["00156", "f02a7"], generated: true }
-- { type: 整体轮廓一致, group: ["0015e", "00189", "003db", "f02e1", "f02f7"], generated: true }
-- { type: 整体轮廓一致, group: ["0015f", "f004a"], generated: true }
-- { type: 整体轮廓一致, group: ["0017e", "f0280"], generated: true }
-- { type: 整体轮廓一致, group: ["00198", "f022e"], generated: true }
-- { type: 整体轮廓一致, group: ["001ac", "f0348"], generated: true }
-- { type: 整体轮廓一致, group: ["00201", "00212", "f0539"], generated: true }
-- { type: 整体轮廓一致, group: ["00210", "f041b", "f042b"], generated: true }
-- { type: 整体轮廓一致, group: ["0021f", "f02ef"], generated: true }
-- { type: 整体轮廓一致, group: ["00262", "f0439"], generated: true }
-- { type: 整体轮廓一致, group: ["00263", "00376", "f0343"], generated: true }
-- { type: 整体轮廓一致, group: ["002c3", "f0055"], generated: true }
-- { type: 整体轮廓一致, group: ["002ca", "f0563"], generated: true }
-- { type: 整体轮廓一致, group: ["002e0", "f0075"], generated: true }
-- { type: 整体轮廓一致, group: ["00322", "f0225"], generated: true }
-- { type: 整体轮廓一致, group: ["0033b", "f0676"], generated: true }
-- { type: 整体轮廓一致, group: ["0033d", "f0242"], generated: true }
-- { type: 整体轮廓一致, group: ["00341", "f0656", "f068e"], generated: true }
-- { type: 整体轮廓一致, group: ["00346", "f025d"], generated: true }
-- { type: 整体轮廓一致, group: ["0034f", "f0263"], generated: true }
-- { type: 整体轮廓一致, group: ["003a1", "f02a1"], generated: true }
-- { type: 整体轮廓一致, group: ["003a2", "f02b2"], generated: true }
-- { type: 整体轮廓一致, group: ["003bc", "f0724"], generated: true }
-- { type: 整体轮廓一致, group: ["003e6", "f02fd", "f054f"], generated: true }
-- { type: 整体轮廓一致, group: ["00419", "f0440", "f056d"], generated: true }
-- { type: 整体轮廓一致, group: ["00434", "f0677", "f085a"], generated: true }
-- { type: 整体轮廓一致, group: ["00435", "f0475"], generated: true }
-- { type: 整体轮廓一致, group: ["00436", "0051f", "00524", "f0473", "f0663", "f066f"], generated: true }
-- { type: 整体轮廓一致, group: ["0043f", "f0495"], generated: true }
-- { type: 整体轮廓一致, group: ["0045f", "f04d4"], generated: true }
-- { type: 整体轮廓一致, group: ["00461", "f04d3"], generated: true }
-- { type: 整体轮廓一致, group: ["00498", "00564", "f0518", "f0713"], generated: true }
-- { type: 整体轮廓一致, group: ["004aa", "f0529"], generated: true }
-- { type: 整体轮廓一致, group: ["004c6", "f056a"], generated: true }
-- { type: 整体轮廓一致, group: ["004cf", "f0341", "f0583", "f0587"], generated: true }
-- { type: 整体轮廓一致, group: ["00517", "f0650"], generated: true }
-- { type: 整体轮廓一致, group: ["00525", "f0a28"], generated: true }
-- { type: 整体轮廓一致, group: ["00549", "f06cc"], generated: true }
-- { type: 整体轮廓一致, group: ["00550", "f06db"], generated: true }
-- { type: 整体轮廓一致, group: ["00568", "f0a75"], generated: true }
-- { type: 整体轮廓一致, group: ["00576", "f0759"], generated: true }
-- { type: 整体轮廓一致, group: ["00606", "f0829"], generated: true }
-- { type: 整体轮廓一致, group: ["00622", "0070f", "f0a29"], generated: true }
-- { type: 整体轮廓一致, group: ["00643", "f0a1e"], generated: true }
-- { type: 整体轮廓一致, group: ["00652", "f08f8"], generated: true }
-- { type: 整体轮廓一致, group: ["00705", "f0a1a"], generated: true }
-- { type: 整体轮廓一致, group: ["00712", "f0a2e"], generated: true }
-- { type: 整体轮廓一致, group: ["00719", "f0a54", "f0a58", "f0a59"], generated: true }
-- { type: 整体轮廓一致, group: ["0071a", "f0a53"], generated: true }
-- { type: 整体轮廓一致, group: ["0071b", "f08c3", "f0a5e", "f0a5f", "f0a64"], generated: true }
-- { type: 整体轮廓一致, group: ["00802", "f0a05", "f0c00", "f0c01", "f0c04"], generated: true }
-- { type: 整体轮廓一致, group: ["00804", "f0c0c"], generated: true }
-- { type: 整体轮廓一致, group: ["0080e", "f0c1f"], generated: true }
-- { type: 整体轮廓一致, group: ["00812", "f0c24"], generated: true }
-- { type: 整体轮廓一致, group: ["d700f", "f0342"], generated: true }
-- { type: 整体轮廓一致, group: ["f000f", "f020d"], generated: true }
-- { type: 整体轮廓一致, group: ["f0011", "f007e"], generated: true }
-- { type: 整体轮廓一致, group: ["0012c", "f0286"], generated: true }
-- { type: 整体轮廓一致, group: ["f0024", "f027b", "f0295"], generated: true }
-- { type: 整体轮廓一致, group: ["f0040", "f02d2"], generated: true }
-- { type: 整体轮廓一致, group: ["f0052", "f030e", "f0333", "f057b"], generated: true }
-- { type: 整体轮廓一致, group: ["f0053", "f030f", "f0334", "f057c"], generated: true }
-- { type: 整体轮廓一致, group: ["f0058", "f0059", "f0079"], generated: true }
-- { type: 整体轮廓一致, group: ["f005c", "f031a", "f031f", "f056c"], generated: true }
-- { type: 整体轮廓一致, group: ["f005d", "f0316"], generated: true }
-- { type: 整体轮廓一致, group: ["f007c", "f033d"], generated: true }
-- { type: 整体轮廓一致, group: ["f0080", "f0349"], generated: true }
-- { type: 整体轮廓一致, group: ["f0208", "f024c"], generated: true }
-- { type: 整体轮廓一致, group: ["f0211", "f0318"], generated: true }
-- { type: 整体轮廓一致, group: ["f0216", "f0320"], generated: true }
-- { type: 整体轮廓一致, group: ["f021d", "f023a", "f024b"], generated: true }
-- { type: 整体轮廓一致, group: ["f0228", "f0236"], generated: true }
-- { type: 整体轮廓一致, group: ["f023d", "f040f", "f0478", "f0613"], generated: true }
-- { type: 整体轮廓一致, group: ["f0252", "f0253", "f025f"], generated: true }
-- { type: 整体轮廓一致, group: ["f0257", "f0300"], generated: true }
-- { type: 整体轮廓一致, group: ["f0274", "f04af"], generated: true }
-- { type: 整体轮廓一致, group: ["f0275", "f04b0"], generated: true }
-- { type: 整体轮廓一致, group: ["f02a0", "f02cb"], generated: true }
-- { type: 整体轮廓一致, group: ["f02ad", "f02de"], generated: true }
-- { type: 整体轮廓一致, group: ["f02b7", "f02c2"], generated: true }
-- { type: 整体轮廓一致, group: ["f02cf", "f02fb"], generated: true }
-- { type: 整体轮廓一致, group: ["f0331", "f0579"], generated: true }
-- { type: 整体轮廓一致, group: ["f0401", "f0607"], generated: true }
-- { type: 整体轮廓一致, group: ["f0424", "f0568"], generated: true }
-- { type: 整体轮廓一致, group: ["f0426", "f0569"], generated: true }
-- { type: 整体轮廓一致, group: ["f042f", "f062b"], generated: true }
-- { type: 整体轮廓一致, group: ["f0453", "f064c"], generated: true }
-- { type: 整体轮廓一致, group: ["f045f", "f046b"], generated: true }
-- { type: 整体轮廓一致, group: ["f0460", "f0666"], generated: true }
-- { type: 整体轮廓一致, group: ["f0465", "f0662", "f0669", "f084e"], generated: true }
-- { type: 整体轮廓一致, group: ["f046f", "f0673"], generated: true }
-- { type: 整体轮廓一致, group: ["f0471", "f066e"], generated: true }
-- { type: 整体轮廓一致, group: ["f0474", "f0612", "f067b", "f080e"], generated: true }
-- { type: 整体轮廓一致, group: ["f0480", "f0674", "f0683", "f0857"], generated: true }
-- { type: 整体轮廓一致, group: ["f04d2", "f06c5"], generated: true }
-- { type: 整体轮廓一致, group: ["f04f2", "f06e3"], generated: true }
-- { type: 整体轮廓一致, group: ["f04f5", "f06e5"], generated: true }
-- { type: 整体轮廓一致, group: ["f04f7", "f0526"], generated: true }
-- { type: 整体轮廓一致, group: ["f0500", "f0700"], generated: true }
-- { type: 整体轮廓一致, group: ["f0514", "f0712"], generated: true }
-- { type: 整体轮廓一致, group: ["f052f", "f067a"], generated: true }
-- { type: 整体轮廓一致, group: ["f056b", "f0584"], generated: true }
-- { type: 整体轮廓一致, group: ["f065f", "f066c"], generated: true }
-- { type: 整体轮廓一致, group: ["f0664", "f084f"], generated: true }
-- { type: 整体轮廓一致, group: ["f0665", "f0671"], generated: true }
-- { type: 整体轮廓一致, group: ["f0668", "f084d", "f0851", "f0a22"], generated: true }
-- { type: 整体轮廓一致, group: ["f067e", "f0855", "f085e", "f0a25"], generated: true }
-- { type: 整体轮廓一致, group: ["f0681", "f0856", "f0860", "f0a26"], generated: true }
-- { type: 整体轮廓一致, group: ["f0690", "f086c"], generated: true }
-- { type: 整体轮廓一致, group: ["f0694", "f086f"], generated: true }
-- { type: 整体轮廓一致, group: ["f06e8", "f06f4"], generated: true }
-- { type: 整体轮廓一致, group: ["f06f8", "f071b"], generated: true }
-- { type: 整体轮廓一致, group: ["f0813", "f0a0d"], generated: true }
-- { type: 整体轮廓一致, group: ["f085d", "f0a24", "f0a2a"], generated: true }
-- { type: 整体轮廓一致, group: ["f086b", "f0a30"], generated: true }
-- { type: 整体轮廓一致, group: ["f08c1", "f0a5c"], generated: true }
-- { type: 整体轮廓一致, group: ["f0a07", "f0c05"], generated: true }
-- { type: 整体轮廓一致, group: ["f0a47", "f0c17"], generated: true }
-- { type: 笔画按类一致, group: ["00104", "00105", "00106", "f0001", "f0002", "f0003"], generated: true }
-- { type: 笔画按类一致, group: ["00109", "0010a", "0010b", "0010c", "f0004", "f0005", "f0006"], generated: true }
-- { type: 笔画按类一致, group: ["0010f", "f0007", "f0008", "f0009", "f000a"], generated: true }
-- { type: 笔画按类一致, group: ["00110", "00111", "00112", "00113", "00115", "00117", "00119", "0011a", "0011b", "0011d", "f000b", "f000c", "f000d", "f000e", "f000f", "f0010", "f0011", "f0012"], generated: true }
-- { type: 笔画按类一致, group: ["0011f", "00120", "00122", "00123", "f0013"], generated: true }
-- { type: 笔画按类一致, group: ["00124", "f0014"], generated: true }
-- { type: 笔画按类一致, group: ["00127", "00128", "00129", "0012a", "0012b", "f0015"], generated: true }
-- { type: 笔画按类一致, group: ["0012c", "0012e", "f0016", "f0018", "f0019", "f001a", "f001b"], generated: true }
-- { type: 笔画按类一致, group: ["0012f", "00130", "f001c", "f001d", "f001e", "f001f", "f0020", "f0021", "f0022", "f0023", "f0024"], generated: true }
-- { type: 笔画按类一致, group: ["00133", "00134", "00135", "00136", "f0025", "f0026"], generated: true }
-- { type: 笔画按类一致, group: ["00137", "00139", "0013b", "0013c", "f0027", "f0028", "f0029", "f002a"], generated: true }
-- { type: 笔画按类一致, group: ["0013f", "00140", "00141", "f002c", "f002d", "f002e"], generated: true }
-- { type: 笔画按类一致, group: ["00143", "00144", "00145", "0014a", "f002f", "f0030", "f0031", "f0032"], generated: true }
-- { type: 笔画按类一致, group: ["0014c", "0014e", "0014f", "00151", "00153", "00154", "00156", "00158", "0015a", "0015b", "0015e", "0015f", "00160", "00161", "00162", "f0035", "f0036", "f0037", "f0038", "f0039", "f003a", "f003b", "f003c", "f003e", "f003f", "f0040", "f0041", "f0042"], generated: true }
-- { type: 笔画按类一致, group: ["00170", "00171", "f0044"], generated: true }
-- { type: 笔画按类一致, group: ["00174", "f0045", "f0047"], generated: true }
-- { type: 笔画按类一致, group: ["00175", "00177", "f0048", "f0049", "f004a", "f004b", "f004c", "f004d", "f004e"], generated: true }
-- { type: 笔画按类一致, group: ["00178", "00179", "0017a", "f004f", "f0050", "f0051", "f0052", "f0053", "f0054", "f0055", "f0056", "f0057"], generated: true }
-- { type: 笔画按类一致, group: ["0017d", "0017e", "0017f", "00180", "00181", "00183", "00184", "00186", "f0058", "f0059", "f005a", "f005b", "f005c", "f005d", "f005e", "f005f", "f0060", "f0061", "f0062"], generated: true }
-- { type: 笔画按类一致, group: ["00188", "00189", "0018a", "0018c", "0018d", "0018e", "0018f", "00191", "00194", "00195", "f0063", "f0064", "f0065", "f0066", "f0067", "f0068", "f0069", "f006b"], generated: true }
-- { type: 笔画按类一致, group: ["00197", "00198", "0019a", "0019b", "0019c", "0019d", "0019f", "001a2", "001a3", "f006d", "f006e", "f006f", "f0070", "f0071", "f0072", "f0073", "f0075", "f0076", "f0077", "f0078"], generated: true }
-- { type: 笔画按类一致, group: ["001a5", "001a7", "001a8", "001a9", "001aa", "001ad", "f0079", "f007a", "f007b", "f007c", "f007d", "f007e", "f007f", "f0080"], generated: true }
-- { type: 笔画按类一致, group: ["00201", "00203", "f0200", "f0201", "f0202"], generated: true }
-- { type: 笔画按类一致, group: ["00205", "00206", "f0203"], generated: true }
-- { type: 笔画按类一致, group: ["00207", "f0204"], generated: true }
-- { type: 笔画按类一致, group: ["00208", "00209", "0020b", "f0205", "f0206", "f0207", "f0208", "f0209", "f020a", "f020b", "f020c", "f020d", "f020e"], generated: true }
-- { type: 笔画按类一致, group: ["0020d", "0020e", "00210", "00212", "00214", "f020f", "f0210", "f0211", "f0212"], generated: true }
-- { type: 笔画按类一致, group: ["00217", "f0213"], generated: true }
-- { type: 笔画按类一致, group: ["00219", "0021b", "f0214"], generated: true }
-- { type: 笔画按类一致, group: ["0021d", "0021f", "00220", "f0215", "f0216", "f0217", "f0218", "f0219", "f021a", "f021b"], generated: true }
-- { type: 笔画按类一致, group: ["00222", "00223", "f021c", "f021d", "f021e", "f021f", "f0220", "f0221", "f0222", "f0223", "f0224", "f0225", "f0226"], generated: true }
-- { type: 笔画按类一致, group: ["00224", "00225", "f022a"], generated: true }
-- { type: 笔画按类一致, group: ["00227", "00228", "0022a", "0022b", "f022b", "f022c", "f022d", "f022e", "f022f", "f0230", "f0231", "f0233", "f0234", "f0235", "f0236"], generated: true }
-- { type: 笔画按类一致, group: ["0022e", "f0239", "f023a", "f023b", "f023c", "f023d", "f023e", "f0241", "f0242", "f0243", "f0244", "f0245", "f0246"], generated: true }
-- { type: 笔画按类一致, group: ["00234", "f024f", "f0250", "f0251"], generated: true }
-- { type: 笔画按类一致, group: ["00237", "00238", "f0252", "f0253", "f0254", "f0255"], generated: true }
-- { type: 笔画按类一致, group: ["0023b", "f0256", "f0257", "f0258", "f0259"], generated: true }
-- { type: 笔画按类一致, group: ["00245", "00246", "00247", "f0264"], generated: true }
-- { type: 笔画按类一致, group: ["00248", "f0265", "f0266", "f0268", "f0269", "f026a"], generated: true }
-- { type: 笔画按类一致, group: ["0024a", "f0270", "f0271", "f0272", "f0273"], generated: true }
-- { type: 笔画按类一致, group: ["0024b", "f0274", "f0275", "f0276", "f0277", "f0278", "f0279", "f027a", "f027b", "f027c", "f027d"], generated: true }
-- { type: 笔画按类一致, group: ["0024e", "f0284", "f0285"], generated: true }
-- { type: 笔画按类一致, group: ["00250", "f0286", "f0287"], generated: true }
-- { type: 笔画按类一致, group: ["00258", "0025a", "0025b", "0025c", "0025d", "f028b", "f028c", "f028d", "f028e", "f028f"], generated: true }
-- { type: 笔画按类一致, group: ["00268", "f0291", "f0292", "f0293"], generated: true }
-- { type: 笔画按类一致, group: ["00269", "f0294", "f0295"], generated: true }
-- { type: 笔画按类一致, group: ["0026e", "00271", "f0296", "f0297"], generated: true }
-- { type: 笔画按类一致, group: ["00276", "f029a", "f029b", "f029c"], generated: true }
-- { type: 笔画按类一致, group: ["00277", "f029d", "f029e", "f029f", "f02a0", "f02a1"], generated: true }
-- { type: 笔画按类一致, group: ["00279", "f02aa"], generated: true }
-- { type: 笔画按类一致, group: ["0027a", "f02ad", "f02ae", "f02af"], generated: true }
-- { type: 笔画按类一致, group: ["0027b", "0027c", "f02b0", "f02b1", "f02b2", "f02b3", "f02b4", "f02b5"], generated: true }
-- { type: 笔画按类一致, group: ["0027e", "f02b6", "f02b7"], generated: true }
-- { type: 笔画按类一致, group: ["00280", "00281", "f02ba", "f02bb", "f02bc", "f02bd", "f02be", "f02bf"], generated: true }
-- { type: 笔画按类一致, group: ["00286", "f02c4", "f02c5", "f02c6"], generated: true }
-- { type: 笔画按类一致, group: ["00287", "f02c7", "f02c8", "f02c9", "f02ca"], generated: true }
-- { type: 笔画按类一致, group: ["0028d", "0028e", "0028f", "f02d6", "f02d7", "f02d8", "f02d9", "f02da", "f02db", "f02dc"], generated: true }
-- { type: 笔画按类一致, group: ["00290", "00291", "00292", "00293", "00296", "00298", "00299", "002a1", "f02dd", "f02de", "f02df", "f02e0", "f02e1", "f02e2", "f02e3", "f02e5", "f02e6", "f02e7", "f02e8", "f02e9"], generated: true }
-- { type: 笔画按类一致, group: ["002a3", "f02ea", "f02eb", "f02ec", "f02ed"], generated: true }
-- { type: 笔画按类一致, group: ["002a5", "f02f0"], generated: true }
-- { type: 笔画按类一致, group: ["002a7", "f02f2"], generated: true }
-- { type: 笔画按类一致, group: ["002a9", "f02f3"], generated: true }
-- { type: 笔画按类一致, group: ["002ab", "f02f5", "f02f6"], generated: true }
-- { type: 笔画按类一致, group: ["002b0", "f02f9"], generated: true }
-- { type: 笔画按类一致, group: ["002b5", "f02fa"], generated: true }
-- { type: 笔画按类一致, group: ["002b6", "f0300", "f0301", "f0302", "f0303"], generated: true }
-- { type: 笔画按类一致, group: ["002b7", "002b9", "f0304", "f0305"], generated: true }
-- { type: 笔画按类一致, group: ["002bb", "002bd", "f0306"], generated: true }
-- { type: 笔画按类一致, group: ["002c1", "f0307", "f0308", "f0309", "f030a"], generated: true }
-- { type: 笔画按类一致, group: ["002c2", "002c3", "f030b", "f030c"], generated: true }
-- { type: 笔画按类一致, group: ["002c7", "002c8", "002ca", "002cb", "f0310", "f0311"], generated: true }
-- { type: 笔画按类一致, group: ["002ce", "002d0", "f0312", "f0313", "f0314", "f0315", "f0316", "f0317", "f0318", "f0319"], generated: true }
-- { type: 笔画按类一致, group: ["002d4", "002d5", "f031a", "f031b", "f031c"], generated: true }
-- { type: 笔画按类一致, group: ["002d6", "f031d", "f031e", "f031f", "f0320"], generated: true }
-- { type: 笔画按类一致, group: ["002db", "f0321"], generated: true }
-- { type: 笔画按类一致, group: ["002dd", "f0322", "f0323", "f0324"], generated: true }
-- { type: 笔画按类一致, group: ["002df", "002e0", "002e4", "002e6", "002e7", "002e8", "f0325", "f0326", "f0327", "f0328", "f032a", "f032b", "f032c", "f032d"], generated: true }
-- { type: 笔画按类一致, group: ["002ed", "002ee", "f0337", "f0338", "f0339", "f033a", "f033b"], generated: true }
-- { type: 笔画按类一致, group: ["002ef", "002f1", "f033f", "f0340", "f0341"], generated: true }
-- { type: 笔画按类一致, group: ["00304", "f0400"], generated: true }
-- { type: 笔画按类一致, group: ["00307", "00308", "f0404", "f0405", "f0406"], generated: true }
-- { type: 笔画按类一致, group: ["0030a", "f0407", "f0408"], generated: true }
-- { type: 笔画按类一致, group: ["0030b", "f0409", "f040a"], generated: true }
-- { type: 笔画按类一致, group: ["00311", "00314", "f040f", "f0410"], generated: true }
-- { type: 笔画按类一致, group: ["00319", "f0414", "f0415", "f0416"], generated: true }
-- { type: 笔画按类一致, group: ["0031c", "f0417", "f0418", "f0419", "f041a", "f041b", "f041c", "f041d"], generated: true }
-- { type: 笔画按类一致, group: ["0031d", "f041e", "f0420", "f0421"], generated: true }
-- { type: 笔画按类一致, group: ["0031e", "f0422", "f0423", "f0424"], generated: true }
-- { type: 笔画按类一致, group: ["0031f", "f0425", "f0426", "f0427", "f0428", "f0429", "f042a", "f042b", "f042c", "f042d"], generated: true }
-- { type: 笔画按类一致, group: ["00322", "f042e", "f042f", "f0430", "f0431", "f0432", "f0433", "f0434"], generated: true }
-- { type: 笔画按类一致, group: ["00325", "00326", "f0435", "f0436", "f0437", "f0438"], generated: true }
-- { type: 笔画按类一致, group: ["00327", "f0439"], generated: true }
-- { type: 笔画按类一致, group: ["0032b", "f043f", "f0440", "f0441", "f0442", "f0443", "f0444", "f0445", "f0446"], generated: true }
-- { type: 笔画按类一致, group: ["00332", "00333", "f0451", "f0452"], generated: true }
-- { type: 笔画按类一致, group: ["00336", "f0461"], generated: true }
-- { type: 笔画按类一致, group: ["00339", "f0467", "f0468", "f0469"], generated: true }
-- { type: 笔画按类一致, group: ["0033b", "f0470", "f0471", "f0472", "f0473", "f0474", "f0475"], generated: true }
-- { type: 笔画按类一致, group: ["0033c", "0033d", "f0476", "f0477", "f0478", "f0479", "f047a", "f047d", "f047e"], generated: true }
-- { type: 笔画按类一致, group: ["00341", "f048c"], generated: true }
-- { type: 笔画按类一致, group: ["00346", "00347", "f0490", "f0491", "f0492"], generated: true }
-- { type: 笔画按类一致, group: ["0034f", "f0496", "f0497"], generated: true }
-- { type: 笔画按类一致, group: ["00352", "f0498", "f0499", "f049a", "f049b", "f049c"], generated: true }
-- { type: 笔画按类一致, group: ["00355", "f04a0"], generated: true }
-- { type: 笔画按类一致, group: ["00359", "f04a4", "f04a5", "f04a6"], generated: true }
-- { type: 笔画按类一致, group: ["0035d", "f04b3", "f04b4"], generated: true }
-- { type: 笔画按类一致, group: ["00360", "00361", "f04bf"], generated: true }
-- { type: 笔画按类一致, group: ["00365", "f04c6"], generated: true }
-- { type: 笔画按类一致, group: ["00368", "0036a", "0036e", "0036f", "00370", "f04c8", "f04c9"], generated: true }
-- { type: 笔画按类一致, group: ["00372", "f04ca", "f04cb", "f04cc"], generated: true }
-- { type: 笔画按类一致, group: ["00376", "00378", "f04d6", "f04d7", "f04d8"], generated: true }
-- { type: 笔画按类一致, group: ["00379", "f04d9", "f04da"], generated: true }
-- { type: 笔画按类一致, group: ["0037c", "f04dc", "f04dd"], generated: true }
-- { type: 笔画按类一致, group: ["00385", "00386", "00387", "f04df", "f04e0"], generated: true }
-- { type: 笔画按类一致, group: ["0038e", "0038f", "f04e1"], generated: true }
-- { type: 笔画按类一致, group: ["00396", "00397", "00398", "00399", "f04e2", "f04e3"], generated: true }
-- { type: 笔画按类一致, group: ["0039e", "f04f8", "f04f9"], generated: true }
-- { type: 笔画按类一致, group: ["0039f", "f04fa", "f04fb", "f04fc"], generated: true }
-- { type: 笔画按类一致, group: ["003a1", "003a2", "f0500", "f0501"], generated: true }
-- { type: 笔画按类一致, group: ["003a5", "f0505", "f0506"], generated: true }
-- { type: 笔画按类一致, group: ["003a7", "f0508", "f0509", "f050a", "f050b", "f050c", "f050d", "f050e", "f050f"], generated: true }
-- { type: 笔画按类一致, group: ["003a8", "f0510"], generated: true }
-- { type: 笔画按类一致, group: ["003ac", "f0517"], generated: true }
-- { type: 笔画按类一致, group: ["003af", "f0519", "f051a"], generated: true }
-- { type: 笔画按类一致, group: ["003b2", "f0528"], generated: true }
-- { type: 笔画按类一致, group: ["003bc", "f052a"], generated: true }
-- { type: 笔画按类一致, group: ["003bd", "003be", "f052b", "f052c", "f052d", "f052e", "f052f", "f0530"], generated: true }
-- { type: 笔画按类一致, group: ["003c3", "f0532"], generated: true }
-- { type: 笔画按类一致, group: ["003c5", "f0533", "f0534", "f0535"], generated: true }
-- { type: 笔画按类一致, group: ["003d8", "f0540", "f0541", "f0542"], generated: true }
-- { type: 笔画按类一致, group: ["003d9", "f0547"], generated: true }
-- { type: 笔画按类一致, group: ["003f6", "003f7", "f055d"], generated: true }
-- { type: 笔画按类一致, group: ["003fc", "f0561"], generated: true }
-- { type: 笔画按类一致, group: ["003fd", "f0566"], generated: true }
-- { type: 笔画按类一致, group: ["00401", "00402", "f0603", "f0605"], generated: true }
-- { type: 笔画按类一致, group: ["00405", "f060d"], generated: true }
-- { type: 笔画按类一致, group: ["00407", "00408", "f060f"], generated: true }
-- { type: 笔画按类一致, group: ["00415", "f0616", "f0617", "f0618"], generated: true }
-- { type: 笔画按类一致, group: ["00419", "f061e", "f061f", "f0620", "f0621", "f0622", "f0623", "f0624"], generated: true }
-- { type: 笔画按类一致, group: ["0041d", "0041e", "f0631", "f0632", "f0633"], generated: true }
-- { type: 笔画按类一致, group: ["00423", "f063d"], generated: true }
-- { type: 笔画按类一致, group: ["00429", "f064a"], generated: true }
-- { type: 笔画按类一致, group: ["0042c", "f0652", "f0653"], generated: true }
-- { type: 笔画按类一致, group: ["00434", "f0675"], generated: true }
-- { type: 笔画按类一致, group: ["00435", "00436", "f0676", "f0677", "f0678", "f0679", "f067a", "f067b", "f067c", "f067d"], generated: true }
-- { type: 笔画按类一致, group: ["0043a", "f0685", "f0686"], generated: true }
-- { type: 笔画按类一致, group: ["0043c", "f068d"], generated: true }
-- { type: 笔画按类一致, group: ["0043f", "00440", "f0693"], generated: true }
-- { type: 笔画按类一致, group: ["00451", "00453", "f06b3", "f06b4", "f06b5"], generated: true }
-- { type: 笔画按类一致, group: ["00456", "00458", "00459", "0045c", "f06b6"], generated: true }
-- { type: 笔画按类一致, group: ["00464", "f06ba", "f06bb", "f06bc"], generated: true }
-- { type: 笔画按类一致, group: ["0046a", "0046b", "f06c1", "f06c2"], generated: true }
-- { type: 笔画按类一致, group: ["0046d", "f06c3"], generated: true }
-- { type: 笔画按类一致, group: ["00478", "00479", "f06c6", "f06c7"], generated: true }
-- { type: 笔画按类一致, group: ["00488", "f06cd", "f06ce", "f06cf", "f06d0"], generated: true }
-- { type: 笔画按类一致, group: ["00489", "f06d4"], generated: true }
-- { type: 笔画按类一致, group: ["0048a", "0048c", "f06d7"], generated: true }
-- { type: 笔画按类一致, group: ["0048d", "f06e0", "f06e1", "f06e2"], generated: true }
-- { type: 笔画按类一致, group: ["00493", "f0709", "f070a", "f070b"], generated: true }
-- { type: 笔画按类一致, group: ["0049d", "f0719"], generated: true }
-- { type: 笔画按类一致, group: ["004a0", "f071d"], generated: true }
-- { type: 笔画按类一致, group: ["004a1", "f071e"], generated: true }
-- { type: 笔画按类一致, group: ["004a7", "f0724", "f0725"], generated: true }
-- { type: 笔画按类一致, group: ["004bf", "f074a", "f074b", "f074c"], generated: true }
-- { type: 笔画按类一致, group: ["00507", "f080d"], generated: true }
-- { type: 笔画按类一致, group: ["0050e", "f082b"], generated: true }
-- { type: 笔画按类一致, group: ["00511", "f083b", "f083c", "f083d"], generated: true }
-- { type: 笔画按类一致, group: ["00512", "f0840", "f0841", "f0842"], generated: true }
-- { type: 笔画按类一致, group: ["00515", "f0846", "f0847"], generated: true }
-- { type: 笔画按类一致, group: ["00519", "f0849"], generated: true }
-- { type: 笔画按类一致, group: ["0051f", "f084f"], generated: true }
-- { type: 笔画按类一致, group: ["00524", "f0852"], generated: true }
-- { type: 笔画按类一致, group: ["00525", "f085a"], generated: true }
-- { type: 笔画按类一致, group: ["00535", "f0883", "f0884"], generated: true }
-- { type: 笔画按类一致, group: ["00538", "f088e", "f088f"], generated: true }
-- { type: 笔画按类一致, group: ["00549", "f08a5"], generated: true }
-- { type: 笔画按类一致, group: ["00550", "f08ae"], generated: true }
-- { type: 笔画按类一致, group: ["00551", "f08ca"], generated: true }
-- { type: 笔画按类一致, group: ["00555", "f08d2"], generated: true }
-- { type: 笔画按类一致, group: ["00556", "f08d3"], generated: true }
-- { type: 笔画按类一致, group: ["00557", "f08d4"], generated: true }
-- { type: 笔画按类一致, group: ["0057a", "f08fc"], generated: true }
-- { type: 笔画按类一致, group: ["00605", "f0a0d"], generated: true }
-- { type: 笔画按类一致, group: ["00606", "f0a13"], generated: true }
-- { type: 笔画按类一致, group: ["0060e", "f0a1b"], generated: true }
-- { type: 笔画按类一致, group: ["0060f", "f0a1c"], generated: true }
-- { type: 笔画按类一致, group: ["00631", "f0a3e"], generated: true }
-- { type: 笔画按类一致, group: ["0071e", "f0c21"], generated: true }
-- { type: 笔画按类一致, group: ["d7001", "f0568"], generated: true }
-- { type: 笔画按类一致, group: ["d7005", "f056a"], generated: true }
-- { type: 笔画按类一致, group: ["d7008", "f0570"], generated: true }
-- { type: 笔画按类一致, group: ["d7009", "f0572", "f0573", "f0574"], generated: true }
-- { type: 笔画按类一致, group: ["d7011", "f0584", "f0585", "f0586"], generated: true }
-- { type: 笔画按类一致, group: ["f0227", "f0228", "f0229"], generated: true }
-- { type: 笔画按类一致, group: ["f0249", "f024a"], generated: true }
-- { type: 笔画按类一致, group: ["f024b", "f024c", "f024d", "f024e"], generated: true }
-- { type: 笔画按类一致, group: ["f025a", "f025b", "f025c", "f025d", "f025e"], generated: true }
-- { type: 笔画按类一致, group: ["f025f", "f0260", "f0261", "f0262", "f0263"], generated: true }
-- { type: 笔画按类一致, group: ["f026b", "f026c", "f026d", "f026e", "f026f"], generated: true }
-- { type: 笔画按类一致, group: ["f027e", "f027f", "f0280"], generated: true }
-- { type: 笔画按类一致, group: ["f0289", "f028a"], generated: true }
-- { type: 笔画按类一致, group: ["f0298", "f0299"], generated: true }
-- { type: 笔画按类一致, group: ["f02a2", "f02a3", "f02a4", "f02a5", "f02a6", "f02a7", "f02a8", "f02a9"], generated: true }
-- { type: 笔画按类一致, group: ["f02ab", "f02ac"], generated: true }
-- { type: 笔画按类一致, group: ["f02c0", "f02c1", "f02c2", "f02c3"], generated: true }
-- { type: 笔画按类一致, group: ["f02cb", "f02cc", "f02cd"], generated: true }
-- { type: 笔画按类一致, group: ["f02ce", "f02cf", "f02d0", "f02d1", "f02d2"], generated: true }
-- { type: 笔画按类一致, group: ["f02d3", "f02d4", "f02d5"], generated: true }
-- { type: 笔画按类一致, group: ["f02f7", "f02f8"], generated: true }
-- { type: 笔画按类一致, group: ["f02fb", "f02fc"], generated: true }
-- { type: 笔画按类一致, group: ["f02fd", "f02fe", "f02ff"], generated: true }
-- { type: 笔画按类一致, group: ["f030d", "f030e", "f030f"], generated: true }
-- { type: 笔画按类一致, group: ["f032f", "f0330", "f0331", "f0332"], generated: true }
-- { type: 笔画按类一致, group: ["f0333", "f0334"], generated: true }
-- { type: 笔画按类一致, group: ["f0335", "f0336"], generated: true }
-- { type: 笔画按类一致, group: ["f033c", "f033d", "f033e"], generated: true }
-- { type: 笔画按类一致, group: ["f0342", "f0343"], generated: true }
-- { type: 笔画按类一致, group: ["f0344", "f0345", "f0346"], generated: true }
-- { type: 笔画按类一致, group: ["f0347", "f0348", "f0349"], generated: true }
-- { type: 笔画按类一致, group: ["f0401", "f0402", "f0403"], generated: true }
-- { type: 笔画按类一致, group: ["f040c", "f040d", "f040e"], generated: true }
-- { type: 笔画按类一致, group: ["f0411", "f0412", "f0413"], generated: true }
-- { type: 笔画按类一致, group: ["f043b", "f043c", "f043d", "f043e"], generated: true }
-- { type: 笔画按类一致, group: ["f0448", "f0449", "f044a"], generated: true }
-- { type: 笔画按类一致, group: ["f044b", "f044c"], generated: true }
-- { type: 笔画按类一致, group: ["f044e", "f044f", "f0450"], generated: true }
-- { type: 笔画按类一致, group: ["f0453", "f0454", "f0455"], generated: true }
-- { type: 笔画按类一致, group: ["f0456", "f0457", "f0458", "f0459", "f045a"], generated: true }
-- { type: 笔画按类一致, group: ["f045d", "f045e"], generated: true }
-- { type: 笔画按类一致, group: ["f045f", "f0460"], generated: true }
-- { type: 笔画按类一致, group: ["f0463", "f0464"], generated: true }
-- { type: 笔画按类一致, group: ["f046a", "f046b", "f046c"], generated: true }
-- { type: 笔画按类一致, group: ["f046d", "f046e", "f046f"], generated: true }
-- { type: 笔画按类一致, group: ["f047f", "f0480"], generated: true }
-- { type: 笔画按类一致, group: ["f0482", "f0483"], generated: true }
-- { type: 笔画按类一致, group: ["f0486", "f0487"], generated: true }
-- { type: 笔画按类一致, group: ["f0488", "f0489"], generated: true }
-- { type: 笔画按类一致, group: ["f0494", "f0495"], generated: true }
-- { type: 笔画按类一致, group: ["f04a2", "f04a3"], generated: true }
-- { type: 笔画按类一致, group: ["f04a9", "f04aa", "f04ab", "f04ac", "f04ad", "f04ae"], generated: true }
-- { type: 笔画按类一致, group: ["f04af", "f04b0", "f04b1", "f04b2"], generated: true }
-- { type: 笔画按类一致, group: ["f04b6", "f04b7"], generated: true }
-- { type: 笔画按类一致, group: ["f04b8", "f04b9"], generated: true }
-- { type: 笔画按类一致, group: ["f04ba", "f04bb", "f04bc", "f04bd"], generated: true }
-- { type: 笔画按类一致, group: ["f04c0", "f04c1"], generated: true }
-- { type: 笔画按类一致, group: ["f04cd", "f04ce", "f04cf", "f04d0", "f04d1"], generated: true }
-- { type: 笔画按类一致, group: ["f04d2", "f04d3", "f04d4", "f04d5"], generated: true }
-- { type: 笔画按类一致, group: ["f04e6", "f04e7", "f04e8", "f04e9"], generated: true }
-- { type: 笔画按类一致, group: ["f04ea", "f04eb", "f04ec"], generated: true }
-- { type: 笔画按类一致, group: ["f04ed", "f04ee", "f04ef", "f04f0", "f04f1"], generated: true }
-- { type: 笔画按类一致, group: ["f04f2", "f04f3"], generated: true }
-- { type: 笔画按类一致, group: ["f04f6", "f04f7"], generated: true }
-- { type: 笔画按类一致, group: ["f04fe", "f04ff"], generated: true }
-- { type: 笔画按类一致, group: ["f0502", "f0503"], generated: true }
-- { type: 笔画按类一致, group: ["f0512", "f0513"], generated: true }
-- { type: 笔画按类一致, group: ["f0514", "f0515"], generated: true }
-- { type: 笔画按类一致, group: ["f051c", "f051d"], generated: true }
-- { type: 笔画按类一致, group: ["f051f", "f0520"], generated: true }
-- { type: 笔画按类一致, group: ["f0521", "f0522", "f0523"], generated: true }
-- { type: 笔画按类一致, group: ["f0524", "f0525"], generated: true }
-- { type: 笔画按类一致, group: ["f0526", "f0527"], generated: true }
-- { type: 笔画按类一致, group: ["f053e", "f053f"], generated: true }
-- { type: 笔画按类一致, group: ["f054f", "f0550"], generated: true }
-- { type: 笔画按类一致, group: ["f0551", "f0552", "f0553"], generated: true }
-- { type: 笔画按类一致, group: ["f0557", "f0558", "f0559"], generated: true }
-- { type: 笔画按类一致, group: ["f055f", "f0560"], generated: true }
-- { type: 笔画按类一致, group: ["f0562", "f0563"], generated: true }
-- { type: 笔画按类一致, group: ["f056b", "f056c", "f056d", "f056e"], generated: true }
-- { type: 笔画按类一致, group: ["f0575", "f0576"], generated: true }
-- { type: 笔画按类一致, group: ["f0579", "f057a"], generated: true }
-- { type: 笔画按类一致, group: ["f057b", "f057c"], generated: true }
-- { type: 笔画按类一致, group: ["f057e", "f057f"], generated: true }
-- { type: 笔画按类一致, group: ["f0608", "f0609"], generated: true }
-- { type: 笔画按类一致, group: ["f060a", "f060b"], generated: true }
-- { type: 笔画按类一致, group: ["f0610", "f0611"], generated: true }
-- { type: 笔画按类一致, group: ["f0614", "f0615"], generated: true }
-- { type: 笔画按类一致, group: ["f0619", "f061a"], generated: true }
-- { type: 笔画按类一致, group: ["f061b", "f061c"], generated: true }
-- { type: 笔画按类一致, group: ["f0626", "f0627", "f0628", "f0629", "f062a"], generated: true }
-- { type: 笔画按类一致, group: ["f062b", "f062c", "f062d", "f062e", "f062f", "f0630"], generated: true }
-- { type: 笔画按类一致, group: ["f0636", "f0637"], generated: true }
-- { type: 笔画按类一致, group: ["f0638", "f0639", "f063a"], generated: true }
-- { type: 笔画按类一致, group: ["f063b", "f063c"], generated: true }
-- { type: 笔画按类一致, group: ["f063e", "f063f", "f0640"], generated: true }
-- { type: 笔画按类一致, group: ["f0642", "f0643"], generated: true }
-- { type: 笔画按类一致, group: ["f064e", "f064f", "f0650", "f0651"], generated: true }
-- { type: 笔画按类一致, group: ["f0654", "f0655"], generated: true }
-- { type: 笔画按类一致, group: ["f0657", "f0658", "f0659", "f065a"], generated: true }
-- { type: 笔画按类一致, group: ["f065c", "f065d", "f065e"], generated: true }
-- { type: 笔画按类一致, group: ["f065f", "f0660", "f0661"], generated: true }
-- { type: 笔画按类一致, group: ["f0663", "f0664"], generated: true }
-- { type: 笔画按类一致, group: ["f0665", "f0666"], generated: true }
-- { type: 笔画按类一致, group: ["f066a", "f066b", "f066c", "f066d"], generated: true }
-- { type: 笔画按类一致, group: ["f066e", "f066f"], generated: true }
-- { type: 笔画按类一致, group: ["f0670", "f0671"], generated: true }
-- { type: 笔画按类一致, group: ["f0680", "f0681"], generated: true }
-- { type: 笔画按类一致, group: ["f0682", "f0683"], generated: true }
-- { type: 笔画按类一致, group: ["f0687", "f0688"], generated: true }
-- { type: 笔画按类一致, group: ["f068b", "f068c"], generated: true }
-- { type: 笔画按类一致, group: ["f0694", "f0695", "f0696"], generated: true }
-- { type: 笔画按类一致, group: ["f069a", "f069b"], generated: true }
-- { type: 笔画按类一致, group: ["f069c", "f069d", "f069e", "f069f", "f06a0"], generated: true }
-- { type: 笔画按类一致, group: ["f06a1", "f06a2"], generated: true }
-- { type: 笔画按类一致, group: ["f06a5", "f06a6", "f06a7"], generated: true }
-- { type: 笔画按类一致, group: ["f06a8", "f06a9"], generated: true }
-- { type: 笔画按类一致, group: ["f06b7", "f06b8", "f06b9"], generated: true }
-- { type: 笔画按类一致, group: ["f06be", "f06bf"], generated: true }
-- { type: 笔画按类一致, group: ["f06c8", "f06c9"], generated: true }
-- { type: 笔画按类一致, group: ["f06d1", "f06d2"], generated: true }
-- { type: 笔画按类一致, group: ["f06d8", "f06d9"], generated: true }
-- { type: 笔画按类一致, group: ["f06db", "f06dc"], generated: true }
-- { type: 笔画按类一致, group: ["f06dd", "f06de"], generated: true }
-- { type: 笔画按类一致, group: ["f06e8", "f06e9"], generated: true }
-- { type: 笔画按类一致, group: ["f06ea", "f06eb", "f06ec"], generated: true }
-- { type: 笔画按类一致, group: ["f06f0", "f06f1"], generated: true }
-- { type: 笔画按类一致, group: ["f06f7", "f06f8"], generated: true }
-- { type: 笔画按类一致, group: ["f070c", "f070d"], generated: true }
-- { type: 笔画按类一致, group: ["f070e", "f070f"], generated: true }
-- { type: 笔画按类一致, group: ["f0714", "f0715", "f0716"], generated: true }
-- { type: 笔画按类一致, group: ["f071b", "f071c"], generated: true }
-- { type: 笔画按类一致, group: ["f0726", "f0727"], generated: true }
-- { type: 笔画按类一致, group: ["f0731", "f0732"], generated: true }
-- { type: 笔画按类一致, group: ["f0734", "f0735", "f0736", "f0737"], generated: true }
-- { type: 笔画按类一致, group: ["f0738", "f0739", "f073a", "f073b"], generated: true }
-- { type: 笔画按类一致, group: ["f0757", "f0758"], generated: true }
-- { type: 笔画按类一致, group: ["f0806", "f0807"], generated: true }
-- { type: 笔画按类一致, group: ["f080f", "f0810"], generated: true }
-- { type: 笔画按类一致, group: ["f0811", "f0812", "f0813"], generated: true }
-- { type: 笔画按类一致, group: ["f0814", "f0815"], generated: true }
-- { type: 笔画按类一致, group: ["f0816", "f0817"], generated: true }
-- { type: 笔画按类一致, group: ["f0818", "f0819"], generated: true }
-- { type: 笔画按类一致, group: ["f081a", "f081b"], generated: true }
-- { type: 笔画按类一致, group: ["f081c", "f081d", "f081e", "f081f"], generated: true }
-- { type: 笔画按类一致, group: ["f0824", "f0825"], generated: true }
-- { type: 笔画按类一致, group: ["f0826", "f0827"], generated: true }
-- { type: 笔画按类一致, group: ["f0828", "f0829"], generated: true }
-- { type: 笔画按类一致, group: ["f0839", "f083a"], generated: true }
-- { type: 笔画按类一致, group: ["f0844", "f0845"], generated: true }
-- { type: 笔画按类一致, group: ["f0853", "f0854"], generated: true }
-- { type: 笔画按类一致, group: ["f085b", "f085c"], generated: true }
-- { type: 笔画按类一致, group: ["f0869", "f086a"], generated: true }
-- { type: 笔画按类一致, group: ["f086d", "f086e"], generated: true }
-- { type: 笔画按类一致, group: ["f0873", "f0874"], generated: true }
-- { type: 笔画按类一致, group: ["f0877", "f0878"], generated: true }
-- { type: 笔画按类一致, group: ["f0887", "f0888", "f0889", "f088a"], generated: true }
-- { type: 笔画按类一致, group: ["f0890", "f0891"], generated: true }
-- { type: 笔画按类一致, group: ["f0892", "f0893"], generated: true }
-- { type: 笔画按类一致, group: ["f0895", "f0896"], generated: true }
-- { type: 笔画按类一致, group: ["f0899", "f089a", "f089b"], generated: true }
-- { type: 笔画按类一致, group: ["f08a1", "f08a2"], generated: true }
-- { type: 笔画按类一致, group: ["f08a3", "f08a4"], generated: true }
-- { type: 笔画按类一致, group: ["f08a6", "f08a7"], generated: true }
-- { type: 笔画按类一致, group: ["f08b0", "f08b1"], generated: true }
-- { type: 笔画按类一致, group: ["f08b2", "f08b3"], generated: true }
-- { type: 笔画按类一致, group: ["f08be", "f08bf"], generated: true }
-- { type: 笔画按类一致, group: ["f08c3", "f08c4"], generated: true }
-- { type: 笔画按类一致, group: ["f08c8", "f08c9"], generated: true }
-- { type: 笔画按类一致, group: ["f08d5", "f08d6"], generated: true }
-- { type: 笔画按类一致, group: ["f08d9", "f08da"], generated: true }
-- { type: 笔画按类一致, group: ["f08db", "f08dc", "f08dd"], generated: true }
-- { type: 笔画按类一致, group: ["f08e7", "f08e8"], generated: true }
-- { type: 笔画按类一致, group: ["f0a02", "f0a03"], generated: true }
-- { type: 笔画按类一致, group: ["f0a04", "f0a05"], generated: true }
-- { type: 笔画按类一致, group: ["f0a06", "f0a07"], generated: true }
-- { type: 笔画按类一致, group: ["f0a08", "f0a09"], generated: true }
-- { type: 笔画按类一致, group: ["f0a28", "f0a29"], generated: true }
-- { type: 笔画按类一致, group: ["f0a2e", "f0a2f"], generated: true }
-- { type: 笔画按类一致, group: ["f0a32", "f0a33", "f0a34"], generated: true }
-- { type: 笔画按类一致, group: ["f0a3f", "f0a40"], generated: true }
-- { type: 笔画按类一致, group: ["f0a41", "f0a42"], generated: true }
-- { type: 笔画按类一致, group: ["f0a43", "f0a44", "f0a45"], generated: true }
-- { type: 笔画按类一致, group: ["f0a47", "f0a48"], generated: true }
-- { type: 笔画按类一致, group: ["f0a4e", "f0a4f", "f0a50", "f0a51"], generated: true }
-- { type: 笔画按类一致, group: ["f0a55", "f0a56"], generated: true }
-- { type: 笔画按类一致, group: ["f0a58", "f0a59"], generated: true }
-- { type: 笔画按类一致, group: ["f0a61", "f0a62"], generated: true }
-- { type: 笔画按类一致, group: ["f0a69", "f0a6a"], generated: true }
-- { type: 笔画按类一致, group: ["f0c00", "f0c01"], generated: true }
-- { type: 笔画按类一致, group: ["f0c0b", "f0c0c"], generated: true }
-- { type: 笔画按类一致, group: ["f0c0d", "f0c0e"], generated: true }
-- { type: 笔画按类一致, group: ["f0c17", "f0c18"], generated: true }
-- { type: 笔画按类一致, group: ["f0c1d", "f0c1e"], generated: true }
-- { type: 笔画按类一致, group: ["f0c25", "f0c26"], generated: true }
-- { type: 笔画按类一致, group: ["f0e05", "f0e06"], generated: true }
+# 笔画按类一致
+- { type: 笔画按类一致, group: ["00109", "0010c"], strong: true } # 豕二 → 丆
+- { type: 笔画按类一致, group: ["0011f", "00121"], strong: true } # 芈二 → 卢字头
+- { type: 笔画按类一致, group: ["00139", "0013a"], strong: true } # 亦字底无八 → 乔字底
+- { type: 笔画按类一致, group: ["00145", "00146", "00147", "001ae"], strong: true } # 全字头 → 人；入 → 人；足字底末两笔 → 人
+- { type: 笔画按类一致, group: ["00148", "0014a"], strong: true } # 永末两笔 → 飞末两笔
+- { type: 笔画按类一致, group: ["00151", "0014d"], strong: true } # 风省 → 几
+- { type: 笔画按类一致, group: ["00197", "001a1"], strong: true } # 瓜字心 → 厶
+- { type: 笔画按类一致, group: ["001ac", "001ad"], strong: true } # 毌二 → 母二
+- { type: 笔画按类一致, group: ["00227", "00229"], strong: true } # 大附形 → 大
+- { type: 笔画按类一致, group: ["00250", "00251", "00252"], strong: true } # 少三 → 小；木无横 → 小
+- { type: 笔画按类一致, group: ["002bb", "002bc", "002be"], strong: true } # 聿三 → 彐；录字头 → 彐
+- { type: 笔画按类一致, group: ["0032b", "0032d"], strong: true } # 朩 → 木
+- { type: 笔画按类一致, group: ["0036a", "0036b", "00371"], strong: true } # 曰 → 日；冒字头 → 日
+- { type: 笔画按类一致, group: ["0044e", "0044f"], strong: true } # 犀字心头 → 水底
+- { type: 笔画按类一致, group: ["0055b", "0055c"], strong: true } # 睾字头 → 血
+- { type: 笔画按类一致, group: ["00104", "00105", "00106", "f0001", "f0002", "f0003"] } # 于无横 → 十
+- { type: 笔画按类一致, group: ["0012f", "00130", "f001c", "f001d", "f001e", "f001f", "f0020", "f0021", "f0022", "f0023", "f0024"] } # 见二 → 冂
+- { type: 笔画按类一致, group: ["0017d", "0017f", "0017e", "00180", "00181", "00183", "00184", "00186", "f0058", "f0059", "f005a", "f005b", "f005c", "f005d", "f005e", "f005f", "f0060", "f0061", "f0062"] } # 卩 → 阝
+- { type: 笔画按类一致, group: ["00197", "0019b", "0019c", "001a1", "00198", "0019a", "0019d", "0019f", "001a2", "001a3", "f006d", "f006e", "f006f", "f0070", "f0071", "f0072", "f0073", "f0075", "f0076", "f0077", "f0078"] } # 龴 → 厶；以字旁 → 比字旁
+- { type: 笔画按类一致, group: ["00325", "00326", "f0435", "f0436", "f0437", "f0438"] } # 龷 → 廿
+- { type: 笔画按类一致, group: ["00109", "0010a", "0010b", "0010c", "f0004", "f0005", "f0006"] }
+- { type: 笔画按类一致, group: ["00110", "00111", "00112", "00113", "00115", "00117", "00119", "0011a", "0011b", "0011d", "f000b", "f000c", "f000d", "f000e", "f000f", "f0010", "f0011", "f0012"] }
+- { type: 笔画按类一致, group: ["0011f", "00120", "00122", "00123", "f0013"] }
+- { type: 笔画按类一致, group: ["00127", "00128", "00129", "0012a", "0012b", "f0015"] }
+- { type: 笔画按类一致, group: ["0012c", "0012e", "f0016", "f0018", "f0019", "f001a", "f001b"] }
+- { type: 笔画按类一致, group: ["00133", "00134", "00135", "00136", "f0025", "f0026"] }
+- { type: 笔画按类一致, group: ["00137", "00139", "0013b", "0013c", "f0027", "f0028", "f0029", "f002a"] }
+- { type: 笔画按类一致, group: ["0013f", "00141", "00140", "f002c", "f002d", "f002e"] }
+- { type: 笔画按类一致, group: ["00143", "00144", "00145", "0014a", "f002f", "f0030", "f0031", "f0032"] }
+- { type: 笔画按类一致, group: ["0014c", "0014e", "0014f", "00151", "00153", "00154", "00156", "00158", "0015a", "0015b", "0015e", "0015f", "00160", "00161", "00162", "f0035", "f0036", "f0037", "f0038", "f0039", "f003a", "f003b", "f003c", "f003e", "f003f", "f0040", "f0041", "f0042"] }
+- { type: 笔画按类一致, group: ["0016d", "0016e"] }
+- { type: 笔画按类一致, group: ["00170", "00171", "f0044"] }
+- { type: 笔画按类一致, group: ["00175", "00177", "f0048", "f0049", "f004a", "f004b", "f004c", "f004d", "f004e"] }
+- { type: 笔画按类一致, group: ["00178", "00179", "0017a", "f004f", "f0050", "f0051", "f0052", "f0053", "f0054", "f0055", "f0056", "f0057"] }
+- { type: 笔画按类一致, group: ["00188", "00189", "0018a", "0018c", "0018d", "0018e", "0018f", "00191", "00194", "00195", "f0063", "f0064", "f0065", "f0066", "f0067", "f0068", "f0069", "f006b"] }
+- { type: 笔画按类一致, group: ["001a5", "001a7", "001a8", "001a9", "001aa", "001ad", "f0079", "f007a", "f007b", "f007c", "f007d", "f007e", "f007f", "f0080"] }
+- { type: 笔画按类一致, group: ["00201", "00203", "f0200", "f0201", "f0202"] }
+- { type: 笔画按类一致, group: ["00205", "00206", "f0203"] }
+- { type: 笔画按类一致, group: ["00208", "00209", "0020b", "f0205", "f0206", "f0207", "f0208", "f0209", "f020a", "f020b", "f020c", "f020d", "f020e"] }
+- { type: 笔画按类一致, group: ["0020d", "0020e", "00210", "00212", "00214", "f020f", "f0210", "f0211", "f0212"] }
+- { type: 笔画按类一致, group: ["00219", "0021b", "f0214"] }
+- { type: 笔画按类一致, group: ["0021d", "0021f", "00220", "f0215", "f0216", "f0217", "f0218", "f0219", "f021a", "f021b"] }
+- { type: 笔画按类一致, group: ["00222", "00223", "f021c", "f021d", "f021e", "f021f", "f0220", "f0221", "f0222", "f0223", "f0224", "f0225", "f0226"] }
+- { type: 笔画按类一致, group: ["00224", "00225", "f022a"] }
+- { type: 笔画按类一致, group: ["00227", "00228", "0022a", "0022b", "f022b", "f022c", "f022d", "f022e", "f022f", "f0230", "f0231", "f0233", "f0234", "f0235", "f0236"] }
+- { type: 笔画按类一致, group: ["00237", "00238", "f0252", "f0253", "f0254", "f0255"] }
+- { type: 笔画按类一致, group: ["00245", "00246", "00247", "f0264"] }
+- { type: 笔画按类一致, group: ["00258", "0025a", "0025b", "0025c", "0025d", "f028b", "f028c", "f028d", "f028e", "f028f"] }
+- { type: 笔画按类一致, group: ["00261", "00262", "00263"] }
+- { type: 笔画按类一致, group: ["0026a", "0026d"] }
+- { type: 笔画按类一致, group: ["0026e", "00271", "f0296", "f0297"] }
+- { type: 笔画按类一致, group: ["0027b", "0027c", "f02b0", "f02b1", "f02b2", "f02b3", "f02b4", "f02b5"] }
+- { type: 笔画按类一致, group: ["00280", "00281", "f02ba", "f02bb", "f02bc", "f02bd", "f02be", "f02bf"] }
+- { type: 笔画按类一致, group: ["0028d", "0028e", "0028f", "f02d6", "f02d7", "f02d8", "f02d9", "f02da", "f02db", "f02dc"] }
+- { type: 笔画按类一致, group: ["00290", "00291", "00292", "00293", "00296", "00298", "00299", "002a1", "f02dd", "f02de", "f02df", "f02e0", "f02e1", "f02e2", "f02e3", "f02e5", "f02e6", "f02e7", "f02e8", "f02e9"] }
+- { type: 笔画按类一致, group: ["002b7", "002b9", "f0304", "f0305"] }
+- { type: 笔画按类一致, group: ["002bb", "002bd", "f0306"] }
+- { type: 笔画按类一致, group: ["002c2", "002c3", "f030b", "f030c"] }
+- { type: 笔画按类一致, group: ["002c7", "002c8", "002ca", "002cb", "f0310", "f0311"] }
+- { type: 笔画按类一致, group: ["002ce", "002d0", "f0312", "f0313", "f0314", "f0315", "f0316", "f0317", "f0318", "f0319"] }
+- { type: 笔画按类一致, group: ["002d4", "002d5", "f031a", "f031b", "f031c"] }
+- { type: 笔画按类一致, group: ["002d7", "002d8"] }
+- { type: 笔画按类一致, group: ["002df", "002e0", "002e4", "002e6", "002e7", "002e8", "f0325", "f0326", "f0327", "f0328", "f032a", "f032b", "f032c", "f032d"] }
+- { type: 笔画按类一致, group: ["002ed", "002ee", "f0337", "f0338", "f0339", "f033a", "f033b"] }
+- { type: 笔画按类一致, group: ["002ef", "002f0", "002f1", "f033f", "f0340", "f0341"] }
+- { type: 笔画按类一致, group: ["00307", "00308", "f0404", "f0405", "f0406"] }
+- { type: 笔画按类一致, group: ["0030c", "0030e"] }
+- { type: 笔画按类一致, group: ["00311", "00314", "f040f", "f0410"] }
+- { type: 笔画按类一致, group: ["00332", "00333", "f0451", "f0452"] }
+- { type: 笔画按类一致, group: ["0033c", "0033d", "f0476", "f0477", "f0478", "f0479", "f047a", "f047d", "f047e"] }
+- { type: 笔画按类一致, group: ["00346", "00347", "f0490", "f0491", "f0492"] }
+- { type: 笔画按类一致, group: ["00360", "00361", "f04bf"] }
+- { type: 笔画按类一致, group: ["00368", "0036a", "0036e", "0036f", "00370", "f04c8", "f04c9"] }
+- { type: 笔画按类一致, group: ["00376", "00378", "f04d6", "f04d7", "f04d8"] }
+- { type: 笔画按类一致, group: ["00385", "00386", "00387", "f04df", "f04e0"] }
+- { type: 笔画按类一致, group: ["0038e", "0038f", "f04e1"] }
+- { type: 笔画按类一致, group: ["00396", "00397", "00398", "00399", "f04e2", "f04e3"] }
+- { type: 笔画按类一致, group: ["003a1", "003a2", "f0500", "f0501"] }
+- { type: 笔画按类一致, group: ["003bd", "003be", "f052b", "f052c", "f052d", "f052e", "f052f", "f0530"] }
+- { type: 笔画按类一致, group: ["003d1", "003d2"] }
+- { type: 笔画按类一致, group: ["003d4", "003d5", "003d6"] }
+- { type: 笔画按类一致, group: ["003ec", "003ed", "003ee", "003ef"] }
+- { type: 笔画按类一致, group: ["003f6", "003f7", "f055d"] }
+- { type: 笔画按类一致, group: ["00401", "00402", "f0603", "f0605"] }
+- { type: 笔画按类一致, group: ["00407", "00408", "f060f"] }
+- { type: 笔画按类一致, group: ["00409", "0040a", "0040b"] }
+- { type: 笔画按类一致, group: ["0040f", "00410", "00411"] }
+- { type: 笔画按类一致, group: ["0041d", "0041e", "f0631", "f0632", "f0633"] }
+- { type: 笔画按类一致, group: ["00435", "00436", "f0676", "f0677", "f0678", "f0679", "f067a", "f067b", "f067c", "f067d"] }
+- { type: 笔画按类一致, group: ["0043f", "00440", "f0693"] }
+- { type: 笔画按类一致, group: ["00451", "00453", "f06b3", "f06b4", "f06b5"] }
+- { type: 笔画按类一致, group: ["00456", "00458", "00459", "0045c", "f06b6"] }
+- { type: 笔画按类一致, group: ["0045f", "00460", "00461"] }
+- { type: 笔画按类一致, group: ["00467", "00468"] }
+- { type: 笔画按类一致, group: ["0046a", "0046b", "f06c1", "f06c2"] }
+- { type: 笔画按类一致, group: ["00478", "00479", "f06c6", "f06c7"] }
+- { type: 笔画按类一致, group: ["0048a", "0048c", "f06d7"] }
+- { type: 笔画按类一致, group: ["0050b", "0050c"] }
+- { type: 笔画按类一致, group: ["0053d", "0053e"] }
+- { type: 笔画按类一致, group: ["0010f", "f0007", "f0008", "f0009", "f000a"] }
+- { type: 笔画按类一致, group: ["00124", "f0014"] }
+- { type: 笔画按类一致, group: ["00174", "f0045", "f0047"] }
+- { type: 笔画按类一致, group: ["00207", "f0204"] }
+- { type: 笔画按类一致, group: ["00217", "f0213"] }
+- { type: 笔画按类一致, group: ["0022e", "f0239", "f023a", "f023b", "f023c", "f023d", "f023e", "f0241", "f0242", "f0243", "f0244", "f0245", "f0246"] }
+- { type: 笔画按类一致, group: ["00234", "f024f", "f0250", "f0251"] }
+- { type: 笔画按类一致, group: ["0023b", "f0256", "f0257", "f0258", "f0259"] }
+- { type: 笔画按类一致, group: ["00248", "f0265", "f0266", "f0268", "f0269", "f026a"] }
+- { type: 笔画按类一致, group: ["0024a", "f0270", "f0271", "f0272", "f0273"] }
+- { type: 笔画按类一致, group: ["0024b", "f0274", "f0275", "f0276", "f0277", "f0278", "f0279", "f027a", "f027b", "f027c", "f027d"] }
+- { type: 笔画按类一致, group: ["0024e", "f0284", "f0285"] }
+- { type: 笔画按类一致, group: ["00250", "f0286", "f0287"] }
+- { type: 笔画按类一致, group: ["00268", "f0291", "f0292", "f0293"] }
+- { type: 笔画按类一致, group: ["00269", "f0294", "f0295"] }
+- { type: 笔画按类一致, group: ["00276", "f029a", "f029b", "f029c"] }
+- { type: 笔画按类一致, group: ["00277", "f029d", "f029e", "f029f", "f02a0", "f02a1"] }
+- { type: 笔画按类一致, group: ["00279", "f02aa"] }
+- { type: 笔画按类一致, group: ["0027a", "f02ad", "f02ae", "f02af"] }
+- { type: 笔画按类一致, group: ["0027e", "f02b6", "f02b7"] }
+- { type: 笔画按类一致, group: ["00286", "f02c4", "f02c5", "f02c6"] }
+- { type: 笔画按类一致, group: ["00287", "f02c7", "f02c8", "f02c9", "f02ca"] }
+- { type: 笔画按类一致, group: ["002a3", "f02ea", "f02eb", "f02ec", "f02ed"] }
+- { type: 笔画按类一致, group: ["002a5", "f02f0"] }
+- { type: 笔画按类一致, group: ["002a7", "f02f2"] }
+- { type: 笔画按类一致, group: ["002a9", "f02f3"] }
+- { type: 笔画按类一致, group: ["002ab", "f02f5", "f02f6"] }
+- { type: 笔画按类一致, group: ["002b0", "f02f9"] }
+- { type: 笔画按类一致, group: ["002b5", "f02fa"] }
+- { type: 笔画按类一致, group: ["002b6", "f0300", "f0301", "f0302", "f0303"] }
+- { type: 笔画按类一致, group: ["002c1", "f0307", "f0308", "f0309", "f030a"] }
+- { type: 笔画按类一致, group: ["002d6", "f031d", "f031e", "f031f", "f0320"] }
+- { type: 笔画按类一致, group: ["002db", "f0321"] }
+- { type: 笔画按类一致, group: ["002dd", "f0322", "f0323", "f0324"] }
+- { type: 笔画按类一致, group: ["00304", "f0400"] }
+- { type: 笔画按类一致, group: ["0030a", "f0407", "f0408"] }
+- { type: 笔画按类一致, group: ["0030b", "f0409", "f040a"] }
+- { type: 笔画按类一致, group: ["00319", "f0414", "f0415", "f0416"] }
+- { type: 笔画按类一致, group: ["0031c", "f0417", "f0418", "f0419", "f041a", "f041b", "f041c", "f041d"] }
+- { type: 笔画按类一致, group: ["0031d", "f041e", "f0420", "f0421"] }
+- { type: 笔画按类一致, group: ["0031e", "f0422", "f0423", "f0424"] }
+- { type: 笔画按类一致, group: ["0031f", "f0425", "f0426", "f0427", "f0428", "f0429", "f042a", "f042b", "f042c", "f042d"] }
+- { type: 笔画按类一致, group: ["00322", "f042e", "f042f", "f0430", "f0431", "f0432", "f0433", "f0434"] }
+- { type: 笔画按类一致, group: ["00327", "f0439"] }
+- { type: 笔画按类一致, group: ["0032b", "f043f", "f0440", "f0441", "f0442", "f0443", "f0444", "f0445", "f0446"] }
+- { type: 笔画按类一致, group: ["00336", "f0461"] }
+- { type: 笔画按类一致, group: ["00339", "f0467", "f0468", "f0469"] }
+- { type: 笔画按类一致, group: ["0033b", "f0470", "f0471", "f0472", "f0473", "f0474", "f0475"] }
+- { type: 笔画按类一致, group: ["00341", "f048c"] }
+- { type: 笔画按类一致, group: ["0034f", "f0496", "f0497"] }
+- { type: 笔画按类一致, group: ["00352", "f0498", "f0499", "f049a", "f049b", "f049c"] }
+- { type: 笔画按类一致, group: ["00355", "f04a0"] }
+- { type: 笔画按类一致, group: ["00359", "f04a4", "f04a5", "f04a6"] }
+- { type: 笔画按类一致, group: ["0035d", "f04b3", "f04b4"] }
+- { type: 笔画按类一致, group: ["00365", "f04c6"] }
+- { type: 笔画按类一致, group: ["00372", "f04ca", "f04cb", "f04cc"] }
+- { type: 笔画按类一致, group: ["00379", "f04d9", "f04da"] }
+- { type: 笔画按类一致, group: ["0037c", "f04dc", "f04dd"] }
+- { type: 笔画按类一致, group: ["0039e", "f04f8", "f04f9"] }
+- { type: 笔画按类一致, group: ["0039f", "f04fa", "f04fb", "f04fc"] }
+- { type: 笔画按类一致, group: ["003a5", "f0505", "f0506"] }
+- { type: 笔画按类一致, group: ["003a7", "f0508", "f0509", "f050a", "f050b", "f050c", "f050d", "f050e", "f050f"] }
+- { type: 笔画按类一致, group: ["003a8", "f0510"] }
+- { type: 笔画按类一致, group: ["003ac", "f0517"] }
+- { type: 笔画按类一致, group: ["003af", "f0519", "f051a"] }
+- { type: 笔画按类一致, group: ["003b2", "f0528"] }
+- { type: 笔画按类一致, group: ["003bc", "f052a"] }
+- { type: 笔画按类一致, group: ["003c3", "f0532"] }
+- { type: 笔画按类一致, group: ["003c5", "f0533", "f0534", "f0535"] }
+- { type: 笔画按类一致, group: ["003d8", "f0540", "f0541", "f0542"] }
+- { type: 笔画按类一致, group: ["003d9", "f0547"] }
+- { type: 笔画按类一致, group: ["003fc", "f0561"] }
+- { type: 笔画按类一致, group: ["003fd", "f0566"] }
+- { type: 笔画按类一致, group: ["00405", "f060d"] }
+- { type: 笔画按类一致, group: ["00415", "f0616", "f0617", "f0618"] }
+- { type: 笔画按类一致, group: ["00419", "f061e", "f061f", "f0620", "f0621", "f0622", "f0623", "f0624"] }
+- { type: 笔画按类一致, group: ["00423", "f063d"] }
+- { type: 笔画按类一致, group: ["00429", "f064a"] }
+- { type: 笔画按类一致, group: ["0042c", "f0652", "f0653"] }
+- { type: 笔画按类一致, group: ["00434", "f0675"] }
+- { type: 笔画按类一致, group: ["0043a", "f0685", "f0686"] }
+- { type: 笔画按类一致, group: ["0043c", "f068d"] }
+- { type: 笔画按类一致, group: ["00464", "f06ba", "f06bb", "f06bc"] }
+- { type: 笔画按类一致, group: ["0046d", "f06c3"] }
+- { type: 笔画按类一致, group: ["00488", "f06cd", "f06ce", "f06cf", "f06d0"] }
+- { type: 笔画按类一致, group: ["00489", "f06d4"] }
+- { type: 笔画按类一致, group: ["0048d", "f06e0", "f06e1", "f06e2"] }
+- { type: 笔画按类一致, group: ["00493", "f0709", "f070a", "f070b"] }
+- { type: 笔画按类一致, group: ["0049d", "f0719"] }
+- { type: 笔画按类一致, group: ["004a0", "f071d"] }
+- { type: 笔画按类一致, group: ["004a1", "f071e"] }
+- { type: 笔画按类一致, group: ["004a7", "f0724", "f0725"] }
+- { type: 笔画按类一致, group: ["004bf", "f074a", "f074b", "f074c"] }
+- { type: 笔画按类一致, group: ["00507", "f080d"] }
+- { type: 笔画按类一致, group: ["0050e", "f082b"] }
+- { type: 笔画按类一致, group: ["00511", "f083b", "f083c", "f083d"] }
+- { type: 笔画按类一致, group: ["00512", "f0840", "f0841", "f0842"] }
+- { type: 笔画按类一致, group: ["00515", "f0846", "f0847"] }
+- { type: 笔画按类一致, group: ["00519", "f0849"] }
+- { type: 笔画按类一致, group: ["0051f", "f084f"] }
+- { type: 笔画按类一致, group: ["00524", "f0852"] }
+- { type: 笔画按类一致, group: ["00525", "f085a"] }
+- { type: 笔画按类一致, group: ["00535", "f0883", "f0884"] }
+- { type: 笔画按类一致, group: ["00538", "f088e", "f088f"] }
+- { type: 笔画按类一致, group: ["00549", "f08a5"] }
+- { type: 笔画按类一致, group: ["00550", "f08ae"] }
+- { type: 笔画按类一致, group: ["00551", "f08ca"] }
+- { type: 笔画按类一致, group: ["00555", "f08d2"] }
+- { type: 笔画按类一致, group: ["00556", "f08d3"] }
+- { type: 笔画按类一致, group: ["00557", "f08d4"] }
+- { type: 笔画按类一致, group: ["0057a", "f08fc"] }
+- { type: 笔画按类一致, group: ["00605", "f0a0d"] }
+- { type: 笔画按类一致, group: ["00606", "f0a13"] }
+- { type: 笔画按类一致, group: ["0060e", "f0a1b"] }
+- { type: 笔画按类一致, group: ["0060f", "f0a1c"] }
+- { type: 笔画按类一致, group: ["00631", "f0a3e"] }
+- { type: 笔画按类一致, group: ["0071e", "f0c21"] }
+- { type: 笔画按类一致, group: ["d7001", "f0568"] }
+- { type: 笔画按类一致, group: ["d7005", "f056a"] }
+- { type: 笔画按类一致, group: ["d7008", "f0570"] }
+- { type: 笔画按类一致, group: ["d7009", "f0572", "f0573", "f0574"] }
+- { type: 笔画按类一致, group: ["d7011", "f0584", "f0585", "f0586"] }
+- { type: 笔画按类一致, group: ["f0227", "f0228", "f0229"] }
+- { type: 笔画按类一致, group: ["f0249", "f024a"] }
+- { type: 笔画按类一致, group: ["f024b", "f024c", "f024d", "f024e"] }
+- { type: 笔画按类一致, group: ["f025a", "f025b", "f025c", "f025d", "f025e"] }
+- { type: 笔画按类一致, group: ["f025f", "f0260", "f0261", "f0262", "f0263"] }
+- { type: 笔画按类一致, group: ["f026b", "f026c", "f026d", "f026e", "f026f"] }
+- { type: 笔画按类一致, group: ["f027e", "f027f", "f0280"] }
+- { type: 笔画按类一致, group: ["f0289", "f028a"] }
+- { type: 笔画按类一致, group: ["f0298", "f0299"] }
+- { type: 笔画按类一致, group: ["f02a2", "f02a3", "f02a4", "f02a5", "f02a6", "f02a7", "f02a8", "f02a9"] }
+- { type: 笔画按类一致, group: ["f02ab", "f02ac"] }
+- { type: 笔画按类一致, group: ["f02c0", "f02c1", "f02c2", "f02c3"] }
+- { type: 笔画按类一致, group: ["f02cb", "f02cc", "f02cd"] }
+- { type: 笔画按类一致, group: ["f02ce", "f02cf", "f02d0", "f02d1", "f02d2"] }
+- { type: 笔画按类一致, group: ["f02d3", "f02d4", "f02d5"] }
+- { type: 笔画按类一致, group: ["f02f7", "f02f8"] }
+- { type: 笔画按类一致, group: ["f02fb", "f02fc"] }
+- { type: 笔画按类一致, group: ["f02fd", "f02fe", "f02ff"] }
+- { type: 笔画按类一致, group: ["f030d", "f030e", "f030f"] }
+- { type: 笔画按类一致, group: ["f032f", "f0330", "f0331", "f0332"] }
+- { type: 笔画按类一致, group: ["f0333", "f0334"] }
+- { type: 笔画按类一致, group: ["f0335", "f0336"] }
+- { type: 笔画按类一致, group: ["f033c", "f033d", "f033e"] }
+- { type: 笔画按类一致, group: ["f0342", "f0343"] }
+- { type: 笔画按类一致, group: ["f0344", "f0345", "f0346"] }
+- { type: 笔画按类一致, group: ["f0347", "f0348", "f0349"] }
+- { type: 笔画按类一致, group: ["f0401", "f0402", "f0403"] }
+- { type: 笔画按类一致, group: ["f040c", "f040d", "f040e"] }
+- { type: 笔画按类一致, group: ["f0411", "f0412", "f0413"] }
+- { type: 笔画按类一致, group: ["f043b", "f043c", "f043d", "f043e"] }
+- { type: 笔画按类一致, group: ["f0448", "f0449", "f044a"] }
+- { type: 笔画按类一致, group: ["f044b", "f044c"] }
+- { type: 笔画按类一致, group: ["f044e", "f044f", "f0450"] }
+- { type: 笔画按类一致, group: ["f0453", "f0454", "f0455"] }
+- { type: 笔画按类一致, group: ["f0456", "f0457", "f0458", "f0459", "f045a"] }
+- { type: 笔画按类一致, group: ["f045d", "f045e"] }
+- { type: 笔画按类一致, group: ["f045f", "f0460"] }
+- { type: 笔画按类一致, group: ["f0463", "f0464"] }
+- { type: 笔画按类一致, group: ["f046a", "f046b", "f046c"] }
+- { type: 笔画按类一致, group: ["f046d", "f046e", "f046f"] }
+- { type: 笔画按类一致, group: ["f047f", "f0480"] }
+- { type: 笔画按类一致, group: ["f0482", "f0483"] }
+- { type: 笔画按类一致, group: ["f0486", "f0487"] }
+- { type: 笔画按类一致, group: ["f0488", "f0489"] }
+- { type: 笔画按类一致, group: ["f0494", "f0495"] }
+- { type: 笔画按类一致, group: ["f04a2", "f04a3"] }
+- { type: 笔画按类一致, group: ["f04a9", "f04aa", "f04ab", "f04ac", "f04ad", "f04ae"] }
+- { type: 笔画按类一致, group: ["f04af", "f04b0", "f04b1", "f04b2"] }
+- { type: 笔画按类一致, group: ["f04b6", "f04b7"] }
+- { type: 笔画按类一致, group: ["f04b8", "f04b9"] }
+- { type: 笔画按类一致, group: ["f04ba", "f04bb", "f04bc", "f04bd"] }
+- { type: 笔画按类一致, group: ["f04c0", "f04c1"] }
+- { type: 笔画按类一致, group: ["f04cd", "f04ce", "f04cf", "f04d0", "f04d1"] }
+- { type: 笔画按类一致, group: ["f04d2", "f04d3", "f04d4", "f04d5"] }
+- { type: 笔画按类一致, group: ["f04e6", "f04e7", "f04e8", "f04e9"] }
+- { type: 笔画按类一致, group: ["f04ea", "f04eb", "f04ec"] }
+- { type: 笔画按类一致, group: ["f04ed", "f04ee", "f04ef", "f04f0", "f04f1"] }
+- { type: 笔画按类一致, group: ["f04f2", "f04f3"] }
+- { type: 笔画按类一致, group: ["f04f6", "f04f7"] }
+- { type: 笔画按类一致, group: ["f04fe", "f04ff"] }
+- { type: 笔画按类一致, group: ["f0502", "f0503"] }
+- { type: 笔画按类一致, group: ["f0512", "f0513"] }
+- { type: 笔画按类一致, group: ["f0514", "f0515"] }
+- { type: 笔画按类一致, group: ["f051c", "f051d"] }
+- { type: 笔画按类一致, group: ["f051f", "f0520"] }
+- { type: 笔画按类一致, group: ["f0521", "f0522", "f0523"] }
+- { type: 笔画按类一致, group: ["f0524", "f0525"] }
+- { type: 笔画按类一致, group: ["f0526", "f0527"] }
+- { type: 笔画按类一致, group: ["f053e", "f053f"] }
+- { type: 笔画按类一致, group: ["f054f", "f0550"] }
+- { type: 笔画按类一致, group: ["f0551", "f0552", "f0553"] }
+- { type: 笔画按类一致, group: ["f0557", "f0558", "f0559"] }
+- { type: 笔画按类一致, group: ["f055f", "f0560"] }
+- { type: 笔画按类一致, group: ["f0562", "f0563"] }
+- { type: 笔画按类一致, group: ["f056b", "f056c", "f056d", "f056e"] }
+- { type: 笔画按类一致, group: ["f0575", "f0576"] }
+- { type: 笔画按类一致, group: ["f0579", "f057a"] }
+- { type: 笔画按类一致, group: ["f057b", "f057c"] }
+- { type: 笔画按类一致, group: ["f057e", "f057f"] }
+- { type: 笔画按类一致, group: ["f0608", "f0609"] }
+- { type: 笔画按类一致, group: ["f060a", "f060b"] }
+- { type: 笔画按类一致, group: ["f0610", "f0611"] }
+- { type: 笔画按类一致, group: ["f0614", "f0615"] }
+- { type: 笔画按类一致, group: ["f0619", "f061a"] }
+- { type: 笔画按类一致, group: ["f061b", "f061c"] }
+- { type: 笔画按类一致, group: ["f0626", "f0627", "f0628", "f0629", "f062a"] }
+- { type: 笔画按类一致, group: ["f062b", "f062c", "f062d", "f062e", "f062f", "f0630"] }
+- { type: 笔画按类一致, group: ["f0636", "f0637"] }
+- { type: 笔画按类一致, group: ["f0638", "f0639", "f063a"] }
+- { type: 笔画按类一致, group: ["f063b", "f063c"] }
+- { type: 笔画按类一致, group: ["f063e", "f063f", "f0640"] }
+- { type: 笔画按类一致, group: ["f0642", "f0643"] }
+- { type: 笔画按类一致, group: ["f064e", "f064f", "f0650", "f0651"] }
+- { type: 笔画按类一致, group: ["f0654", "f0655"] }
+- { type: 笔画按类一致, group: ["f0657", "f0658", "f0659", "f065a"] }
+- { type: 笔画按类一致, group: ["f065c", "f065d", "f065e"] }
+- { type: 笔画按类一致, group: ["f065f", "f0660", "f0661"] }
+- { type: 笔画按类一致, group: ["f0663", "f0664"] }
+- { type: 笔画按类一致, group: ["f0665", "f0666"] }
+- { type: 笔画按类一致, group: ["f066a", "f066b", "f066c", "f066d"] }
+- { type: 笔画按类一致, group: ["f066e", "f066f"] }
+- { type: 笔画按类一致, group: ["f0670", "f0671"] }
+- { type: 笔画按类一致, group: ["f0680", "f0681"] }
+- { type: 笔画按类一致, group: ["f0682", "f0683"] }
+- { type: 笔画按类一致, group: ["f0687", "f0688"] }
+- { type: 笔画按类一致, group: ["f068b", "f068c"] }
+- { type: 笔画按类一致, group: ["f0694", "f0695", "f0696"] }
+- { type: 笔画按类一致, group: ["f069a", "f069b"] }
+- { type: 笔画按类一致, group: ["f069c", "f069d", "f069e", "f069f", "f06a0"] }
+- { type: 笔画按类一致, group: ["f06a1", "f06a2"] }
+- { type: 笔画按类一致, group: ["f06a5", "f06a6", "f06a7"] }
+- { type: 笔画按类一致, group: ["f06a8", "f06a9"] }
+- { type: 笔画按类一致, group: ["f06b7", "f06b8", "f06b9"] }
+- { type: 笔画按类一致, group: ["f06be", "f06bf"] }
+- { type: 笔画按类一致, group: ["f06c8", "f06c9"] }
+- { type: 笔画按类一致, group: ["f06d1", "f06d2"] }
+- { type: 笔画按类一致, group: ["f06d8", "f06d9"] }
+- { type: 笔画按类一致, group: ["f06db", "f06dc"] }
+- { type: 笔画按类一致, group: ["f06dd", "f06de"] }
+- { type: 笔画按类一致, group: ["f06e8", "f06e9"] }
+- { type: 笔画按类一致, group: ["f06ea", "f06eb", "f06ec"] }
+- { type: 笔画按类一致, group: ["f06f0", "f06f1"] }
+- { type: 笔画按类一致, group: ["f06f7", "f06f8"] }
+- { type: 笔画按类一致, group: ["f070c", "f070d"] }
+- { type: 笔画按类一致, group: ["f070e", "f070f"] }
+- { type: 笔画按类一致, group: ["f0714", "f0715", "f0716"] }
+- { type: 笔画按类一致, group: ["f071b", "f071c"] }
+- { type: 笔画按类一致, group: ["f0726", "f0727"] }
+- { type: 笔画按类一致, group: ["f0731", "f0732"] }
+- { type: 笔画按类一致, group: ["f0734", "f0735", "f0736", "f0737"] }
+- { type: 笔画按类一致, group: ["f0738", "f0739", "f073a", "f073b"] }
+- { type: 笔画按类一致, group: ["f0757", "f0758"] }
+- { type: 笔画按类一致, group: ["f0806", "f0807"] }
+- { type: 笔画按类一致, group: ["f080f", "f0810"] }
+- { type: 笔画按类一致, group: ["f0811", "f0812", "f0813"] }
+- { type: 笔画按类一致, group: ["f0814", "f0815"] }
+- { type: 笔画按类一致, group: ["f0816", "f0817"] }
+- { type: 笔画按类一致, group: ["f0818", "f0819"] }
+- { type: 笔画按类一致, group: ["f081a", "f081b"] }
+- { type: 笔画按类一致, group: ["f081c", "f081d", "f081e", "f081f"] }
+- { type: 笔画按类一致, group: ["f0824", "f0825"] }
+- { type: 笔画按类一致, group: ["f0826", "f0827"] }
+- { type: 笔画按类一致, group: ["f0828", "f0829"] }
+- { type: 笔画按类一致, group: ["f0839", "f083a"] }
+- { type: 笔画按类一致, group: ["f0844", "f0845"] }
+- { type: 笔画按类一致, group: ["f0853", "f0854"] }
+- { type: 笔画按类一致, group: ["f085b", "f085c"] }
+- { type: 笔画按类一致, group: ["f0869", "f086a"] }
+- { type: 笔画按类一致, group: ["f086d", "f086e"] }
+- { type: 笔画按类一致, group: ["f0873", "f0874"] }
+- { type: 笔画按类一致, group: ["f0877", "f0878"] }
+- { type: 笔画按类一致, group: ["f0887", "f0888", "f0889", "f088a"] }
+- { type: 笔画按类一致, group: ["f0890", "f0891"] }
+- { type: 笔画按类一致, group: ["f0892", "f0893"] }
+- { type: 笔画按类一致, group: ["f0895", "f0896"] }
+- { type: 笔画按类一致, group: ["f0899", "f089a", "f089b"] }
+- { type: 笔画按类一致, group: ["f08a1", "f08a2"] }
+- { type: 笔画按类一致, group: ["f08a3", "f08a4"] }
+- { type: 笔画按类一致, group: ["f08a6", "f08a7"] }
+- { type: 笔画按类一致, group: ["f08b0", "f08b1"] }
+- { type: 笔画按类一致, group: ["f08b2", "f08b3"] }
+- { type: 笔画按类一致, group: ["f08be", "f08bf"] }
+- { type: 笔画按类一致, group: ["f08c3", "f08c4"] }
+- { type: 笔画按类一致, group: ["f08c8", "f08c9"] }
+- { type: 笔画按类一致, group: ["f08d5", "f08d6"] }
+- { type: 笔画按类一致, group: ["f08d9", "f08da"] }
+- { type: 笔画按类一致, group: ["f08db", "f08dc", "f08dd"] }
+- { type: 笔画按类一致, group: ["f08e7", "f08e8"] }
+- { type: 笔画按类一致, group: ["f0a02", "f0a03"] }
+- { type: 笔画按类一致, group: ["f0a04", "f0a05"] }
+- { type: 笔画按类一致, group: ["f0a06", "f0a07"] }
+- { type: 笔画按类一致, group: ["f0a08", "f0a09"] }
+- { type: 笔画按类一致, group: ["f0a28", "f0a29"] }
+- { type: 笔画按类一致, group: ["f0a2e", "f0a2f"] }
+- { type: 笔画按类一致, group: ["f0a32", "f0a33", "f0a34"] }
+- { type: 笔画按类一致, group: ["f0a3f", "f0a40"] }
+- { type: 笔画按类一致, group: ["f0a41", "f0a42"] }
+- { type: 笔画按类一致, group: ["f0a43", "f0a44", "f0a45"] }
+- { type: 笔画按类一致, group: ["f0a47", "f0a48"] }
+- { type: 笔画按类一致, group: ["f0a4e", "f0a4f", "f0a50", "f0a51"] }
+- { type: 笔画按类一致, group: ["f0a55", "f0a56"] }
+- { type: 笔画按类一致, group: ["f0a58", "f0a59"] }
+- { type: 笔画按类一致, group: ["f0a61", "f0a62"] }
+- { type: 笔画按类一致, group: ["f0a69", "f0a6a"] }
+- { type: 笔画按类一致, group: ["f0c00", "f0c01"] }
+- { type: 笔画按类一致, group: ["f0c0b", "f0c0c"] }
+- { type: 笔画按类一致, group: ["f0c0d", "f0c0e"] }
+- { type: 笔画按类一致, group: ["f0c17", "f0c18"] }
+- { type: 笔画按类一致, group: ["f0c1d", "f0c1e"] }
+- { type: 笔画按类一致, group: ["f0c25", "f0c26"] }
+- { type: 笔画按类一致, group: ["f0e05", "f0e06"] }

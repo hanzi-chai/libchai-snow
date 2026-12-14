@@ -17,4 +17,4 @@
 
 令 `M` 为布局，目标 `objectives.mean_pair_cost` 为以下加权均值，越小越好。 `Σ 频数(xy) × costs[M(x)M(y)] / Σ 频数(xy)`。评分器独立检查排列并重算代价，读音、元素序列和成本表均由冻结输入提供。
 
-求解器接受框架统一的 `--data-dir`、`--time-budget`、`--seed`、`--threads 1`、`--output` 及可选的 `--init`、`--meta`。从数据目录读取 `input.json`，在给定墙钟预算内写出解 JSON。
+求解器接受框架统一的 `--problem-dir`、`--time-budget`、`--seed`、`--threads 1`、`--output` 及可选的 `--init`、`--meta`。从问题目录读取 `data/input.json`，在给定墙钟预算内写出解 JSON。

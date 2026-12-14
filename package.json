@@ -3,6 +3,7 @@
 	"version": "1.0.0",
 	"main": "index.js",
 	"scripts": {
+		"feihua": "bun feihua/preprocess.ts",
 		"check": "biome check . --error-on-warnings",
 		"check:fix": "biome check . --write --error-on-warnings",
 		"typecheck": "tsc --noEmit",

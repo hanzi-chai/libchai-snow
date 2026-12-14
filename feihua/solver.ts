@@ -1,7 +1,6 @@
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import {
 	isMainThread,
@@ -41,6 +40,7 @@ import {
 	最优拆分选项,
 	混合重码率,
 	码长,
+	计算首键最优简码,
 	键号,
 	键域包含,
 } from "./score.ts";
@@ -138,6 +138,7 @@ class 随机数 {
 
 function 复制决策(解: FeihuaDecision): FeihuaDecision {
 	return {
+		简码重码权重: 解.简码重码权重,
 		安排: 解.安排.slice(),
 		拆分: 解.拆分.slice(),
 		选根: 解.选根.slice(),
@@ -213,6 +214,7 @@ class 模型 {
 	readonly 候选部件: Uint32Array;
 	readonly 可变根: number[] = [];
 	readonly 成字部件: number[] = [];
+	readonly 扩展同组: number[][];
 	readonly 可换候选: number[] = [];
 	readonly 允许键: number[];
 	readonly 拆分部件: Uint32Array;
@@ -233,6 +235,8 @@ class 模型 {
 		this.根字 = 根.map(() => []);
 		this.部件字 = 部件.map(() => []);
 		this.整字 = 部件.map(() => []);
+		this.扩展同组 = 部件.map((_, 件) => [件]);
+		for (const 组 of 数据.扩展约束) for (const 件 of 组) this.扩展同组[件] = 组;
 		this.首根部件 = 根.map(() => []);
 		this.字形成字 = 根.map(() => []);
 		this.根字源强组 = 根.map(() => []);
@@ -249,9 +253,20 @@ class 模型 {
 			}
 			return 掩码;
 		});
+		// 非零声母只覆盖 19 键时，零声母在冷启动和退火中都必须占用余下的一键。
+		if (零声母 !== null) {
+			const 已用 = new Set(Object.values(数据.声键).map(键号));
+			const 空键 = A区键码.find((键) => !已用.has(键));
+			if (空键 !== undefined) this.允许键[零声母] &= 1 << 空键;
+		}
 		for (const [r, { 空间 }] of 根.entries()) {
 			if (空间.length > 1) this.可变根.push(r);
-			for (const 项 of 空间) if (项.类别 === "归并") this.下游[项.目标].push(r);
+			// 同一对字根可同时属于多条记录，增量更新只需访问一次。
+			for (const 项 of 空间) {
+				if (项.类别 !== "归并") continue;
+				const 列表 = this.下游[项.目标];
+				if (列表.at(-1) !== r) 列表.push(r);
+			}
 		}
 		for (let i = 归并顺序.length - 1; i >= 0; i--) {
 			const r = 归并顺序[i];
@@ -294,7 +309,11 @@ class 模型 {
 		}
 	}
 
-	冷启动(随机: 随机数, 尝试: number): FeihuaDecision | undefined {
+	冷启动(
+		随机: 随机数,
+		尝试: number,
+		简码重码权重: number,
+	): FeihuaDecision | undefined {
 		const { 数据 } = this;
 		const 安排 = new Array<number>(数据.根.length);
 		const 分组 = new Map<number, number>();
@@ -302,28 +321,14 @@ class 模型 {
 		const 零声母 = 数据.零声母;
 		if (零声母 !== null) {
 			const 根 = 数据.根[零声母];
-			const 已用 = new Set(Object.values(数据.声键).map(键号));
-			const 空键 = A区键码.find((键) => !已用.has(键));
 			const 选项 = 根.空间.flatMap((_, i) => {
 				const 位 = 取根键(根, i, 键);
-				return 位 !== null &&
-					(空键 === undefined || 空键 === 位) &&
-					this.允许键[零声母] & (1 << 位)
-					? [i]
-					: [];
+				return 位 !== null && this.允许键[零声母] & (1 << 位) ? [i] : [];
 			});
 			const 选 = 随机.抽样(选项);
 			if (选 === undefined) return;
 			安排[零声母] = 选;
 			键[零声母] = 取根键(根, 选, 键) ?? 0;
-		}
-		const 键名根: number[] = [];
-		for (const 位 of A区键码) {
-			const 匹配 = 随机.抽样(this.键名安排(位, 键));
-			if (!匹配) return;
-			const [r, i] = 匹配;
-			安排[r] = i;
-			键名根.push(r);
 		}
 		for (const r of 数据.归并顺序) {
 			const 根 = 数据.根[r];
@@ -377,6 +382,13 @@ class 模型 {
 			键[r] = 取根键(根, 安排[r], 键) ?? 0;
 		}
 		if (数据.字.some((字) => this.无理成字叠键(字, 安排, 键))) return;
+		const 零声键 = 零声母 === null ? 0 : 键[零声母];
+		const 键名候选 = A区键码.map(() => [无根]);
+		for (const r of this.可作键名) {
+			const 位 = 取键名键(数据, 安排, 键, 零声键, r);
+			if (位) 键名候选[A区键码.indexOf(位)].push(r);
+		}
+		const 键名根 = 键名候选.map((候选) => 候选[随机.范围(候选.length)]);
 		const 选根 = 数据.候选.map(
 			(根表) => 根表.find((r) => 是小集合(键[r])) ?? 无根,
 		);
@@ -390,6 +402,7 @@ class 模型 {
 		const 拆分 = new Array<number>(菜单.length);
 		for (const [件, 分] of 选择) 拆分[件] = 分;
 		const 解 = {
+			简码重码权重,
 			安排,
 			选根,
 			拆分,
@@ -397,10 +410,11 @@ class 模型 {
 			扩展拆分: 拆分.map(() => -1),
 		};
 		for (const 件 of this.成字部件) {
-			if (!this.需扩展拆分(件, 解, 键)) continue;
-			const 分 = 随机.抽样(可行扩展选项(数据.部件[件], 拆分[件], 键, 选根));
-			if (分 === undefined) return;
-			解.扩展拆分[件] = 分;
+			const 组 = this.扩展同组[件];
+			if (组[0] !== 件) continue;
+			const 选择 = this.选扩展拆分(组, 解, 键, 随机);
+			if (!选择) return;
+			for (const [成员, 分] of 选择) 解.扩展拆分[成员] = 分;
 		}
 		return 解;
 	}
@@ -421,7 +435,56 @@ class 模型 {
 		});
 	}
 
-	键名安排(位: number, 键: Uint8Array, 安排?: number[]) {
+	选扩展拆分(
+		组: number[],
+		解: FeihuaDecision,
+		键: Uint8Array,
+		随机: 随机数,
+		换?: number,
+	): 修改[] | undefined {
+		const 选择: 修改[] = [];
+		const 菜单 = [];
+		for (const 件 of 组) {
+			if (!this.需扩展拆分(件, 解, 键)) {
+				选择.push([件, -1]);
+				continue;
+			}
+			const 数据 = this.数据.部件[件];
+			const 选项 = 可行扩展选项(数据, 解.拆分[件], 键, 解.选根);
+			if (!选项.length) return;
+			const 旧 = 解.扩展拆分[件];
+			if (组.length === 1) {
+				const 分 =
+					件 !== 换 && 选项.includes(旧) ? 旧 : 选项[随机.范围(选项.length)];
+				return [[件, 分]];
+			}
+			菜单.push({
+				件,
+				旧,
+				基本: 选项.find((i) => 数据.扩展拆法[i].基本 >= 0),
+				扩展: 选项.filter((i) => 数据.扩展拆法[i].基本 < 0),
+			});
+		}
+		// 直取成员不投票。新增普通成员沿用组内选择，任一成员取不到首根时一起回到基本拆分。
+		const 既有 = 菜单.find(({ 旧 }) => 旧 >= 0);
+		const 取首根 =
+			菜单.every(({ 扩展 }) => 扩展.length > 0) &&
+			(!既有 || 菜单.some(({ 件 }) => 件 === 换)
+				? 随机.小数() < 0.5
+				: this.数据.部件[既有.件].扩展拆法[既有.旧].基本 < 0);
+		for (const { 件, 旧, 基本, 扩展 } of 菜单) {
+			const 分 = 取首根
+				? 件 !== 换 && 扩展.includes(旧)
+					? 旧
+					: 随机.抽样(扩展)
+				: 基本;
+			if (分 === undefined) return;
+			选择.push([件, 分]);
+		}
+		return 选择;
+	}
+
+	键名安排(位: number, 键: Uint8Array, 安排: number[]) {
 		const { 数据 } = this;
 		const 零声键 = 数据.零声母 === null ? 0 : 键[数据.零声母];
 		const 候选: 修改[] = [];
@@ -439,7 +502,6 @@ class 模型 {
 					continue;
 				}
 				if (
-					安排 &&
 					是字源归并边(数据, r, 项) &&
 					键[项.目标] === 位 &&
 					取键名终点(数据, 安排, 项.目标) !== 无根
@@ -520,8 +582,6 @@ class 搜索状态 {
 	readonly 分组指标 = this.声母组.map(空编码指标);
 	private readonly 词统计: 词码统计;
 	private readonly 首权 = new Float64Array(1 << 20);
-	private readonly 次权 = new Float64Array(1 << 20);
-	private readonly 简码候选 = new Uint32Array(1 << 15);
 	private readonly 简码长度: Uint8Array;
 	指标: 指标 = {
 		...空编码指标(),
@@ -595,58 +655,25 @@ class 搜索状态 {
 		return 权重;
 	}
 
-	private 选简码并评分(声: number, 输出?: number[]): 编码指标 {
+	private 选简码并评分(声: number): 编码指标 {
 		const 条目 = this.声母组[声];
 		const 指标 = 空编码指标();
 		if (!条目.size) return 指标;
-		const { 字码, 首权, 次权, 简码候选, 简码长度, 计数 } = this;
+		const { 字码, 首权, 简码长度 } = this;
 		const { 字频, 频序权重 } = this.取权重();
-		// 短前缀先分配。同一长度内，各前缀互不争用条目。
-		for (let 长 = 1; 长 <= 3; 长++) {
-			const 掩码 = (1 << (5 * 长)) - 1;
-			const 可消重 = 长 <= 2;
-			// 给首选分简码只能省下次选的权重，其余条目省下自身权重。
-			if (可消重) {
-				for (const i of 条目) 首权[字码[i]] = 次权[字码[i]] = 0;
-				for (const i of 条目) {
-					const 码 = 字码[i];
-					if (简码长度[i] || 计数[码] < 2) continue;
-					次权[码] = Math.max(次权[码], Math.min(首权[码], 频序权重[i]));
-					首权[码] = Math.max(首权[码], 频序权重[i]);
-				}
-			}
-			const 消重收益 = (i: number) =>
-				可消重 ? Math.min(频序权重[i], 次权[字码[i]]) : 0;
-			const 计分长 = 长 === 1 ? 均衡一级简码码长 : 长;
-			const 前缀表: number[] = [];
-			for (const i of 条目) {
-				const 码 = 字码[i];
-				const 前缀 = 码 & 掩码;
-				if (简码长度[i] || 计数[前缀]) continue;
-				const 收益 = 字频[i] * (码长(码) - 计分长);
-				const 消重 = 消重收益(i);
-				if (收益 === 0 && 消重 === 0) continue;
-				const 旧 = 简码候选[前缀] - 1;
-				if (旧 < 0) 前缀表.push(前缀);
-				else {
-					const 长差 = 收益 - 字频[旧] * (码长(字码[旧]) - 计分长);
-					const 重差 = 消重 - 消重收益(旧);
-					const 差 = this.模型.选重优先 ? 重差 || 长差 : 长差 || 重差;
-					if (差 < 0 || (差 === 0 && i > 旧)) continue;
-				}
-				简码候选[前缀] = i + 1;
-			}
-			for (const 前缀 of 前缀表) {
-				const i = 简码候选[前缀] - 1;
-				简码长度[i] = 长;
-				简码候选[前缀] = 0;
-			}
-		}
+		计算首键最优简码(
+			条目,
+			this.模型.数据,
+			字码,
+			字频,
+			频序权重,
+			简码长度,
+			this.解.简码重码权重,
+		);
 		for (const i of 条目) 首权[字码[i]] = -1;
 		for (const i of 条目) {
 			const 码 = 字码[i];
 			const 简长 = 简码长度[i];
-			if (输出) 输出[i] = 简长;
 			const 实长 = 简长 || 码长(码);
 			指标.均衡码长 += 字频[i] * (简长 === 1 ? 均衡一级简码码长 : 实长);
 			指标.平均码长 += 字频[i] * (简长 === 1 ? 一级简码码长 : 实长);
@@ -660,12 +687,6 @@ class 搜索状态 {
 			简码长度[i] = 0;
 		}
 		return 指标;
-	}
-
-	导出简码() {
-		const 长度 = new Array<number>(this.字码.length).fill(0);
-		for (let 声 = 1; 声 < this.声母组.length; 声++) this.选简码并评分(声, 长度);
-		return 长度;
 	}
 
 	private 调整名额(指标: 指标, r: number, 项: 布局, 差: number) {
@@ -816,7 +837,7 @@ class 搜索状态 {
 			)) {
 				if (!代表有效(数据, 解.安排, r)) return 回退();
 				const 键 = 取根键(数据.根[r], 解.安排[r], this.键);
-				if (键 === null) return 回退();
+				if (键 === null || !(模型.允许键[r] & (1 << 键))) return 回退();
 				const 旧 = this.键[r];
 				// 同键改归并也可改变本根及其下游成字的无理身份。
 				标记成字(r);
@@ -855,24 +876,14 @@ class 搜索状态 {
 			for (const [i, 位] of A区键码.entries()) {
 				const 旧 = 解.键名根[i];
 				let r = 动作.键名?.[0] === i ? 动作.键名[1] : 旧;
-				if (取键名键(数据, 解.安排, this.键, 零声键, r) !== 位) {
+				if (r !== 无根 && 取键名键(数据, 解.安排, this.键, 零声键, r) !== 位) {
 					if (动作.键名?.[0] === i) return 回退();
-					const 替代 = 随机.抽样(
-						模型
-							.键名安排(位, this.键, 解.安排)
-							.filter(
-								([候, 安排]) =>
-									解.安排[候] === 安排 &&
-									取键名键(数据, 解.安排, this.键, 零声键, 候) === 位,
-							),
-					);
-					if (!替代) return 回退();
-					r = 替代[0];
+					r = 无根;
 				}
 				if (旧 !== r) {
 					写(解.键名根, i, r);
-					标记成字(旧);
-					标记成字(r);
+					if (旧 !== 无根) 标记成字(旧);
+					if (r !== 无根) 标记成字(r);
 				}
 			}
 		}
@@ -917,17 +928,19 @@ class 搜索状态 {
 		if (动作.换扩展拆分 !== undefined) 需检查整字.add(动作.换扩展拆分);
 		for (const 件 of 需检查整字) {
 			if (!模型.整字[件].length) continue;
-			let 新 = -1;
-			if (模型.需扩展拆分(件, 解, this.键)) {
-				const 选项 = 可行扩展选项(数据.部件[件], 解.拆分[件], this.键, 解.选根);
-				if (!选项.length) return 回退();
-				新 =
-					动作.换扩展拆分 !== 件 && 选项.includes(解.扩展拆分[件])
-						? 解.扩展拆分[件]
-						: 选项[随机.范围(选项.length)];
+			const 选择 = 模型.选扩展拆分(
+				模型.扩展同组[件],
+				解,
+				this.键,
+				随机,
+				动作.换扩展拆分,
+			);
+			if (!选择) return 回退();
+			for (const [成员, 新] of 选择) {
+				需检查整字.delete(成员);
+				写(解.扩展拆分, 成员, 新);
+				for (const i of 模型.整字[成员]) 受影响字.add(i);
 			}
-			写(解.扩展拆分, 件, 新);
-			for (const i of 模型.整字[件]) 受影响字.add(i);
 		}
 		for (const 件 of 受影响件) {
 			const 新 = this.取部件码(件);
@@ -1062,7 +1075,7 @@ function 取码位置(状态: 搜索状态, i: number, 位: number) {
 	return { 件, 位, 根: 候选 === undefined ? undefined : 解.选根[候选] };
 }
 
-// 一次变更同一等价类内的代表及其全部普通成员。强归并随所属字根解析。
+// 一次变更同一记录内的代表及其全部普通成员。强归并随所属字根解析。
 function 更换代表(
 	状态: 搜索状态,
 	成员: number,
@@ -1217,9 +1230,10 @@ function 提议(
 	}
 	if (模式 < 6) {
 		const i = 随机.范围(A区键码.length);
-		const 替代 = 随机.抽样(模型.键名安排(A区键码[i], 状态.键, 解.安排));
-		if (替代 && 替代[0] !== 解.键名根[i])
-			return { 键名: [i, 替代[0]], 安排: [替代] };
+		const 候选 = 模型.键名安排(A区键码[i], 状态.键, 解.安排);
+		const 替代 = 随机.抽样([...候选, null]);
+		if (!替代) return 解.键名根[i] === 无根 ? undefined : { 键名: [i, 无根] };
+		if (替代[0] !== 解.键名根[i]) return { 键名: [i, 替代[0]], 安排: [替代] };
 		return;
 	}
 	if (模式 < 13) return { 换扩展拆分: 随机.抽样(模型.成字部件) };
@@ -1272,6 +1286,7 @@ function 提议(
 }
 interface 搜索参数 {
 	起点?: FeihuaDecision;
+	简码重码权重: number;
 	数据: FeihuaData;
 	选重优先: boolean;
 	种子: bigint;
@@ -1320,8 +1335,9 @@ async function 搜索(
 	const 独立布局 = !参数.起点 && 数据.冻结.initial_mode === "free";
 	const 模型数据 = new 模型(独立布局 ? 抽取声键(数据, 随机) : 数据, 选重优先);
 	let 解 = 参数.起点 && 复制决策(参数.起点);
+	if (解) 解.简码重码权重 = 参数.简码重码权重;
 	for (let 尝试 = 0; !解 && Date.now() < 截止; 尝试++)
-		解 = 模型数据.冷启动(随机, 尝试);
+		解 = 模型数据.冷启动(随机, 尝试, 参数.简码重码权重);
 	if (!解) return;
 
 	let 状态 = new 搜索状态(模型数据, 解);
@@ -1420,7 +1436,7 @@ async function 并行搜索(参数: 搜索参数, 线程数: number) {
 				{ length: 线程数 },
 				(_, i) =>
 					new Promise<void>((完成, 失败) => {
-						const 线程 = new Worker(fileURLToPath(import.meta.url), {
+						const 线程 = new Worker(import.meta.filename, {
 							workerData: {
 								...参数,
 								种子: BigInt.asUintN(64, 参数.种子 + BigInt(i) * 种子步长),
@@ -1455,14 +1471,15 @@ async function 并行搜索(参数: 搜索参数, 线程数: number) {
 }
 
 const 用法 = `用法：bun feihua/solver.ts [选项]
-  --input <file>             输入（默认 output/feihua/input.json，别名 --tree-data）
-  --data-dir <dir>           从指定目录读取 input.json
-  -o, --output <file>        输出（默认 output/feihua-optimization/solution.json，别名 --out）
+  --input <file>             输入（默认 feihua/output/input.json）
+  --problem-dir <dir>        从问题目录读取 output/input.json
+  -o, --output <file>        输出（默认 feihua/output/solution.json）
   --seconds <sec>            搜索时限（默认 60 秒，别名 --time-budget）
   -t, --threads <N>          搜索线程数（默认可用并行度）
   --seed <uint64>            随机种子（默认 42）
   --init <file>              从当前格式的可行解热启动
-  --collision-first          优先降低混合重码率，同分时取均衡码长较短的解（旧别名 --unweighted）
+  --lambda <number>          自动简码的全局重码权重（冷启动默认 3，热启动默认沿用解中值）
+  --collision-first          优先降低混合重码率，同分时取均衡码长较短的解
   --b-budget <N>             B 区组数上限（默认 50）
   --b-root-budget <N>        B 区根数上限（默认 150）
   --complement-budget <N>    补集合例外组数上限（默认 30）`;
@@ -1492,17 +1509,15 @@ async function 主程序() {
 		options: {
 			help: { type: "boolean", short: "h" },
 			input: { type: "string" },
-			"tree-data": { type: "string" },
-			"data-dir": { type: "string" },
+			"problem-dir": { type: "string" },
 			output: { type: "string", short: "o" },
-			out: { type: "string" },
 			seconds: { type: "string" },
 			"time-budget": { type: "string" },
 			threads: { type: "string", short: "t" },
 			seed: { type: "string" },
-			unweighted: { type: "boolean" },
 			"collision-first": { type: "boolean" },
 			init: { type: "string" },
+			lambda: { type: "string" },
 			"b-budget": { type: "string" },
 			"b-root-budget": { type: "string" },
 			"complement-budget": { type: "string" },
@@ -1512,15 +1527,13 @@ async function 主程序() {
 		console.log(用法);
 		return;
 	}
-	const 输入参数 = values.input ?? values["tree-data"];
-	if (输入参数 !== undefined && values["data-dir"] !== undefined) {
-		throw Error("--input 与 --data-dir 只能指定一个");
+	if (values.input !== undefined && values["problem-dir"] !== undefined) {
+		throw Error("--input 与 --problem-dir 只能指定一个");
 	}
-	const 输入 = resolve(
-		输入参数 ?? join(values["data-dir"] ?? "output/feihua", "input.json"),
-	);
+	const 问题目录 = values["problem-dir"] ?? import.meta.dirname;
+	const 输入 = resolve(values.input ?? join(问题目录, "output/input.json"));
 	const 输出 = resolve(
-		values.output ?? values.out ?? "output/feihua-optimization/solution.json",
+		values.output ?? join(import.meta.dirname, "output/solution.json"),
 	);
 	if (输入 === 输出) throw Error("解文件不能覆盖问题输入");
 	const 秒 = Number(values.seconds ?? values["time-budget"] ?? 60);
@@ -1565,7 +1578,7 @@ async function 主程序() {
 		),
 	};
 	const 载入开始 = Date.now();
-	const 选重优先 = values["collision-first"] || values.unweighted || false;
+	const 选重优先 = values["collision-first"] ?? false;
 	let 数据 = loadData(输入);
 	console.log(`载入输入：${((Date.now() - 载入开始) / 1000).toFixed(3)} 秒`);
 	let 起点: FeihuaDecision | undefined;
@@ -1575,26 +1588,46 @@ async function 主程序() {
 		数据 = 起始.data;
 		起点 = 起始.analysis.决策;
 	}
+	const 简码重码权重 =
+		values.lambda === undefined
+			? (起点?.简码重码权重 ?? 3)
+			: Number(values.lambda);
+	if (
+		values.lambda?.trim() === "" ||
+		!Number.isFinite(简码重码权重) ||
+		简码重码权重 < 0
+	)
+		throw Error("--lambda 须为非负有限数");
 	const 开始 = Date.now();
 	const 最好 = await 并行搜索(
-		{ 数据, 起点, 选重优先, 种子, 预算, 开始, 截止: 开始 + 秒 * 1000 },
+		{
+			数据,
+			起点,
+			简码重码权重,
+			选重优先,
+			种子,
+			预算,
+			开始,
+			截止: 开始 + 秒 * 1000,
+		},
 		线程数,
 	);
-	if (!最好) throw Error("限时内未找到满足 A 区键名字根和三项字根预算约束的解");
+	if (!最好) throw Error("限时内未找到满足全部硬约束的解");
 
 	if (数据.冻结.initial_mode === "free")
 		数据 = 按声键加载(数据.冻结, 最好.声键);
 	const 最终状态 = new 搜索状态(new 模型(数据, 选重优先), 最好.解);
-	const 简长 = 最终状态.导出简码();
 	mkdirSync(dirname(输出), { recursive: true });
 	const 临时 = `${输出}.${process.pid}.tmp`;
+	let 实际选重数 = 0;
+	let 全码选重数 = 0;
 	try {
-		writeFileSync(临时, JSON.stringify(导出解(数据, 最好.解, 简长), null, 2));
+		writeFileSync(临时, JSON.stringify(导出解(数据, 最好.解), null, 2));
 		const 结果 = analyzeSolution(临时, 数据);
 		if (!结果.ok) throw Error(`求解结果核验失败：${结果.error}`);
 		const { analysis } = 结果;
 		if (
-			analysis.重码 !== 最好.重码 ||
+			analysis.实际选重数 !== 最好.重码 ||
 			Math.abs(analysis.单字指数重码率 - 最好.单字指数重码率) > 1e-9 ||
 			Math.abs(analysis.词重码率 - 最好.词重码率) > 1e-9 ||
 			Math.abs(analysis.均衡平均码长 - 最好.均衡码长) > 1e-9 ||
@@ -1605,21 +1638,20 @@ async function 主程序() {
 		) {
 			throw Error("求解结果的增量统计与独立评分不一致");
 		}
+		实际选重数 = analysis.实际选重数;
+		全码选重数 = analysis.全码选重数;
 		renameSync(临时, 输出);
 	} finally {
 		rmSync(临时, { force: true });
 	}
 	console.log(
-		`混合重码率 ${取混合率(最好).toFixed(8)}（单字指数 ${最好.单字指数重码率.toFixed(8)}，词 ${最好.词重码率.toFixed(8)}），选重数 ${最好.重码}，均衡平均码长 ${最终状态.指标.均衡码长.toFixed(4)}，平均码长 ${最终状态.指标.平均码长.toFixed(4)}，B ${最好.小组} 组 ${最好.小根} 根，补例外 ${最好.补组}，${线程数} 线程，总耗时 ${((Date.now() - 载入开始) / 1000).toFixed(3)} 秒，解文件 ${输出}`,
+		`混合重码率 ${取混合率(最好).toFixed(8)}（单字指数 ${最好.单字指数重码率.toFixed(8)}，词 ${最好.词重码率.toFixed(8)}），实际选重数 ${实际选重数}，全码选重数 ${全码选重数}，均衡平均码长 ${最终状态.指标.均衡码长.toFixed(4)}，平均码长 ${最终状态.指标.平均码长.toFixed(4)}，B ${最好.小组} 组 ${最好.小根} 根，补例外 ${最好.补组}，${线程数} 线程，总耗时 ${((Date.now() - 载入开始) / 1000).toFixed(3)} 秒，解文件 ${输出}`,
 	);
 }
 
 try {
 	if (!isMainThread) await 工作线程(workerData as 搜索参数);
-	else if (
-		process.argv[1] &&
-		pathToFileURL(resolve(process.argv[1])).href === import.meta.url
-	)
+	else if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename)
 		await 主程序();
 } catch (错误) {
 	if (!isMainThread) throw 错误;

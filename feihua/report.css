@@ -1,0 +1,114 @@
+:root {
+	color-scheme: light;
+	--ink: #173450;
+	--muted: #536d86;
+	--line: #d4e3f1;
+	--surface: #fff;
+	--ground: #f0f6fc;
+	--accent: #1164b1;
+	--selected: #deefff;
+	--tint: #f5f9ff;
+	--control-line: #b7cfe6;
+	--split-1: #527e00;
+	--split-2: #1559d4;
+	--split-3: #9c3489;
+	--split-4: #bc6100;
+	--split-5: #c13e32;
+	--split-6: #405365;
+	--split-7: #8a6800;
+	--initial: #526077;
+	--component1: var(--split-1);
+	--component2: var(--split-2);
+	--component3: var(--split-3);
+	--positive: var(--split-5);
+	--remainder1: var(--split-1);
+	--remainder2: var(--split-2);
+	font: 15px/1.55 system-ui, "PingFang SC", sans-serif;
+	scrollbar-gutter: stable;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+	--gutter: clamp(.85rem, 2vw, 2.75rem);
+	margin: 0; background: var(--ground); color: var(--ink);
+}
+h1, h2, h3, h4, p, figure, dl, dd { margin: 0; }
+h1 { font-size: clamp(1.3rem, 2vw, 1.85rem); line-height: 1.25; }
+h2 { font-size: 1.1rem; }
+h3 { font-size: 1rem; }
+h4 { font-size: .83rem; color: var(--muted); }
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--accent); text-underline-offset: .2em; }
+input { accent-color: var(--accent); }
+button { cursor: pointer; }
+select, .toolbar button:not(.mode), .pager button {
+	border: 1px solid var(--control-line); border-radius: .4rem; background: var(--surface);
+	color: var(--ink); padding: .3rem .55rem;
+}
+:is(.toolbar, .pager) button:enabled:not(.mode):hover { border-color: var(--accent); }
+button:disabled { cursor: default; opacity: .46; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font: .86em ui-monospace, monospace; }
+.page-header {
+	display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1rem;
+	padding: 1rem var(--gutter);
+	background: linear-gradient(110deg, #123963, #175b91);
+	color: #fff;
+}
+.summary {
+	width: 100%; color: #d1e9ff; font-size: .84rem; font-variant-numeric: tabular-nums;
+	display: flex; flex-wrap: wrap; gap: .1rem .7rem;
+}
+.toolbar {
+	position: sticky; top: 0; z-index: 1;
+	display: flex; align-items: center;
+	gap: .6rem 1rem; flex-wrap: wrap;
+	padding: .65rem var(--gutter); background: var(--surface);
+	border-bottom: 1px solid var(--line);
+}
+.modes { display: flex; flex-wrap: wrap; gap: .25rem; }
+.mode {
+	color: inherit; text-decoration: none;
+	border: 1px solid transparent; background: var(--surface);
+	padding: .4rem .75rem; border-radius: .45rem;
+}
+.mode:hover { background: var(--ground); }
+.mode:is([aria-current="page"], [aria-selected="true"]) { background: var(--selected); color: var(--accent); font-weight: 650; }
+#query {
+	margin-left: auto; flex: 1 1 17rem; max-width: 24rem; min-width: 0; padding: .45rem .7rem;
+	border: 1px solid var(--control-line); border-radius: .45rem; background: var(--surface);
+}
+#query[aria-invalid="true"] { border-color: #ad3143; }
+.toolbar label, .filters, .pager { display: flex; align-items: center; gap: .35rem; }
+.filters { flex-wrap: wrap; gap: .4rem .8rem; font-size: .9rem; }
+.pager { gap: .6rem; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.workspace { padding: .8rem var(--gutter) 1.5rem; }
+#count, .muted { color: var(--muted); font-size: .84rem; }
+.grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-width, 24rem)), 1fr));
+	gap: clamp(.65rem, 1vw, 1.1rem);
+}
+.card {
+	min-width: 0; background: var(--surface); overflow-wrap: anywhere;
+	border: 1px solid var(--line); border-radius: .65rem;
+}
+.card-head {
+	display: flex; align-items: center; gap: .8rem; padding: .75rem .9rem;
+	border-bottom: 1px solid var(--line);
+}
+.card-body { padding: .75rem .9rem; }
+.chip {
+	display: inline-flex; align-items: baseline; gap: .3rem;
+	padding: .15rem .45rem; border-radius: .35rem; border: 1px solid var(--line);
+	background: var(--tint); overflow-wrap: anywhere;
+}
+.empty { padding: 1rem; color: var(--muted); grid-column: 1 / -1; }
+@media (max-width: 650px) {
+	.toolbar { gap: .4rem; }
+	.mode { font-size: .85rem; padding: .35rem .45rem; }
+	#query { flex-basis: 100%; max-width: none; }
+}
+@media (max-width: 650px), (max-height: 480px) {
+	.toolbar { position: static; }
+}

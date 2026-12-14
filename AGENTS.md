@@ -8,7 +8,8 @@
 
 - `feihua/` 存放飞花的 TypeScript 求解器、独立评分、输入预处理和展示工具。设计见 [DESIGN.md](feihua/DESIGN.md)，约束和评分协议见 [PROBLEM.md](feihua/PROBLEM.md)。
 - `snow2/`、`qingyun/` 和 `snow4/` 分别维护独立的 `score.ts` 与 `PROBLEM.md`。修改约束、编码或目标时，同步更新问题说明。
-- `scripts/prepare-evolve.ts` 将飞花、二拼、清韵或四拼的问题说明、独立评分器和冻结输入组装成 npm 安装的 `libchai-evolve` 能加载的问题目录。默认生成到 `output/evolve/`。
+- 飞花的输入、解和导出文件平铺在 `feihua/output/`。`libchai-evolve` 可直接加载 `feihua/`，通过 `--problem-dir` 传入问题目录，求解器按方案说明读取 `output/input.json`。
+- `scripts/prepare-evolve.ts` 将二拼、清韵或四拼组装为框架问题目录，默认生成到 `output/evolve/`。
 
 ## 字形微调
 

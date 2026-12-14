@@ -3,102 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>冰雪飞花</title>
+<title>冰雪飞花 · 预处理核查</title>
 <style>
-:root {
-	color-scheme: light;
-	--ink: #192e36;
-	--muted: #52676e;
-	--line: #dbe4e5;
-	--surface: #fff;
-	--ground: #f3f6f6;
-	--accent: #146c63;
-	--selected: #e5f3ef;
-	font: 15px/1.55 system-ui, "PingFang SC", sans-serif;
-	scrollbar-gutter: stable;
-}
-* { box-sizing: border-box; }
-body {
-	--gutter: clamp(.85rem, 2vw, 2.75rem);
-	margin: 0; background: var(--ground); color: var(--ink);
-}
-h1, h2, h3, h4, p, figure, dl, dd { margin: 0; }
-h1 { font-size: clamp(1.3rem, 2vw, 1.85rem); line-height: 1.25; }
-h2 { font-size: 1.1rem; }
-h3 { font-size: 1rem; }
-h4 { font-size: .83rem; color: var(--muted); }
-button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; }
-button:disabled { cursor: default; opacity: .46; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-code { font: .86em ui-monospace, monospace; }
-.page-header {
-	padding: 1.15rem var(--gutter);
-	background: #172f36;
-	color: #f6fbfa;
-}
-.toolbar {
-	position: sticky; top: 0; z-index: 1;
-	display: flex; align-items: center; justify-content: space-between;
-	gap: .75rem 1.5rem; flex-wrap: wrap;
-	padding: .65rem var(--gutter); background: var(--surface);
-	border-bottom: 1px solid var(--line);
-}
-.modes { display: flex; flex-wrap: wrap; gap: .25rem; }
-.mode {
-	color: inherit; text-decoration: none;
-	border: 1px solid transparent; background: var(--surface);
-	padding: .4rem .75rem; border-radius: .45rem;
-}
-.mode:hover { background: var(--ground); }
-.mode[aria-current="page"] { background: var(--selected); color: #0b514a; font-weight: 650; }
-#query {
-	width: min(100%, 24rem); min-width: 0; padding: .45rem .7rem;
-	border: 1px solid #bacacc; border-radius: .45rem; background: var(--surface);
-}
-.root-filters:not([hidden]) {
-	display: flex; flex-wrap: wrap; align-items: end; gap: .4rem .8rem; width: 100%;
-}
+/* shared-styles */
+.root-filters { align-items: end; width: 100%; }
 .root-filters label {
 	display: grid; gap: .2rem; color: var(--muted); font-size: .82rem;
 }
 .root-filters .position-filter { display: flex; align-items: center; align-self: center; }
-.root-filters select, .root-filters button {
-	border: 1px solid #bacacc; border-radius: .4rem; background: var(--surface);
-	color: var(--ink); padding: .3rem .5rem;
-}
-.workspace { padding: .8rem var(--gutter) 1.5rem; }
-#count, .muted { color: var(--muted); font-size: .84rem; }
 #count, #jump-summary { margin-bottom: .65rem; }
-#rows:not([hidden]) {
-	display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
-	gap: clamp(.65rem, 1vw, 1.1rem);
-}
-#rows[data-layout="字根"] {
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-}
-#rows[data-layout="部件"] {
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
-	gap: .4rem;
-}
+#rows[data-layout="字根"] { --card-width: 19rem; }
+#rows[data-layout="部件"] { --card-width: 11rem; gap: .4rem; }
 #more { height: 1px; }
-.card {
-	min-width: 0; background: var(--surface); overflow-wrap: anywhere;
-	border: 1px solid var(--line); border-radius: .65rem;
-}
 .component-card {
 	display: flex; align-items: center; gap: .5rem;
 	padding: .35rem .45rem; text-align: left;
 }
 .component-card:hover { border-color: var(--accent); background: var(--selected); }
-.card-head {
-	display: flex; align-items: center; gap: .8rem; padding: .75rem .9rem;
-	border-bottom: 1px solid var(--line);
-}
-.card-body { padding: .75rem .9rem; }
 .glyph {
 	display: inline-grid; place-items: center; flex: none; width: 3rem; height: 3rem;
-	background: #f2f7f6; border-radius: .4rem; font-weight: 600;
+	background: var(--tint); border-radius: .4rem; font-weight: 600;
 }
 .glyph svg { display: block; width: 86%; height: 86%; }
 .glyph path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; }
@@ -133,9 +57,8 @@ code { font: .86em ui-monospace, monospace; }
 #jump-table .examples { width: 100%; min-width: 7rem; overflow-wrap: anywhere; }
 #jump-table details summary { cursor: pointer; }
 #stat-panel { display: grid; gap: .75rem; }
-#stat-panel[hidden] { display: none; }
 #stat-panel h2 { margin-bottom: .2rem; }
-.stat-controls, .stat-summary, .stat-pager:not([hidden]) {
+.stat-controls, .stat-summary {
 	display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem;
 }
 .stat-controls { padding: .75rem; }
@@ -144,18 +67,16 @@ code { font: .86em ui-monospace, monospace; }
 	min-width: 0; padding: 0; margin: 0; border: 0;
 }
 .stat-controls legend { font-size: .83rem; color: var(--muted); margin-bottom: .25rem; }
-.stat-controls label, .stat-pager button {
+.stat-controls label {
 	display: inline-flex; align-items: center; gap: .35rem; cursor: pointer;
 	background: var(--surface); border: 1px solid var(--line);
 	border-radius: .4rem; padding: .32rem .6rem; font-size: .9rem;
 }
-.stat-controls input { margin: 0; accent-color: var(--accent); }
+.stat-controls input { margin: 0; }
 .stat-controls label:has(:checked) {
-	border-color: var(--accent); color: #0b514a; background: var(--selected);
+	border-color: var(--accent); color: var(--accent); background: var(--selected);
 }
 .stat-summary { justify-content: space-between; font-variant-numeric: tabular-nums; }
-.stat-pager { gap: .5rem; }
-.stat-pager button:disabled { cursor: default; }
 .stat-scroll { overflow-x: auto; }
 #stat-panel table {
 	width: 100%; border-collapse: collapse; font-size: .88rem; white-space: nowrap;
@@ -163,26 +84,21 @@ code { font: .86em ui-monospace, monospace; }
 }
 #stat-panel :is(th, td) { padding: .38rem .65rem; border-bottom: 1px solid var(--line); }
 #stat-panel thead { background: var(--selected); }
-#stat-panel tbody tr:hover { background: #f6faf9; }
+#stat-panel tbody tr:hover { background: var(--tint); }
 #stat-panel tbody th { color: var(--muted); font-weight: 400; }
 #stat-panel .part { text-align: left; }
 :where(#stat-panel) .part .glyph { width: 1.7rem; height: 1.7rem; margin-right: .35rem; vertical-align: middle; }
 #stat-panel .share { min-width: 7rem; }
 :where(#stat-panel) .share span {
 	display: block; padding: .15rem .3rem;
-	background: linear-gradient(to right, #dcefe9 var(--ratio), transparent var(--ratio));
+	background: linear-gradient(to right, var(--selected) var(--ratio), transparent var(--ratio));
 }
 #stat-panel .examples { width: 100%; min-width: 12rem; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 #stat-panel details summary { cursor: pointer; color: var(--accent); }
 .figure-list, .chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .figure-list figure { display: grid; justify-items: center; gap: .25rem; }
 .figure-list figcaption { font-size: .8rem; color: var(--muted); text-align: center; }
-.chip {
-	display: inline-flex; align-items: baseline; gap: .3rem;
-	padding: .15rem .45rem; border-radius: .35rem; border: 1px solid var(--line);
-	background: #f8faf9; overflow-wrap: anywhere;
-}
-.component-card .glyph { width: 2.5rem; height: 2.5rem; }
+.component-card .glyph, .merge-entry .glyph { width: 2.5rem; height: 2.5rem; }
 .component-card .chips { gap: .2rem; }
 .component-card .chip { font-size: .75rem; padding: 0 .25rem; align-items: center; }
 .dot { width: .6rem; height: .6rem; border-radius: 50%; flex: none; }
@@ -191,7 +107,7 @@ code { font: .86em ui-monospace, monospace; }
 .facts > .merge-row { grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: .6rem; }
 .merge-row .figure-list { flex-wrap: nowrap; overflow-x: auto; }
 .merge-row figure, .merge-row .chip { flex-shrink: 0; }
-.merge-row dt small { display: block; }
+
 .merge-row dt strong { display: block; color: #953850; }
 .root-actions {
 	display: flex; align-items: center; gap: .35rem; align-self: flex-start;
@@ -199,7 +115,7 @@ code { font: .86em ui-monospace, monospace; }
 }
 .root-actions button {
 	font-size: .85rem; padding: .2rem .45rem;
-	border: 1px solid #bacacc; border-radius: .35rem; background: var(--surface);
+	border: 1px solid var(--control-line); border-radius: .35rem; background: var(--surface);
 }
 .facts dt { font-size: .85rem; color: var(--muted); }
 .component-dialog {
@@ -207,12 +123,12 @@ code { font: .86em ui-monospace, monospace; }
 	padding: 0; color: var(--ink); background: var(--surface);
 	border: 1px solid var(--line); border-radius: .65rem;
 }
-.component-dialog::backdrop { background: rgb(25 46 54 / .5); }
+.component-dialog::backdrop { background: rgb(18 47 80 / .5); }
 .component-dialog .card-head {
 	position: sticky; top: 0; z-index: 1; background: var(--surface);
 	padding: .4rem .65rem;
 }
-.component-dialog form { margin-left: auto; }
+.component-dialog header form { margin-left: auto; }
 .dialog-close {
 	padding: .25rem .55rem;
 	border: 1px solid var(--line); border-radius: .4rem; background: var(--ground);
@@ -243,20 +159,16 @@ code { font: .86em ui-monospace, monospace; }
 .head-choice > div { min-width: 0; }
 .head-choice .choices li { padding: .35rem 0 0; }
 .head-choice .muted { margin-bottom: .3rem; }
-#rows[data-layout="扩展拆分"] .chip { align-items: center; }
-#rows[data-layout="扩展拆分"] .chip .glyph { width: 1.5rem; height: 1.5rem; }
+.head-choice .chip { align-items: center; }
+.head-choice .chip .glyph { width: 1.5rem; height: 1.5rem; }
 #rows[data-layout="扩展拆分"] summary { cursor: pointer; }
 .parts section > div { display: grid; gap: .45rem; padding: .75rem; }
 .parts h4:not(:first-child) { margin-top: .4rem; }
-.empty { padding: 1rem; color: var(--muted); grid-column: 1 / -1; }
 @media (max-width: 650px) {
-	.toolbar { gap: .4rem; }
-	.mode { font-size: .85rem; padding: .35rem .45rem; }
 	.compare { grid-template-columns: minmax(0, 1fr); }
 	.parts { gap: .55rem; }
 }
 .config-nav { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
-.config-nav a { color: var(--accent); }
 #data-panel section { margin-top: 1.3rem; scroll-margin-top: 7rem; }
 #data-panel h2 { margin-bottom: .45rem; }
 #data-panel h2 code, #data-panel h3 small { color: var(--muted); margin-left: .3rem; }
@@ -272,7 +184,8 @@ code { font: .86em ui-monospace, monospace; }
 #data-panel .compare { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .4rem 0; }
 #data-panel figure {
 	display: grid; align-content: start; justify-items: center; gap: .15rem; min-width: 0;
-	text-align: center; background: #f6f9f8; border-radius: .35rem; padding: .35rem;
+	grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere;
+	text-align: center; background: var(--tint); border-radius: .35rem; padding: .35rem;
 }
 #data-panel figcaption, #data-panel .note { color: var(--muted); font-size: .85rem; }
 #data-panel svg {
@@ -280,10 +193,60 @@ code { font: .86em ui-monospace, monospace; }
 	stroke-linecap: round; stroke-linejoin: round;
 }
 #data-panel .rule { margin: .35rem 0; overflow-wrap: anywhere; }
+.merge-bar .pager, .merge-bar .primary { margin-left: auto; }
+.toolbar #manage-merges, #merge-dialog .primary {
+	background: var(--accent); border-color: var(--accent); color: white;
+}
+.root-group-action { display: flex; align-items: center; justify-content: space-between; margin-top: .7rem; }
+.root-group-action button, #merge-dialog button {
+	padding: .3rem .65rem; font-size: .9rem; border-radius: .4rem;
+	background: var(--surface); border: 1px solid var(--control-line); color: var(--accent);
+}
+#merge-dialog button:enabled:hover, .root-group-action button:hover { background: var(--selected); color: var(--ink); }
+#merge-dialog .danger { color: #a22a42; }
+#merge-dialog .card-head { padding: .75rem 1rem; }
+#merge-dialog input:not([type=checkbox]) {
+	min-width: 0; width: 100%; border: 1px solid var(--control-line); border-radius: .4rem; padding: .35rem .65rem;
+}
+#merge-dialog input[type=search], #merge-note { flex: 1 1 14rem; }
+#merge-dialog label { display: flex; align-items: center; gap: .35rem; }
+.merge-panel { display: grid; gap: .65rem; padding: .85rem 1rem; }
+.merge-scroll { height: min(48vh, 32rem); overflow: auto; border-block: 1px solid var(--line); }
+.merge-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .4rem 1rem; padding: .7rem .2rem; }
+.merge-entry + .merge-entry { border-top: 1px solid var(--line); }
+.merge-entry .figure-list { gap: .5rem; overflow-x: auto; flex-wrap: nowrap; }
+.merge-entry .filters { grid-area: 1 / 2 / 3; }
+.merge-entry .muted { margin-left: .6rem; overflow-wrap: anywhere; }
+
+.merge-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .75rem; }
+#member-list { display: flex; flex-wrap: wrap; gap: .4rem; padding: .55rem; background: var(--ground); border-radius: .5rem; max-height: 22vh; overflow: auto; }
+#member-list .chip { align-items: center; background: var(--surface); padding: .25rem; }
+#member-list .glyph { width: 2.2rem; height: 2.2rem; }
+#member-list button { padding: .18rem .4rem; font-size: .8rem; }
+#member-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: .45rem; }
+#member-results button { display: flex; align-items: center; text-align: left; gap: .6rem; color: var(--ink); padding: .35rem; }
+#member-results button[aria-pressed=true] { border-color: var(--accent); background: var(--selected); opacity: 1; }
+#member-results button small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+#merge-error { color: #a22a42; }
+#merge-status { padding: .55rem 1rem; background: var(--selected); color: var(--accent); }
+#merge-status:empty { display: none; }
+#merge-status.danger { color: #a22a42; }
+#merge-dialog [inert] { opacity: .6; }
+#merge-dialog footer { position: sticky; bottom: 0; background: white; padding: .65rem 0; border-top: 1px solid var(--line); }
+@media (max-width: 650px) {
+	.merge-panel { padding: .65rem; }
+	.merge-entry { grid-template-columns: minmax(0, 1fr); }
+	.merge-entry .filters { grid-area: auto; }
+	#member-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	#member-results .glyph { width: 2rem; height: 2rem; }
+}
 </style>
 </head>
 <body>
-<header class="page-header"><h1>冰雪飞花</h1></header>
+<header class="page-header">
+	<h1>冰雪飞花 · 预处理核查</h1>
+	<p class="summary" id="summary"></p>
+</header>
 <div class="toolbar">
 	<nav class="modes" aria-label="核查内容">
 		<a class="mode" href="#components" data-mode="部件">部件</a>
@@ -295,7 +258,7 @@ code { font: .86em ui-monospace, monospace; }
 		<a class="mode" href="#config" data-mode="配置">字形配置与效果</a>
 	</nav>
 	<input id="query" type="search" aria-label="搜索当前分类" placeholder="搜索汉字、字形 ID、字根或笔顺（12345）">
-	<form class="root-filters" id="root-filters" aria-label="字根筛选" hidden>
+	<form class="filters root-filters" id="root-filters" aria-label="字根筛选" hidden>
 		<label>落键范围
 			<select name="落键">
 				<option value="">不限</option>
@@ -339,9 +302,10 @@ code { font: .86em ui-monospace, monospace; }
 	</form>
 	<label id="head-filter" hidden>首根类别 <select id="head-kind"><option value="">不限</option><option>扩展字根</option><option>minimal 成字部件</option></select></label>
 	<label id="jump-filter" hidden>候选类别 <select id="jump-kind"><option value="">不限</option><option>部件</option><option>复合体</option></select></label>
-	<div id="extra-actions" hidden>
-		<button type="button" id="save-extra">保存到 extra.yaml</button>
-		<button type="button" id="discard-extra">撤销待保存修改</button>
+	<div class="filters" id="extra-actions" hidden>
+		<button type="button" id="manage-merges">管理归并组</button>
+		<button type="button" id="add-merge">新增归并组</button>
+
 		<span id="extra-status" role="status"></span>
 	</div>
 </div>
@@ -374,7 +338,7 @@ code { font: .86em ui-monospace, monospace; }
 		<p class="muted">每个字与声母的组合计一条。按北语字频乘以词典声母占比排序，先选字音，再筛选码位 2。零声母单列，缺位记为「空」。条目占比以筛选后的总条目数为分母，搜索只筛选显示的分组。</p>
 		<div class="stat-summary">
 			<p id="stat-summary" aria-live="polite"></p>
-			<div class="stat-pager" id="stat-pager" hidden>
+			<div class="pager" id="stat-pager" hidden>
 				<button type="button" id="stat-prev">上一页</button>
 				<span class="muted" id="stat-page"></span>
 				<button type="button" id="stat-next">下一页</button>
@@ -390,7 +354,7 @@ code { font: .86em ui-monospace, monospace; }
 	<div id="shape-panel">
 		<p id="jump-summary" class="muted" hidden></p>
 		<p id="count" aria-live="polite"></p>
-		<div id="rows"></div>
+		<div class="grid" id="rows"></div>
 		<div id="jump-table" hidden></div>
 		<div id="more" aria-hidden="true"></div>
 	</div>
@@ -402,7 +366,7 @@ code { font: .86em ui-monospace, monospace; }
 			<a href="#glyph_algebra">字形运算</a>
 			<a href="#fusion">部件融合</a>
 		</nav>
-		<!--data-sections-->
+		<div id="config-sections"></div>
 		<p id="data-empty" class="empty" hidden>没有匹配的配置操作。</p>
 	</div>
 </main>
@@ -413,6 +377,45 @@ code { font: .86em ui-monospace, monospace; }
 		<form method="dialog"><button class="dialog-close" type="submit" autofocus>关闭</button></form>
 	</header>
 	<div class="compare" id="component-details"></div>
+</dialog>
+<dialog class="component-dialog" id="merge-dialog" aria-labelledby="merge-title">
+	<header class="card-head">
+		<h2 id="merge-title">管理归并组</h2>
+		<form method="dialog"><button type="submit">关闭</button></form>
+	</header>
+	<p id="merge-status" role="status"></p>
+	<section class="merge-panel" id="merge-browser">
+		<div class="merge-bar">
+			<input type="search" id="group-query" aria-label="搜索归并组" placeholder="搜索 #组号、成员 ID、汉字、笔画或备注">
+			<select id="group-type" aria-label="筛选归并原因"><option value="">全部原因</option></select>
+
+			<button type="button" class="primary" id="group-new">新增归并组</button>
+		</div>
+		<p class="muted">记录按类别数量从少到多排列，组号从 0 开始。编辑后自动保存并更新报告。</p>
+		<div class="merge-scroll" id="group-list"></div>
+		<div class="merge-bar"><span id="group-count" class="muted" role="status"></span><div class="pager" id="group-pages"></div></div>
+	</section>
+	<section class="merge-panel" id="merge-form" hidden>
+		<div class="merge-bar">
+			<label>归并原因<select id="merge-type"></select></label>
+			<label><input type="checkbox" id="merge-strong">强归并</label>
+			<input type="text" id="merge-note" aria-label="备注" placeholder="备注（选填）">
+		</div>
+		<div class="merge-bar"><h3 id="member-count">已选字根</h3><span id="member-help" class="muted"></span></div>
+		<div id="member-list"></div>
+		<div class="merge-bar">
+			<input type="search" id="member-query" aria-label="搜索字根" placeholder="字形 ID、汉字或笔画，如 00105、十、12、横竖">
+			<span class="muted" id="member-total" role="status"></span>
+			<div class="pager" id="member-pages"></div>
+		</div>
+		<p class="muted">点击字根加入。笔顺按前缀匹配，1 横、2 竖、3 撇、4 点、5 折。可用 id: 或 笔画: 指定搜索方式，也可输入「3画」按笔画数查找。</p>
+		<div id="member-results"></div>
+		<footer class="merge-bar">
+			<button type="button" id="merge-cancel">取消</button>
+			<span id="merge-error" role="alert"></span>
+			<button type="button" id="merge-apply" class="primary">完成编辑</button>
+		</footer>
+	</section>
 </dialog>
 <script id="report-data" type="application/json">"{{data}}"</script>
 <script>
@@ -425,19 +428,36 @@ for (const 项 of 数据.字) {
 	字名.get(项.字形).add(项.字);
 }
 
-const 色表 = ["#a12440", "#1b64a4", "#227257", "#985400", "#7145a0", "#006f81"];
+const 色表 = "{{split-palette}}";
 const 笔名 = ["横", "竖", "撇", "点", "折"];
 const 单元简称 = new Map([["左右对称", "对称"], ["平行笔画", "平行"]]);
 const 每批 = 40;
 const 取 = (id) => document.getElementById(id);
+取("summary").innerHTML = `
+	<span>${数据.字.length} 个 minimal 字</span>
+	<span>${数据.部件.length} 个部件</span>
+	<span>${数据.复合体.length} 个复合体</span>
+	<span>${数据.字根.length} 条字根记录（含禁用）</span>`;
 const 查询 = 取("query"), 列表 = 取("rows");
 const 跳取表 = 取("jump-table");
 const 筛选表 = 取("root-filters");
 const 配置面板 = 取("data-panel");
-const 配置分区 = Array.from(配置面板.querySelectorAll("[data-section]"), (区) => ({
-	区,
-	条目: Array.from(区.querySelectorAll("article"), (项) => [项, 项.textContent.toLowerCase()]),
-}));
+const 配置分区 = [];
+const 配置区 = 取("config-sections");
+async function 加载配置() {
+	if (配置区.textContent) return;
+	配置区.textContent = "正在生成字形对照…";
+	try {
+		const 响应 = await fetch("/config");
+		if (!响应.ok) throw Error(await 响应.text());
+		配置区.innerHTML = await 响应.text();
+		for (const 区 of 配置区.querySelectorAll("[data-section]"))
+			配置分区.push({区, 条目: Array.from(区.querySelectorAll("article"), 项 => [项, 项.textContent.toLowerCase()])});
+		if (模式 === "配置") 按地址显示();
+	} catch (错误) {
+		配置区.textContent = 错误.message;
+	}
+}
 const 部件弹窗 = 取("component-dialog");
 for (const 键 of 数据.键域.全集合) 取("direct-key").add(new Option(键, 键));
 const 选项 = [...document.querySelectorAll("[data-mode]")];
@@ -450,18 +470,7 @@ const 转义 = (值) => String(值).replace(/[&<>"']/g, (字) =>
 const 单元色 = (序) => 色表[序 % 色表.length];
 const 笔序 = (序列) => `第 ${序列.join("、")} 笔`;
 const 标签 = (值) => `<span class="chip">${转义(值)}</span>`;
-const 可写 = !!document.querySelector('meta[name="extra-editor"]');
-const 待保存 = new Map();
-const 可禁用 = new Set(数据.字根.filter(项 => 项.备选 && !项.禁用 && /^字形-f[0-9a-f]{4}$/.test(项.名称)).map(项 => 项.名称.slice(3)));
-const 可恢复 = new Set(数据.字根.filter(项 => 项.禁用).map(项 => 项.名称.slice(3)));
 let 保存中 = false;
-function 可编辑(id, 禁用) { return (禁用 ? 可禁用 : 可恢复).has(id); }
-if (可写) {
-	const 参数 = new URLSearchParams(location.search);
-	for (const [操作, 禁用] of [["disable", true], ["restore", false]])
-		for (const id of 参数.getAll(操作)) if (可编辑(id, 禁用)) 待保存.set(id, 禁用);
-	if (参数.has("disable") || 参数.has("restore")) history.replaceState(null, "", `/${location.hash}`);
-}
 let 模式;
 let 结果 = [];
 let 已展示 = 0;
@@ -476,7 +485,7 @@ function 字图(id, { 大图 = false, 单元 = [], 淡化 = false, 文本 = "" }
 	}
 	const 内容 = 路径.length
 		? `<svg viewBox="0 0 100 100">${路径.map((径, 序) =>
-			'<path stroke="' + (笔色.get(序 + 1) || (淡化 ? "#a8b9bd" : "#233e47")) +
+			'<path stroke="' + (笔色.get(序 + 1) || (淡化 ? "#a4aab3" : "var(--ink)")) +
 			'" d="' + 转义(径) + '"><title>第 ' + (序 + 1) + ' 笔</title></path>').join("")}</svg>`
 		: 转义(文本 || "—");
 	return `<span class="glyph${大图 ? ' glyph-large' : ''}" aria-hidden="true">${内容}</span>`;
@@ -496,9 +505,171 @@ const 归并图 = (名) => 名.startsWith("字形-")
 	: 标签(名);
 const 根类别 = (项) => 项.核心 ? "核心" : 项.准核心 ? "准核心" : 项.备选 ? "动态候选" : "";
 
+// 卡片和编辑器共用 merge.yaml 的原始记录序号。
+const { 记录: 原始归并, 版本: 归并版本, 原因: 归并原因, 其他笔顺 } = 数据.归并编辑;
+const 根ID = 名 => 名.replace(/^字形-/, "");
+const 根名称 = id => id.length === 1 ? id : `字形-${id}`;
+const 字根目录 = new Map(数据.字根.map(项 => [根ID(项.名称), 项]));
+for (const [id, 笔顺] of Object.entries(其他笔顺)) 字根目录.set(id, {名称: 根名称(id), 笔顺, 未收录: true});
+const 笔画类别 = new Map(["横一㇐", "竖丨㇑", "撇丿㇒", "点丶㇔", "折乙㇕"].flatMap((组, i) => [...组].map(字 => [字, String(i + 1)])));
+function 字根匹配器(输入) {
+	const 词 = 输入.trim().toLowerCase();
+	if (!词) return () => true;
+	const 笔数 = 词.match(/^(\d+)\s*[画笔]$/);
+	if (笔数) return 项 => 项.笔顺.length === Number(笔数[1]);
+	const 指定ID = /^(?:id[:：]|字形-|0x)/.test(词);
+	const 指定笔画 = /^笔[画顺][:：]/.test(词);
+	const 值 = 词.replace(/^(?:id[:：]|字形-|0x|笔[画顺][:：])\s*/, "");
+	const 笔顺 = [...值.replace(/[\s,，、]/g, "")].map(字 => 笔画类别.get(字) ?? 字).join("");
+	const 按笔顺 = /^[1-5]+$/.test(笔顺) && !指定ID;
+	return 项 => {
+		const id = 根ID(项.名称);
+		if (指定ID) return 值.length === 5 || 字根目录.has(值) ? id === 值 : id.startsWith(值);
+		if (指定笔画) return 按笔顺 && 项.笔顺.startsWith(笔顺);
+		if (按笔顺 && 项.笔顺.startsWith(笔顺)) return true;
+		if (/^[1-5]+$/.test(值)) return id === 值;
+		if (/^[0-9a-f]+$/.test(值)) return id.includes(值);
+		return 根标题(项.名称).includes(值);
+	};
+}
+
+const 归并弹窗 = 取("merge-dialog"), 组查询 = 取("group-query"), 成员查询 = 取("member-query");
+
+const 归并状态 = 取("merge-status");
+归并弹窗.oncancel = 事件 => { if (保存中) 事件.preventDefault(); };
+
+let 当前组, 选中成员, 初始成员, 组页 = 0, 组滚动 = 0, 成员页 = 0;
+for (const 原因 of 归并原因) {
+	取("group-type").add(new Option(原因, 原因));
+	取("merge-type").add(new Option(原因, 原因));
+}
+
+function 分页栏(id, 页, 总数, 每页, 跳页) {
+	const 栏 = 取(id), 页数 = Math.ceil(总数 / 每页);
+	栏.hidden = 页数 < 2;
+	栏.innerHTML = `<button type="button" ${页 ? "" : "disabled"}>上一页</button>
+		<span>${页 + 1} / ${页数}</span><button type="button" ${页 + 1 < 页数 ? "" : "disabled"}>下一页</button>`;
+	栏.firstElementChild.onclick = () => 跳页(页 - 1);
+	栏.lastElementChild.onclick = () => 跳页(页 + 1);
+}
+function 显示归并组(页 = 0) {
+	归并状态.textContent = "";
+	取("merge-form").hidden = true;
+	取("merge-browser").hidden = false;
+	取("merge-title").textContent = "管理归并组";
+	const 匹配 = 字根匹配器(组查询.value);
+	const 编号 = 组查询.value.trim().match(/^#(\d+)$/);
+	const 原因 = 取("group-type").value;
+	const 命中 = [...原始归并.entries()].filter(([i, 组]) => (!原因 || 组.type === 原因) &&
+		(编号 ? i === Number(编号[1]) : 组.group.some(id => 匹配(字根目录.get(id))) || 组.备注?.includes(组查询.value.trim())));
+	const 每页 = 20;
+	组页 = Math.max(0, Math.min(页, Math.ceil(命中.length / 每页) - 1));
+	取("group-count").textContent = `${命中.length} 条记录`;
+	分页栏("group-pages", 组页, 命中.length, 每页, 显示归并组);
+	取("group-list").innerHTML = 命中.slice(组页 * 每页, (组页 + 1) * 每页).map(([i, 组]) => {
+		return `<article class="merge-entry">
+			<div><strong>${转义(组.type)} #${i}</strong>
+			<span class="muted">${组.strong ? "强归并 · 首项为主根" : "普通归并"}</span>
+			${组.备注 ? `<p class="muted">${转义(组.备注)}</p>` : ""}</div>
+			<div class="figure-list">${组.group.map(id => 归并图(根名称(id))).join("")}</div>
+			<div class="filters">
+				<button data-edit="${i}">编辑</button><button class="danger" data-delete="${i}">删除</button>
+			</div>
+		</article>`;
+	}).join("") || '<p class="empty">没有匹配的归并组</p>';
+	取("group-list").scrollTop = 0;
+}
+function 打开归并组(id = "", 新增 = false) {
+	if (保存中) return;
+	初始成员 = id;
+	组查询.value = id ? `id:${id}` : "";
+	取("group-type").value = "";
+
+	显示归并组();
+	归并弹窗.showModal();
+	if (新增) 编辑归并组();
+	else 组查询.focus();
+}
+function 编辑归并组(i) {
+	归并状态.textContent = "";
+	当前组 = i;
+	组滚动 = 取("group-list").scrollTop;
+	const 组 = 原始归并[i];
+	取("merge-apply").textContent = 组 ? "完成编辑" : "创建归并组";
+	选中成员 = 组 ? [...组.group] : 初始成员 ? [初始成员] : [];
+	取("merge-title").textContent = 组 ? "编辑归并组" : "新增归并组";
+	取("merge-browser").hidden = true;
+	取("merge-form").hidden = false;
+	取("merge-type").value = 组?.type ?? "整体轮廓一致";
+	取("merge-strong").checked = !!组?.strong;
+	取("merge-note").value = 组?.备注 ?? "";
+	成员查询.value = "";
+	显示成员();
+	归并弹窗.scrollTop = 0;
+	成员查询.focus({preventScroll:true});
+}
+function 显示成员(页 = 0) {
+	const 强 = 取("merge-strong").checked;
+	取("merge-error").textContent = "";
+	取("member-count").textContent = `已选 ${选中成员.length} 根`;
+	取("member-help").textContent = 强 ? "首项为主根。可点击「设为主根」调整。" : 取("merge-type").value === "笔画按类一致" ? "成员笔顺须相同，保存时与同笔顺的普通组自动合并。" : "至少选两个不同的字根。";
+	取("member-list").innerHTML = 选中成员.map((id, i) =>
+		`<span class="chip">${根图(根名称(id))}<code>${id}</code>
+			${强 ? i === 0 ? "<b>主根</b>" : `<button data-main="${i}">设为主根</button>` : ""}
+			<button data-remove="${i}" aria-label="移除 ${id}">×</button></span>`
+	).join("") || '<span class="muted">从下方选择成员</span>';
+	const 匹配 = [...字根目录.values()].filter(字根匹配器(成员查询.value));
+	const 每页 = 16;
+	成员页 = 页;
+	取("member-total").textContent = `${匹配.length} 个字根`;
+	分页栏("member-pages", 页, 匹配.length, 每页, 显示成员);
+	取("member-results").innerHTML = 匹配.slice(页 * 每页, (页 + 1) * 每页).map(项 => {
+		const id = 根ID(项.名称), 已选 = 选中成员.includes(id);
+		const 状态 = 项.禁用 ? " · 禁用" : 项.未收录 ? " · 未收录" : "";
+		return `<button data-pick="${id}" aria-pressed="${已选}" ${已选 ? "disabled" : ""}>
+			${根图(项.名称)}<span>${转义(根标题(项.名称))}<small>${项.笔顺}${状态}${已选 ? " · 已选" : ""}</small></span></button>`;
+	}).join("") || '<p class="empty">没有匹配的字根</p>';
+}
+取("manage-merges").onclick = () => 打开归并组();
+取("add-merge").onclick = () => 打开归并组("", true);
+取("group-new").onclick = () => 编辑归并组();
+组查询.oninput = 取("group-type").onchange = () => 显示归并组();
+成员查询.oninput = () => 显示成员();
+取("merge-type").onchange = 取("merge-strong").onchange = () => 显示成员(成员页);
+取("merge-cancel").onclick = () => 显示归并组(组页);
+取("group-list").onclick = 事件 => {
+	const 按钮 = 事件.target.closest("button");
+	if (!按钮) return;
+	const {edit, delete: del} = 按钮.dataset;
+	if (edit !== undefined) return 编辑归并组(Number(edit));
+	const 组 = 原始归并[del];
+	if (confirm(`删除归并组 #${del}（${组.type} · ${组.group.join("、")}）？确认后将自动保存并重新编号。`))
+		保存({id: Number(del), 归并: null});
+};
+取("merge-form").addEventListener("click", 事件 => {
+	const 按钮 = 事件.target.closest("[data-pick], [data-main], [data-remove]");
+	if (!按钮) return;
+	const {pick, main, remove} = 按钮.dataset;
+	if (pick) 选中成员.push(pick);
+	if (main !== undefined) 选中成员.unshift(...选中成员.splice(Number(main), 1));
+	if (remove !== undefined) 选中成员.splice(Number(remove), 1);
+	显示成员(成员页);
+});
+取("merge-apply").onclick = () => {
+	if (选中成员.length < 2) {
+		取("merge-error").textContent = "请至少选择两个不同的字根。";
+		return;
+	}
+	const 组 = { type: 取("merge-type").value, group: 选中成员 };
+	if (取("merge-strong").checked) 组.strong = true;
+	if (取("merge-note").value.trim()) 组.备注 = 取("merge-note").value.trim();
+	if (JSON.stringify(原始归并[当前组]) === JSON.stringify(组)) return 显示归并组(组页);
+	保存({id: 当前组 ?? 原始归并.length, 归并: 组});
+};
+
 const 字根归并类 = new Map(数据.字根.map(({ 名称 }) => [名称, []]));
 for (const 类 of 数据.归并类) {
-	for (const 名 of [...类.成员, ...(类.代管主根 ?? [])]) 字根归并类.get(名).push(类);
+	for (const 名 of 类.成员) 字根归并类.get(名).push(类);
 }
 
 const 键域列表 = Object.entries(数据.键域).reverse();
@@ -540,9 +711,8 @@ function 归并行(项) {
 	const 行 = 声母.map(({ element }) =>
 		`<div class="merge-row"><dt>声母归并</dt><dd class="chips">${标签(element)}</dd></div>`);
 	for (const 类 of 字根归并类.get(项.名称)) {
-		const 标注 = 类.强 ? "<strong>强归并</strong>" :
-			类.代管主根?.includes(项.名称) ? '<small>经强归并附形</small>' : "";
-		行.push(`<div class="merge-row"><dt>${转义(类.原因)}${标注}</dt><dd class="figure-list">${类.成员.map(归并图).join("")}</dd></div>`);
+		const 标注 = 类.强 ? "<strong>强归并</strong>" : "";
+		行.push(`<div class="merge-row"><dt>${转义(类.原因)} <small>#${类.id}</small>${标注}</dt><dd class="figure-list">${类.成员.map(归并图).join("")}</dd></div>`);
 	}
 	return 行.join("");
 }
@@ -685,11 +855,15 @@ function 卡片(项) {
 	const 类别 = 模式 === "字根" ? 根类别(项) : "";
 	const id = 根名?.slice(3);
 	const 禁用 = !项.禁用;
-	const 编辑 = 模式 === "字根" && 可编辑(id, 禁用)
-		? `<button type="button" data-extra="${id}" aria-pressed="${待保存.has(id)}">${待保存.has(id) ? "撤销" : ""}${禁用 ? "禁用" : "恢复"}</button>` : "";
+	const 编辑 = 模式 === "字根" && 项.备选 && /^f[0-9a-f]{4}$/.test(id)
+		? `<button type="button" data-extra="${id}">${禁用 ? "禁用" : "恢复"}</button>` : "";
+	const 归并操作 = 模式 === "字根" ? `<div class="root-group-action">
+		<span class="muted">笔画 ${项.笔顺}</span>
+		<button type="button" data-groups="${根ID(根名)}" aria-haspopup="dialog">归并组…</button>
+	</div>` : "";
 	return `<article class="card">
 		<header class="card-head">${图}<h2>${转义(标题)}</h2>${类别 ? `<div class="root-actions">${编辑}<span class="chip root-category">${转义(类别)}</span></div>` : ""}</header>
-		<div class="card-body">${内容(项)}</div>
+		<div class="card-body">${内容(项)}${归并操作}</div>
 	</article>`;
 }
 
@@ -699,15 +873,12 @@ const 观察 = new IntersectionObserver(([记录]) => {
 }, { rootMargin: "600px" });
 
 列表.addEventListener("click", (事件) => {
+	const 归并 = 事件.target.closest("button[data-groups]");
+	if (归并) return 打开归并组(归并.dataset.groups);
 	const 编辑 = 事件.target.closest("button[data-extra]");
 	if (编辑) {
-		if (保存中) return;
-		const id = 编辑.dataset.extra, 禁用 = 可禁用.has(id);
-		if (待保存.has(id)) 待保存.delete(id); else 待保存.set(id, 禁用);
-		编辑.textContent = (待保存.has(id) ? "撤销" : "") + (禁用 ? "禁用" : "恢复");
-		编辑.setAttribute("aria-pressed", String(待保存.has(id)));
-		编辑状态();
-		return;
+		const id = 编辑.dataset.extra;
+		return 保存({id, 禁用: !字根目录.get(id).禁用});
 	}
 	const 按钮 = 事件.target.closest("button[data-component]");
 	if (!按钮) return;
@@ -727,31 +898,33 @@ function 加载() {
 	if (已展示 < 结果.length) 观察.observe(加载点);
 }
 
-function 编辑状态() {
-	取("extra-actions").hidden = 模式 !== "字根";
-	取("save-extra").disabled = 取("discard-extra").disabled = 保存中 || !待保存.size;
-	取("save-extra").textContent = 可写 ? "保存到 extra.yaml" : "前往本地编辑页保存";
-	取("extra-status").textContent = 保存中 ? "正在保存并重新生成报告…" : 待保存.size
-		? `${待保存.size} 项待保存${可写 ? "" : " · 本地编辑页由 bun feihua/edit-extra.ts 启动"}` : "";
-}
-取("discard-extra").onclick = () => { 待保存.clear(); 绘制(); };
-取("save-extra").onclick = async () => {
-	if (!待保存.size || 保存中) return;
-	if (!可写) {
-		const url = new URL("http://127.0.0.1:4185/");
-		for (const [id, 禁用] of 待保存) url.searchParams.append(禁用 ? "disable" : "restore", id);
-		url.hash = location.hash;
-		window.open(url.href, "_blank", "noopener"); return;
-	}
-	保存中 = true; 编辑状态();
+async function 保存(操作) {
+	if (保存中) return;
+	const 编辑组 = "归并" in 操作;
+	const 状态 = 编辑组 ? 归并状态 : 取("extra-status");
+	const 面板 = 编辑组 ? 归并弹窗 : 列表;
+	保存中 = 面板.inert = true;
+	状态.classList.remove("danger");
+	状态.textContent = "正在保存并更新报告…";
+	归并弹窗.scrollTop = 0;
 	try {
-		const 响应 = await fetch("/extra", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(Object.fromEntries(待保存))});
+		const 响应 = await fetch("/save", {method: "POST", headers: {"Content-Type": "application/json"},
+			body: JSON.stringify({版本: 归并版本, ...操作})});
 		if (!响应.ok) throw Error(await 响应.text() || "保存失败");
+		const id = await 响应.json();
+		history.replaceState({
+			查询: 查询.value, 筛选: Object.fromEntries(new FormData(筛选表)), 已展示, 滚动: window.scrollY,
+			编辑组, 初始成员, 组查询: 组查询.value, 原因: 取("group-type").value, 组页,
+			组滚动: 操作.归并 ? 组滚动 : 取("group-list").scrollTop,
+			定位: 操作.归并 && (操作.id === 原始归并.length || id !== 操作.id || 操作.归并.type !== 原始归并[操作.id].type), 删除: 操作.归并 === null, id,
+		}, "");
 		location.reload();
 	} catch (错误) {
-		保存中 = false; 编辑状态(); 取("extra-status").textContent = 错误.message;
+		保存中 = 面板.inert = false;
+		状态.classList.add("danger");
+		状态.textContent = 错误.message;
 	}
-};
+}
 取("jump-kind").onchange = () => 绘制();
 取("head-kind").onchange = () => 绘制();
 
@@ -829,7 +1002,7 @@ function 绘制统计() {
 统计选项.onchange = 绘制统计;
 
 function 绘制() {
-	编辑状态();
+	取("extra-actions").hidden = 模式 !== "字根";
 	取("head-filter").hidden = 模式 !== "扩展拆分";
 	const 跳取模式 = 模式 === "跳取";
 	取("jump-filter").hidden = !跳取模式;
@@ -859,6 +1032,11 @@ function 绘制() {
 		观察.unobserve(加载点);
 		查询.placeholder = "搜索汉字、字形 ID 或规则";
 		const 词 = 查询.value.trim().toLowerCase().replace(/^字形-/, "");
+		if (!配置分区.length) {
+			取("data-empty").hidden = true;
+			加载配置();
+			return;
+		}
 		for (const { 区, 条目 } of 配置分区) {
 			for (const [项, 文本] of 条目) 项.hidden = !文本.includes(词);
 			区.hidden = 条目.every(([项]) => 项.hidden);
@@ -866,13 +1044,14 @@ function 绘制() {
 		取("data-empty").hidden = 配置分区.some(({ 区 }) => !区.hidden);
 		return;
 	}
-	const 支持笔顺 = 模式 === "部件" || 模式 === "字根";
-	查询.placeholder = 支持笔顺
+	const 支持笔顺 = 模式 === "部件";
+	查询.placeholder = 模式 === "字根" ? "搜索字根 ID、汉字或笔画（12、横竖）" : 支持笔顺
 		? "搜索汉字、字形 ID、字根或笔顺（12345）"
 		: 模式 === "扩展拆分" ? "搜索部件、首根或字形 ID" : "搜索汉字、字形 ID 或字根";
 	const 条件 = 模式 === "字根" ? Object.fromEntries(new FormData(筛选表)) : null;
 	取("reset-root-filters").disabled = !条件 || !Object.values(条件).some(Boolean);
 	const 词 = 查询.value.trim().toLowerCase();
+	const 匹配字根 = 字根匹配器(词);
 	const 笔顺查询 = 支持笔顺 && /^[1-5]+$/.test(词);
 	const 匹配字形 = new Set(数据.字.filter((项) => 项.字 === 词).map((项) => 项.字形));
 	const 匹配根名 = new Set([...匹配字形].map(根键));
@@ -883,7 +1062,7 @@ function 绘制() {
 			return (!类别 || 类别 === 首根类别(项)) &&
 				(字形标题(项.id).includes(关键词) || 首根标题(项).includes(关键词) || 项.首根.includes(关键词));
 		}
-		if (条件 && !符合筛选(项, 条件)) return false;
+		if (条件) return 符合筛选(项, 条件) && 匹配字根(项);
 		if (笔顺查询) return 项.笔顺.startsWith(词) || 项.名称 === `字形-${词}`;
 		const id = 项.id;
 		return !词 || JSON.stringify(项).toLowerCase().includes(词) ||
@@ -915,8 +1094,9 @@ function 绘制() {
 function 按地址显示() {
 	const 分区 = 配置分区.find(({ 区 }) => location.hash === `#${区.id}`);
 	const 页 = 选项.find((项) => 项.hash === location.hash);
-	模式 = 分区 || location.hash === "#data-panel" ? "配置" : (页?.dataset.mode ?? "部件");
+	模式 = [...配置面板.querySelectorAll("nav a")].some(a => a.hash === location.hash) || location.hash === "#data-panel" ? "配置" : (页?.dataset.mode ?? "部件");
 	if (部件弹窗.open) 部件弹窗.close();
+	if (归并弹窗.open) 归并弹窗.close();
 	绘制();
 	if (分区) 分区.区.scrollIntoView();
 	else window.scrollTo(0, 0);
@@ -929,7 +1109,32 @@ window.addEventListener("hashchange", 按地址显示);
 	绘制();
 });
 if (!location.hash) history.replaceState(null, "", 选项[0].hash);
+const 恢复 = location.hash === "#roots" && history.state;
+if (恢复) {
+	history.replaceState(null, "");
+	查询.value = 恢复.查询;
+	for (const 项 of 筛选表.elements) {
+		if (项.type === "checkbox") 项.checked = !!恢复.筛选[项.name];
+		else if (项.name) 项.value = 恢复.筛选[项.name] ?? "";
+	}
+
+}
 按地址显示();
+if (恢复) {
+	while (已展示 < Math.min(恢复.已展示, 结果.length)) 加载();
+	window.scrollTo(0, 恢复.滚动);
+	if (!恢复.编辑组) 取("extra-status").textContent = `字根 ${恢复.id} 已更新`;
+}
+if (恢复?.编辑组) {
+	初始成员 = 恢复.初始成员;
+	const {id} = 恢复;
+	组查询.value = 恢复.定位 ? `#${id}` : 恢复.删除 && 恢复.组查询.startsWith("#") ? "" : 恢复.组查询;
+	取("group-type").value = 恢复.定位 ? "" : 恢复.原因;
+	显示归并组(恢复.定位 ? 0 : 恢复.组页);
+	归并状态.textContent = `归并组 #${id} 已${恢复.删除 ? "删除" : "保存"}，报告已更新。`;
+	归并弹窗.showModal();
+	if (!恢复.定位) 取("group-list").scrollTop = 恢复.组滚动;
+}
 </script>
 </body>
 </html>

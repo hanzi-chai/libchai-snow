@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import {
 	合并分类器,
 	合并拼写运算,
@@ -17,14 +18,11 @@ import {
 	字符,
 	应用拼写运算,
 	是部件,
+	校验配置结构,
 	type 模式,
 	生成笔画路径,
 	type 笔画名称,
-	获取原始词典,
-	获取字库,
-	获取融合字形集合,
-	读取配置,
-	部件,
+	type 部件,
 	默认分类器,
 } from "hanzi-chai";
 import { dump } from "js-yaml";
@@ -39,9 +37,14 @@ import {
 import {
 	余根来源,
 	type 余部拆分,
+	创建字库,
+	创建融合,
 	判定余部拆分,
+	基本拆分配色,
 	查重排,
+	生成网页报告,
 	笔形签名,
+	输出目录,
 	重建飞花输入,
 	重排特征,
 	首部件,
@@ -50,63 +53,141 @@ import {
 	analyzeSolution,
 	applyDecisionToMapping,
 	loadData,
+	score,
 	取扩展首根,
 	取条目权重,
+	type 导出解,
 	键号,
+	默认声键,
 } from "./score.ts";
 
-const 报告配色 = {
-	initial: "#526077",
-	component1: "#527e00",
-	component2: "#1559d4",
-	component3: "#9c3489",
-	positive: "#c13e32",
-	remainder1: "#527e00",
-	remainder2: "#1559d4",
-};
-
-const 基本拆分配色 = [
-	报告配色.component1,
-	报告配色.component2,
-	报告配色.component3,
-	"#bc6100",
-	"#c13e32",
-	"#405365",
-	"#8a6800",
-];
-
-const 用法 =
-	"bun feihua/postprocess.ts --solution <solution.json> [--tree-data output/feihua/input.json] [--inkscape inkscape] [--output-dir <目录>]\n默认输出至 output/feihua-current/：feihua-beta.json、report.html、report.json、root-chart.svg/png/pdf、component-splits.pdf 及当前解文件";
-if (process.argv.slice(2).includes("--help")) {
+const 用法 = [
+	"bun feihua/postprocess.ts [--solution <解>] [--input <输入>] [--inkscape inkscape]",
+	"bun feihua/postprocess.ts --normalize [--solution <解> | --run <演化目录>] [--input <输入>]",
+	"默认读写 feihua/output/ 下的 input.json、solution.json 和各项产物。声母整理写入 normalized.json。",
+].join("\n");
+const { values: 参数 } = parseArgs({
+	options: {
+		input: { type: "string" },
+		solution: { type: "string" },
+		run: { type: "string" },
+		inkscape: { type: "string" },
+		normalize: { type: "boolean" },
+		help: { type: "boolean", short: "h" },
+	},
+});
+if (参数.help) {
 	console.log(用法);
 	process.exit(0);
 }
-const 参数 = new Map<string, string>();
-for (let i = 2; i < process.argv.length; i += 2) {
-	const 名 = process.argv[i];
-	const 值 = process.argv[i + 1];
-	if (
-		!["--solution", "--tree-data", "--inkscape", "--output-dir"].includes(名) ||
-		值 === undefined ||
-		参数.has(名)
-	)
-		throw Error(用法);
-	参数.set(名, 值);
+const { run, solution, normalize } = 参数;
+if ((run && (!normalize || solution)) || (normalize && 参数.inkscape))
+	throw Error(用法);
+const 快照路径 = run
+	? resolve(run, "champion", "solution.json")
+	: resolve(solution ?? join(输出目录, "solution.json"));
+const 数据 = loadData(参数.input ?? 输出目录);
+
+const 单字母 = Object.keys(默认声键).filter((声) => 声.length === 1);
+
+function 整理(路径: string, 输出: string) {
+	if (resolve(路径) === resolve(输出)) throw Error("请单独保存置换后的解");
+	const 解: ReturnType<typeof 导出解> = JSON.parse(readFileSync(路径, "utf8"));
+	const 原评分 = score(解, 数据);
+	if (!原评分.valid)
+		throw Error(`${路径} 不是有效的自由布局解：${原评分.error}`);
+
+	const 布局 = 解.initial_keys;
+	const 原布局 = { ...布局 };
+	// 同组中至多一个单字母可以匹配。按固定声母顺序打破平局，
+	// 使输入解即使事先经过任意整体置换，也能得到同一个代表。
+	const 置换 = new Map<string, string>();
+	for (const 声 of 单字母) {
+		const 键 = 原布局[声];
+		if (!置换.has(键)) 置换.set(键, 声);
+	}
+	const 上限 = 置换.size;
+	const 已用 = new Set(置换.values());
+	const 空键 = 单字母.filter((键) => !已用.has(键));
+	for (const 声 of [...Object.keys(默认声键), "0"]) {
+		const 键 = 原布局[声];
+		if (!置换.has(键)) 置换.set(键, 空键[置换.size - 上限]);
+	}
+	if (置换.size !== 单字母.length) throw Error("未得到完整的 A 区置换");
+	const 换键 = (键: string) => 置换.get(键) ?? 键;
+	for (const [声, 键] of Object.entries(原布局)) 布局[声] = 换键(键);
+	for (const [根, 值] of Object.entries(解.assignments)) {
+		if (typeof 值 === "string") 解.assignments[根] = 换键(值);
+		else if (Array.isArray(值)) 值[1] = 换键(值[1]);
+	}
+	解.key_name_roots = Object.fromEntries(
+		Object.entries(解.key_name_roots).map(([键, 根]) => [换键(键), 根]),
+	);
+	const 匹配数 = (表: Record<string, string>) =>
+		单字母.filter((声) => 表[声] === 声).length;
+	if (匹配数(布局) !== 上限) throw Error("未达到同名匹配上限");
+	const 复算 = score(解, 数据);
+	if (!isDeepStrictEqual(原评分, 复算))
+		throw Error(`${路径} 置换前后评分不一致：${JSON.stringify(复算)}`);
+	写JSON(输出, 解);
+	return {
+		来源: resolve(路径),
+		文件: 输出,
+		原布局,
+		布局,
+		置换: Object.fromEntries(置换),
+		匹配前: 匹配数(原布局),
+		匹配后: 匹配数(布局),
+		上限,
+		同键组: Object.fromEntries(
+			单字母.map((键) => [
+				键,
+				Object.keys(布局).filter((声) => 布局[声] === 键),
+			]),
+		),
+		...复算,
+	};
 }
-const 输入路径 = resolve(参数.get("--tree-data") ?? "output/feihua/input.json");
-const 快照路径 = resolve(确保存在(参数.get("--solution"), 用法));
-const 输出目录 = resolve(参数.get("--output-dir") ?? "output/feihua-current");
-const 编码目录 = mkdtempSync(join(tmpdir(), "feihua-postprocess-"));
-process.on("exit", () => rmSync(编码目录, { recursive: true, force: true }));
-const 输入字节 = readFileSync(输入路径);
+
+function 写JSON(路径: string, 内容: unknown) {
+	writeFileSync(路径, JSON.stringify(内容, null, 2));
+}
+if (normalize) {
+	if (数据.冻结.initial_mode !== "free")
+		throw Error("仅自由模式允许整体置换 A 区");
+	mkdirSync(输出目录, { recursive: true });
+	const 代表 = 整理(快照路径, join(输出目录, "normalized.json"));
+	写JSON(join(输出目录, "layout.json"), 代表);
+	console.log("单字母同名匹配", 代表.匹配前, "→", 代表.匹配后, "复算一致");
+	if (run) {
+		const 来源 = join(run, "solutions");
+		const { frontier }: { frontier: { id: string }[] } = JSON.parse(
+			readFileSync(join(来源, "pool.json"), "utf8"),
+		);
+		const 前沿 = frontier.map(({ id }) => {
+			if (!/^sol_\d+$/.test(id)) throw Error(`未知解编号：${id}`);
+			const 文件 = `${id}.json`;
+			return {
+				id,
+				...整理(join(来源, 文件), join(输出目录, `frontier-${文件}`)),
+			};
+		});
+		写JSON(join(输出目录, "frontier.json"), 前沿);
+		console.log("已整理并核验", 前沿.length, "个前沿解");
+	}
+	process.exit(0);
+}
+
 // 由独立评分模块 score.ts 核验索引、最少根与一致性约束。
-const 评分解析 = analyzeSolution(快照路径, loadData(输入路径));
+const 评分解析 = analyzeSolution(快照路径, 数据);
 if (!评分解析.ok) throw Error(`快照校验失败：${评分解析.error}`);
 const { analysis, data: 评分数据 } = 评分解析;
 // 从当前方案配置重建展示元数据（字形笔画、分部、词典等），并核对与 input.json 一致。
-const { 展示: 输入 } = 重建飞花输入(评分数据.冻结);
+const 输入 = 重建飞花输入(评分数据.冻结);
 const 导出指标 = {
-	重码: analysis.重码,
+	简码重码权重: analysis.决策.简码重码权重,
+	实际选重数: analysis.实际选重数,
+	全码选重数: analysis.全码选重数,
 	单字重码率: analysis.单字重码率,
 	单字指数重码率: analysis.单字指数重码率,
 	词重码率: analysis.词重码率,
@@ -117,17 +198,17 @@ const 导出指标 = {
 	小集合根数: analysis.小集合根数,
 	补集合例外组数: analysis.补集合例外组数,
 };
-const 导出配置 = structuredClone(输入.配置);
-const 导出表 = 确保存在(导出配置.form, "缺少 form");
+const 配置 = 输入.配置;
+const 导出表 = 确保存在(配置.form, "缺少 form");
 applyDecisionToMapping(
 	评分数据,
 	analysis,
 	导出表.mapping as Record<string, unknown>,
 );
-const 键名主根 = new Set(analysis.决策.键名根.map((r) => 评分数据.根[r].名称));
 const 键名字根组表 = analysis.键名组.map((组) =>
 	组.map((r) => 评分数据.根[r].名称),
 );
+const 键名主根 = new Set(键名字根组表.map(([主根]) => 主根));
 const 键名字根 = new Set(键名字根组表.flat());
 const 直取字形 = new Map<number, string>();
 for (const 字 of 评分数据.字) {
@@ -172,21 +253,9 @@ const 简码文本 = analysis.简码行
 		return `${字}\t${简码}\n`;
 	})
 	.join("");
-writeFileSync(resolve(编码目录, "config.yaml"), dump(导出配置), "utf8");
-writeFileSync(
-	resolve(编码目录, "splits.json"),
-	JSON.stringify(导出拆分, null, 2),
-	"utf8",
-);
-writeFileSync(resolve(编码目录, "code.txt"), 导出码表, "utf8");
-writeFileSync(
-	resolve(编码目录, "分析.json"),
-	JSON.stringify(导出指标, null, 2),
-	"utf8",
-);
+校验配置结构(配置);
 const { 拆分, 选根 } = analysis.决策;
-const 配置 = 读取配置(resolve(编码目录, "config.yaml"));
-const 字库 = 获取字库(配置);
+const 字库 = 创建字库(配置);
 // 准包围是取码视角：显示仍保留原操作数的上下／三分排版。
 // 只移除保留操作数的这两类变换，其余方案字形修订正常应用。
 function 变量(项: 模式): number | undefined {
@@ -206,7 +275,7 @@ function 是准包围({ from, to }: 字形拼写运算): boolean {
 	const 前 = from.references.map(变量);
 	if (前.some((项) => 项 === undefined)) return false;
 	if (from.operator === "⿱" && to.operator === "⿵")
-		return JSON.stringify(前) === JSON.stringify(to.references.map(变量));
+		return isDeepStrictEqual(前, to.references.map(变量));
 	if (
 		!["⿲", "⿳"].includes(String(from.operator)) ||
 		to.operator !== "⿴" ||
@@ -218,8 +287,7 @@ function 是准包围({ from, to }: 字形拼写运算): boolean {
 		typeof 外 !== "number" &&
 		"references" in 外 &&
 		外.operator === (from.operator === "⿲" ? "⿰" : "⿱") &&
-		JSON.stringify(外.references.map(变量)) ===
-			JSON.stringify([前[0], 前[2]]) &&
+		isDeepStrictEqual(外.references.map(变量), [前[0], 前[2]]) &&
 		变量(内) === 前[1]
 	);
 }
@@ -259,7 +327,7 @@ function 显示匹配模式(项: 模式): 模式 {
 		});
 	return { ...项, operator: 恢复上下 ? "⿱" : 项.operator, references };
 }
-const 显示字库 = 获取字库({
+const 显示字库 = 创建字库({
 	...配置,
 	data: {
 		...配置.data,
@@ -268,25 +336,7 @@ const 显示字库 = 获取字库({
 			.map((运算) => ({ ...运算, from: 显示匹配模式(运算.from) })),
 	},
 });
-const 融合表 = 获取融合字形集合({}, 配置.data);
-const 字形缓存 = new Map<number, 字形>();
-function 融合(形: 字形): 字形 {
-	const 旧 = 字形缓存.get(形.id);
-	if (旧) return 旧;
-	const 新 = 是部件(形)
-		? 形
-		: 融合表.has(形.id)
-			? new 部件({
-					id: 形.id,
-					type: "component",
-					operator: undefined,
-					references: undefined,
-					strokes: 形.图形盒子.获取笔画列表(),
-				})
-			: 形.替换分析部分(形.部分列表.map(融合));
-	字形缓存.set(形.id, 新);
-	return 新;
-}
+const { 融合 } = 创建融合(配置);
 // 字形运算生成的临时分部只存在于实际树中，不一定有可按 ID 读取的字库记录。
 const 原形索引 = new Map<number, 字形>();
 function 收集原形(形: 字形) {
@@ -331,30 +381,13 @@ function 取归并终点(
 function 取键(名: string): string {
 	return 取归并终点(名).键;
 }
-const 部件表 = new Map<number, { 序号: number; 偏移: number }>();
-let 偏移 = 0;
-for (const [序号, 件] of 输入.部件.entries()) {
-	部件表.set(件.id, { 序号, 偏移 });
-	偏移 += 件.候选.length;
-}
+const 部件表 = new Map(输入.部件.map((件, i) => [件.id, i]));
 const 分部表 = new Map(输入.复合体.map((项) => [项.id, 项]));
 const 分类器 = 合并分类器(配置.analysis?.classifier);
 const 声规则 = 确保存在(合并拼写运算(配置.algebra).get("声"), "缺少声母规则");
-const 字音 = new Map<string, string[]>();
-for (const 条 of 获取原始词典()) {
-	if ([...条.词].length !== 1 || 条.拼音.length !== 1) continue;
-	const 拼音 = 条.拼音[0].trim();
-	// 笔画、部首等符号可能带空拼音占位；未收读音不能按零声母编码。
-	if (!拼音) continue;
-	const 列 = 字音.get(条.词) ?? [];
-	if (!列.includes(拼音)) 列.push(拼音);
-	字音.set(条.词, 列);
-}
 const 权威码 = new Map<string, Set<string>>();
-for (const 行 of readFileSync(resolve(编码目录, "code.txt"), "utf8")
-	.trim()
-	.split("\n")) {
-	const [字, 码] = 行.split("\t");
+for (const [字序号, 码] of analysis.码表行) {
+	const 字 = 输入.字[字序号].字;
 	const 集 = 权威码.get(字) ?? new Set<string>();
 	集.add(码);
 	权威码.set(字, 集);
@@ -416,11 +449,11 @@ type 配色角色 =
 	| "remainder2";
 type 字根出现 = { 名称: string; 笔画: number[] };
 function 部件取根(节点: 节点): 字根出现[] {
-	const { 序号, 偏移 } = 确保存在(部件表.get(节点.形.id), "找不到预处理部件");
+	const 序号 = 确保存在(部件表.get(节点.形.id), "找不到预处理部件");
 	const 件 = 输入.部件[序号];
 	return 件.拆分[拆分[序号]].map((i) => {
 		const 候选 = 件.候选[i];
-		const 名称 = 评分数据.根[选根[偏移 + i]].名称;
+		const 名称 = 评分数据.根[选根[评分数据.部件[序号].候选起点 + i]].名称;
 		if (!候选.字根.includes(名称) || !"aoeiuv;/".includes(取键(名称)))
 			throw Error("所选候选不是 B 字根");
 		return {
@@ -551,8 +584,7 @@ function 分析字形(id: number) {
 		根 = [{ 名称: 直取, 笔画: 树.笔画 }];
 		余部拆分 = "整字直取";
 	} else if (是部件(形)) {
-		const { 扩展拆分, 重复 } =
-			导出拆分[确保存在(部件表.get(id), "缺少部件").序号];
+		const { 扩展拆分, 重复 } = 导出拆分[确保存在(部件表.get(id), "缺少部件")];
 		根 = 扩展拆分
 			? 扩展拆分.slice(0, 3).map(({ 名称, 笔画 }) => ({
 					名称,
@@ -645,7 +677,7 @@ for (const 条 of 评分数据.输入.chars) {
 	const 声权 = 字声权重表.get(条.char) ?? new Map<string, number>();
 	for (const [i, 声] of 条.initials.entries()) {
 		const 键 = 声 === "0" ? 取键("声-0") : 声;
-		const 频 = 条.initial_counts?.[i] ?? 0;
+		const 频 = 条.initial_counts[i];
 		声频.set(键, (声频.get(键) ?? 0) + 频);
 		声权.set(键, (声权.get(键) ?? 0) + 频序权重[字音序号++]);
 	}
@@ -696,9 +728,18 @@ for (const [码, 同组] of 重码表) {
 	);
 	重码首选.set(码, 排序[0]);
 }
+const 全码计数 = new Map<string, number>();
+for (const 码集 of 权威码.values()) {
+	for (const 全码 of 码集) 全码计数.set(全码, (全码计数.get(全码) ?? 0) + 1);
+}
+if (
+	[...全码计数.values()].reduce((和, 数量) => 和 + 数量 - 1, 0) !==
+	导出指标.全码选重数
+)
+	throw Error("报告的全码选重统计与独立评分不一致");
 if (
 	[...重码表.values()].reduce((和, 同组) => 和 + 同组.length - 1, 0) !==
-	导出指标.重码
+	导出指标.实际选重数
 )
 	throw Error("报告的重码统计与独立评分不一致");
 const 报告字形表: 报告字形[] = [];
@@ -717,12 +758,12 @@ for (const id of [...目标字形].sort(
 	const 全别名 = [...new Set([...主字, ...(别名.get(id) ?? [])])];
 	const 报告行: 报告字形["行"] = [];
 	for (const 字 of 全别名) {
-		const 读音 = 字音.get(字);
+		const 读音 = 输入.读音频数.get(字);
 		if (!读音) {
 			if (主字.includes(字)) throw Error(`minimal 字缺少读音：${字}`);
 			continue;
 		}
-		const rows = 读音.map((pinyin) => {
+		const rows = [...读音.keys()].map((pinyin) => {
 			const 声 = 应用拼写运算(声规则, pinyin);
 			const elements = [
 				{
@@ -877,7 +918,6 @@ for (const 项 of 报告字形表)
 	for (const 子 of 项.分部)
 		if (!目标字形.has(Number.parseInt(子.id, 16)))
 			throw Error(`递归分部未收录：${子.id}`);
-const 当前快照路径 = resolve(输出目录, "solution.json");
 // 只补报告图标。ID 依次对应横、竖、撇、点、乙。
 const 单笔图 = [0x00000, 0x00002, 0x00004, 0x00006, 0x00015].map((id, i) => {
 	const 形 = 确保存在(显示字库.获取字形(id), `缺少代表笔画 ${形名(id)}`);
@@ -888,7 +928,7 @@ const 单笔图 = [0x00000, 0x00002, 0x00004, 0x00006, 0x00015].map((id, i) => {
 const 部件顺序 = 部件排序键.sort(比较笔画顺序).map(({ id }) => id);
 const 报告数据: 报告 = {
 	版本: 1 as const,
-	来源: 当前快照路径,
+	来源: 快照路径,
 	指标: 导出指标,
 	统计: {
 		minimal字数: 权威码.size,
@@ -924,48 +964,39 @@ const 报告数据: 报告 = {
 const 小鱼数据 = {
 	version: 2,
 	name: "冰雪飞花 beta",
-	source: 当前快照路径,
+	source: 快照路径,
 	metrics: 导出指标,
 	characters,
 };
+const 图目录 = mkdtempSync(join(tmpdir(), "feihua-postprocess-"));
+process.on("exit", () => rmSync(图目录, { recursive: true, force: true }));
 const 字根产物 = 生成字根图();
-const 拆分页图 = resolve(编码目录, "component-splits");
+const 拆分页图 = resolve(图目录, "component-splits");
 writeFileSync(`${拆分页图}.svg`, 生成基本拆分分页图(报告数据, 部件排序键));
 const 产物: Record<string, string | Buffer> = {
-	"input.json": 输入字节,
-	"solution.json": JSON.stringify(评分解析.solution, null, 2),
+	"config.yaml": dump(配置),
+	"code.txt": 导出码表,
+	"splits.json": JSON.stringify(导出拆分, null, 2),
+	"分析.json": JSON.stringify(导出指标, null, 2),
 	"short-code.txt": 简码文本,
 	"feihua-beta.json": JSON.stringify(小鱼数据),
 	"report.json": JSON.stringify(报告数据),
-	"report.html": 生成报告(报告数据),
+	"report.html": 生成网页报告("report", 报告数据),
 	"root-chart.svg": 字根产物.svg,
 	"root-chart.png": 字根产物.png,
 	"root-chart.pdf": 字根产物.pdf,
 	"component-splits.pdf": 转换SVG(拆分页图, "pdf"),
 };
-for (const 名 of ["config.yaml", "code.txt", "splits.json", "分析.json"])
-	产物[名] = readFileSync(resolve(编码目录, 名));
 // 所有数据、码表、报告和字根图验证成功后，才替换当前产物。
 mkdirSync(输出目录, { recursive: true });
 const 写入锁 = resolve(输出目录, ".postprocess-lock");
-try {
-	mkdirSync(写入锁);
-} catch (错误) {
-	if (错误 instanceof Error && "code" in 错误 && 错误.code === "EEXIST")
-		throw Error("当前产物正在写入；请等待另一个后处理结束后重试");
-	throw 错误;
-}
+mkdirSync(写入锁);
 try {
 	for (const [名, 数据] of Object.entries(产物))
-		writeFileSync(resolve(输出目录, `${名}.${process.pid}.tmp`), 数据);
+		writeFileSync(join(写入锁, 名), 数据);
 	for (const 名 of Object.keys(产物))
-		renameSync(
-			resolve(输出目录, `${名}.${process.pid}.tmp`),
-			resolve(输出目录, 名),
-		);
+		renameSync(join(写入锁, 名), join(输出目录, 名));
 } finally {
-	for (const 名 of Object.keys(产物))
-		rmSync(resolve(输出目录, `${名}.${process.pid}.tmp`), { force: true });
 	rmSync(写入锁, { recursive: true, force: true });
 }
 console.log(
@@ -974,7 +1005,7 @@ console.log(
 
 function 转换SVG(前缀: string, 格式: "png" | "pdf"): Buffer {
 	const 转换 = spawnSync(
-		参数.get("--inkscape") ?? "inkscape",
+		参数.inkscape ?? "inkscape",
 		[
 			`${前缀}.svg`,
 			"--export-area-page",
@@ -992,9 +1023,8 @@ function 转换SVG(前缀: string, 格式: "png" | "pdf"): Buffer {
 }
 
 function 生成字根图() {
-	const 方案 = 配置;
-	const 前缀 = resolve(编码目录, "root-chart");
-	const 映射 = 方案.form.mapping;
+	const 前缀 = resolve(图目录, "root-chart");
+	const 映射 = 导出表.mapping;
 
 	const 笔画 = ["⼀", "⼁", "⼃", "⼂", "乙"];
 	const 配色 = {
@@ -1004,7 +1034,6 @@ function 生成字根图() {
 		灰: { 字: "#626b76", 底: "#f4f5f6", 边: "#d0d4d9" },
 		无理: "#c83e49",
 	};
-	const 逃逸 = 转义XML;
 
 	// 士、囗、雨、竹即使没有直接取码，也在图中显示。
 	const 白名单 = new Set([
@@ -1023,7 +1052,7 @@ function 生成字根图() {
 	}
 
 	const 同笔符号 = new Map(
-		(输入.同笔主根 ?? []).map((名, i) => [名, ["２", "３", "４"][i]]),
+		输入.同笔主根.map((名, i) => [名, ["２", "３", "４"][i]]),
 	);
 	for (const 名 of 展示字根) {
 		const { 名称, 键 } = 取归并终点(名);
@@ -1184,7 +1213,7 @@ function 生成字根图() {
 		附加 = "",
 	) {
 		片段.push(
-			`<text x="${横}" y="${纵}" font-size="${大小}" fill="${色}" ${附加}>${逃逸(内容)}</text>`,
+			`<text x="${横}" y="${纵}" font-size="${大小}" fill="${色}" ${附加}>${转义XML(内容)}</text>`,
 		);
 	}
 	function 矩形(
@@ -1209,7 +1238,7 @@ function 生成字根图() {
 		字距 = 大小,
 	) {
 		片段.push(
-			`<g aria-label="${逃逸(内容)}" fill="none" stroke="${色}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">`,
+			`<g aria-label="${转义XML(内容)}" fill="none" stroke="${色}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">`,
 		);
 		for (const [序, 字] of [...内容].entries()) {
 			const 单笔位 = 笔画.indexOf(字);
@@ -1270,7 +1299,7 @@ function 生成字根图() {
 			const 横 = 边距 + 列号 * (格宽 + 间距),
 				键 = 大写键.toLowerCase();
 			const 色 = 行号 === 0 ? 配色.B : ",.".includes(键) ? 配色.绿 : 配色.A;
-			片段.push(`<g data-key="${逃逸(大写键)}">`);
+			片段.push(`<g data-key="${转义XML(大写键)}">`);
 			矩形(横, 纵, 格宽, 高, 色.底, 色.边);
 			文本(
 				横 + 15,
@@ -1324,7 +1353,7 @@ function 生成字根图() {
 				片段.push('<g data-key-name-group="true">');
 				for (const [序, 名称] of 键名列.entries()) {
 					片段.push(
-						`<svg data-root="${逃逸(名称)}" data-key-name="true" x="${右左 + 序 * (根号 + 根距)}" y="${纵 + 33 - 9.75 - 根号 / 2}" width="${根号}" height="${根号}" viewBox="0 0 100 100"><title>${逃逸(名称)}</title><g fill="none" stroke="${配色.绿.字}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">${路径标签(取显示根图(名称))}</g></svg>`,
+						`<svg data-root="${转义XML(名称)}" data-key-name="true" x="${右左 + 序 * (根号 + 根距)}" y="${纵 + 33 - 9.75 - 根号 / 2}" width="${根号}" height="${根号}" viewBox="0 0 100 100"><title>${转义XML(名称)}</title><g fill="none" stroke="${配色.绿.字}" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">${路径标签(取显示根图(名称))}</g></svg>`,
 					);
 				}
 				片段.push("</g>");
@@ -1374,7 +1403,7 @@ function 生成字根图() {
 			}
 			for (const 组 of 取布局(键).组列表) {
 				片段.push(
-					`<g data-group="${逃逸(组.终点)}" data-irrational="${组.无理}"><title>${逃逸(组.字根.join("、"))}</title>`,
+					`<g data-group="${转义XML(组.终点)}" data-irrational="${组.无理}"><title>${转义XML(组.字根.join("、"))}</title>`,
 				);
 				for (const [序, 名称] of 组.字根.entries()) {
 					const 路径 = 取显示根图(名称);
@@ -1437,7 +1466,7 @@ function 生成字根图() {
 		文本(起点, 纵 + 21, 符号, 22, 配色.B.字, 'stroke="none"');
 		for (const [i, 名] of 成员.entries()) {
 			const 路径 = 取显示根图(名)
-				.map((径) => `<path d="${逃逸(径)}"/>`)
+				.map((径) => `<path d="${转义XML(径)}"/>`)
 				.join("");
 			片段.push(
 				`<svg data-legend-root="${名}" x="${起点 + 28 + i * 26}" y="${纵 + 1}" width="24" height="24" viewBox="0 0 100 100">${路径}</svg>`,
@@ -1553,16 +1582,6 @@ type 报告 = {
 		成员: { id: string; 字: string }[];
 	}[];
 };
-
-function 生成报告(数据: 报告): string {
-	const 模板 = readFileSync(new URL("./report.html", import.meta.url), "utf8");
-	return 模板
-		.replace('"{{data}}"', () =>
-			JSON.stringify(数据).replaceAll("<", "\\u003c"),
-		)
-		.replace('"{{palette}}"', () => JSON.stringify(报告配色))
-		.replace('"{{split-palette}}"', () => JSON.stringify(基本拆分配色));
-}
 
 function 生成基本拆分分页图(
 	数据: 报告,
