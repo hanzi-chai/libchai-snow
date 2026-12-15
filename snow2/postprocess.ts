@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { 格式化字形ID, 生成笔画路径 } from "hanzi-chai";
-import { 定位笔画, 确保存在, type 笔画节点 } from "../scripts/glyphs.ts";
+import { 定位笔画, 确保存在, type 笔画节点 } from "../common/glyphs.ts";
 import { 准备二拼, 读取二拼字库 } from "./preprocess.ts";
 import { 生成字根图 } from "./root-chart.ts";
 import {

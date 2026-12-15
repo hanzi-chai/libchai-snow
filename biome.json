@@ -9,7 +9,7 @@
 			"qingyun/**/*.ts",
 			"snow2/**/*.ts",
 			"snow4/**/*.ts",
-			"scripts/**/*.ts",
+			"common/**/*.ts",
 			"*.json"
 		]
 	},

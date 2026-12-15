@@ -1,6 +1,6 @@
 /**
  * 抓取 GB2312 的 6763 个汉字，分别保存三个可能包含字源的区域全文。
- * 用法与输出格式见 scripts/zdic-etymology/AGENTS.md。需要 Node.js 22.18+。
+ * 用法与输出格式见根目录 AGENTS.md 的「汉典字源采集」。需要 Node.js 22.18+。
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -127,7 +127,7 @@ async function 主程序() {
 	});
 	if (参数.help) {
 		console.log(
-			"node scripts/zdic-etymology/fetch.ts [--out 目录] [--chars 颖明] [--limit 数量] [--delay 2000] [--retries 3] [--refresh] [--offline]\n默认抓取 GB2312 全部 6763 字。缓存和断点自动保存，详见 scripts/zdic-etymology/AGENTS.md。",
+			"node common/zdic.ts [--out 目录] [--chars 颖明] [--limit 数量] [--delay 2000] [--retries 3] [--refresh] [--offline]\n默认抓取 GB2312 全部 6763 字。缓存和断点自动保存，详见根目录 AGENTS.md 的「汉典字源采集」。",
 		);
 		return;
 	}

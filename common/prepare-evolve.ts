@@ -17,7 +17,7 @@ const [名称, 数据目录, 目标目录] = process.argv.slice(2);
 const 加载 = 加载器.get(名称);
 if (!加载 || (!数据目录 && 名称 !== "feihua") || process.argv.length > 5) {
 	console.error(
-		"用法：bun scripts/prepare-evolve.ts feihua 或 bun scripts/prepare-evolve.ts <方案> <含 input.json 的目录> [框架问题目录]",
+		"用法：bun common/prepare-evolve.ts feihua 或 bun common/prepare-evolve.ts <方案> <含 input.json 的目录> [框架问题目录]",
 	);
 	process.exit(2);
 }

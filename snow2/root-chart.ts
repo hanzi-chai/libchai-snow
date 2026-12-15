@@ -1,5 +1,5 @@
 import { 图形盒子, 是部件, 生成笔画路径, type 矢量图形数据 } from "hanzi-chai";
-import { 比较笔画顺序, 路径标签, 转义XML } from "../scripts/glyphs.ts";
+import { 比较笔画顺序, 路径标签, 转义XML } from "../common/glyphs.ts";
 import type { 读取二拼字库 } from "./preprocess.ts";
 import { 基础根, 形键, type 数据, type 解, 韵键 } from "./score.ts";
 

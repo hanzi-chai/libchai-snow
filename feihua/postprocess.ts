@@ -33,7 +33,7 @@ import {
 	type 笔画节点 as 节点,
 	路径标签,
 	转义XML,
-} from "../scripts/glyphs.ts";
+} from "../common/glyphs.ts";
 import {
 	余根来源,
 	type 余部拆分,

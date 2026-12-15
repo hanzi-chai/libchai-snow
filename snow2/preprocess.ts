@@ -14,7 +14,7 @@ import {
 	获取原始词典,
 	获取字库,
 } from "hanzi-chai";
-import { 笔形签名 } from "../scripts/glyphs.ts";
+import { 笔形签名 } from "../common/glyphs.ts";
 import {
 	基础根,
 	type 字形,
