@@ -14,11 +14,20 @@ export function 确保存在<T>(值: T | undefined | null, 说明: string): T {
 }
 
 const 笔画顺位 = new Map(Object.keys(默认分类器).map((名, i) => [名, i]));
+type 笔画排序项 = { id: string; 笔画名称: readonly 笔画名称[] };
 
-export function 比较笔画顺序(
-	甲: { id: string; 笔画名称: readonly 笔画名称[] },
-	乙: { id: string; 笔画名称: readonly 笔画名称[] },
-): number {
+// 报告先比较完整的五类笔顺，不能让同类内的笔名差异盖过后面的类别差异。
+export function 比较笔画顺序(甲: 笔画排序项, 乙: 笔画排序项): number {
+	if (甲.笔画名称.length === 乙.笔画名称.length) {
+		for (let i = 0; i < 甲.笔画名称.length; i++) {
+			const 差 = 默认分类器[甲.笔画名称[i]] - 默认分类器[乙.笔画名称[i]];
+			if (差) return 差;
+		}
+	}
+	return 比较原笔顺(甲, 乙);
+}
+
+export function 比较原笔顺(甲: 笔画排序项, 乙: 笔画排序项): number {
 	if (甲.笔画名称.length !== 乙.笔画名称.length)
 		return 甲.笔画名称.length - 乙.笔画名称.length;
 	for (let i = 0; i < 甲.笔画名称.length; i++) {

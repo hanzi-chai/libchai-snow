@@ -194,22 +194,23 @@
 }
 #data-panel .rule { margin: .35rem 0; overflow-wrap: anywhere; }
 .merge-bar .pager, .merge-bar .primary { margin-left: auto; }
-.toolbar #manage-merges, #merge-dialog .primary {
+.toolbar #manage-merges, #merge-dialog .primary, #unlisted-dialog .primary {
 	background: var(--accent); border-color: var(--accent); color: white;
 }
 .root-group-action { display: flex; align-items: center; justify-content: space-between; margin-top: .7rem; }
-.root-group-action button, #merge-dialog button {
+.root-group-action button, #merge-dialog button, #unlisted-dialog button {
 	padding: .3rem .65rem; font-size: .9rem; border-radius: .4rem;
 	background: var(--surface); border: 1px solid var(--control-line); color: var(--accent);
 }
-#merge-dialog button:enabled:hover, .root-group-action button:hover { background: var(--selected); color: var(--ink); }
+#merge-dialog button:enabled:hover, #unlisted-dialog button:enabled:hover, .root-group-action button:hover { background: var(--selected); color: var(--ink); }
+#merge-dialog .primary:enabled:hover, #unlisted-dialog .primary:enabled:hover { background: var(--accent); color: white; opacity: .9; }
 #merge-dialog .danger { color: #a22a42; }
-#merge-dialog .card-head { padding: .75rem 1rem; }
-#merge-dialog input:not([type=checkbox]) {
+#merge-dialog .card-head, #unlisted-dialog .card-head { padding: .75rem 1rem; }
+#merge-dialog input:not([type=checkbox]), #unlisted-dialog input[type=search] {
 	min-width: 0; width: 100%; border: 1px solid var(--control-line); border-radius: .4rem; padding: .35rem .65rem;
 }
-#merge-dialog input[type=search], #merge-note { flex: 1 1 14rem; }
-#merge-dialog label { display: flex; align-items: center; gap: .35rem; }
+#merge-dialog input[type=search], #unlisted-dialog input[type=search] { flex: 1 1 14rem; }
+#merge-dialog label, #unlisted-dialog label { display: flex; align-items: center; gap: .35rem; }
 .merge-panel { display: grid; gap: .65rem; padding: .85rem 1rem; }
 .merge-scroll { height: min(48vh, 32rem); overflow: auto; border-block: 1px solid var(--line); }
 .merge-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .4rem 1rem; padding: .7rem .2rem; }
@@ -217,6 +218,16 @@
 .merge-entry .figure-list { gap: .5rem; overflow-x: auto; flex-wrap: nowrap; }
 .merge-entry .filters { grid-area: 1 / 2 / 3; }
 .merge-entry .muted { margin-left: .6rem; overflow-wrap: anywhere; }
+.unlisted-entry { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem 1rem; padding: .75rem .3rem; }
+.unlisted-entry + .unlisted-entry { border-top: 1px solid var(--line); }
+.unlisted-figures { display: flex; align-items: center; gap: .45rem; }
+.unlisted-body { display: grid; gap: .35rem; min-width: 0; }
+.unlisted-body .figure-list { gap: .5rem; overflow-x: auto; flex-wrap: nowrap; }
+.unlisted-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .65rem; }
+#unlisted-status { padding: .55rem 1rem; background: var(--selected); color: var(--accent); }
+#unlisted-status:empty { display: none; }
+#unlisted-status.danger { color: #a22a42; }
+#unlisted-dialog [inert] { opacity: .6; }
 
 .merge-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .75rem; }
 #member-list { display: flex; flex-wrap: wrap; gap: .4rem; padding: .55rem; background: var(--ground); border-radius: .5rem; max-height: 22vh; overflow: auto; }
@@ -233,9 +244,131 @@
 #merge-status.danger { color: #a22a42; }
 #merge-dialog [inert] { opacity: .6; }
 #merge-dialog footer { position: sticky; bottom: 0; background: white; padding: .65rem 0; border-top: 1px solid var(--line); }
+.stroke-hint {
+	display: grid; gap: .45rem; padding: .6rem .75rem;
+	background: var(--tint); border: 1px solid var(--line); border-radius: .5rem;
+}
+.stroke-hint.warn { border-color: #d89aa6; background: #fdf5f7; }
+.stroke-hint-head { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; }
+.stroke-hint-head .muted { font-size: .85rem; }
+.stroke-hint-head .actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: .4rem; }
+.stroke-hint .figure-list { gap: .45rem; overflow-x: auto; flex-wrap: nowrap; padding: .15rem; }
+.stroke-fig { padding: .2rem .3rem; border-radius: .35rem; }
+.stroke-fig.is-target { outline: 2px solid var(--ink); background: var(--surface); }
+.stroke-badge { display: block; font-size: .72rem; color: var(--accent); }
+.stroke-hint-scroll { max-height: 24vh; overflow: auto; display: grid; gap: .45rem; }
+.stroke-class-row {
+	display: grid; gap: .35rem; padding: .45rem .55rem;
+	background: var(--surface); border: 1px solid var(--line); border-radius: .4rem;
+}
+.stroke-pick-list { display: flex; flex-wrap: wrap; gap: .35rem; }
+#merge-dialog .stroke-pick {
+	display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .45rem;
+	font-size: .82rem; color: var(--ink);
+}
+#merge-dialog .stroke-pick .glyph { width: 1.7rem; height: 1.7rem; }
+#merge-dialog .stroke-pick[aria-pressed=true] {
+	border-color: var(--accent); background: var(--selected); opacity: .75;
+}
+.stroke-summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.stroke-details[open] .stroke-summary { margin-bottom: .45rem; }
+.small-group-panel {
+	margin-bottom: 1rem; background: var(--surface);
+	border: 1px solid var(--line); border-radius: .65rem;
+}
+.small-group-panel.over-limit { border-color: #d89aa6; }
+.small-group-summary {
+	display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .8rem;
+	padding: .65rem .9rem; cursor: pointer; list-style: none;
+	font-variant-numeric: tabular-nums;
+}
+.small-group-summary::-webkit-details-marker { display: none; }
+.small-group-summary::before {
+	content: "▸"; color: var(--muted); font-size: .9rem; transition: transform .15s;
+}
+.small-group-panel[open] > .small-group-summary::before { transform: rotate(90deg); }
+.small-group-panel[open] > .small-group-summary { border-bottom: 1px solid var(--line); }
+.small-group-panel.over-limit > .small-group-summary { background: #fdf5f7; border-radius: .65rem .65rem 0 0; }
+.small-group-panel.over-limit:not([open]) > .small-group-summary { border-radius: .65rem; }
+.small-group-badge {
+	display: inline-flex; align-items: center; padding: .12rem .5rem;
+	border-radius: 999px; font-weight: 650; font-size: .88rem;
+	background: var(--selected); color: var(--accent);
+}
+.small-group-badge.warn { background: #fbe3e8; color: #a22a42; }
+.small-group-badge.iso { background: #fff3dc; color: #8a5600; }
+.small-group-badge.plain { background: var(--ground); color: var(--muted); font-weight: 550; }
+.small-group-body { display: grid; gap: .7rem; padding: .75rem .9rem .9rem; }
+.small-group-controls {
+	display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+	gap: .45rem .8rem;
+}
+.small-group-tabs { display: flex; flex-wrap: wrap; gap: .35rem; }
+.small-tab-btn {
+	padding: .24rem .55rem; font-size: .84rem; border-radius: .4rem;
+	border: 1px solid var(--control-line); background: var(--surface); color: var(--ink);
+	font-variant-numeric: tabular-nums;
+}
+.small-tab-btn:hover { border-color: var(--accent); }
+.small-tab-btn[aria-pressed="true"] {
+	border-color: var(--accent); background: var(--selected); color: var(--accent); font-weight: 600;
+}
+.small-group-grid {
+	display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21.5rem), 1fr));
+	gap: .65rem; align-items: start;
+}
+.small-group-card {
+	display: grid; gap: .5rem; min-width: 0;
+	padding: .6rem .7rem; background: var(--tint);
+	border: 1px solid var(--line); border-radius: .55rem;
+}
+.small-group-card.is-multi { border-color: #d89aa6; background: #fffafb; }
+.small-group-card.is-iso { border-color: #e4c68e; background: #fffdf7; }
+.small-group-card-head {
+	display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .55rem;
+}
+.small-group-card-head .small-add-btn {
+	margin-left: auto; padding: .16rem .48rem; font-size: .8rem;
+	border: 1px solid var(--control-line); border-radius: .35rem;
+	background: var(--surface); color: var(--accent);
+}
+.small-group-card-head .small-add-btn:hover { background: var(--selected); }
+.small-group-nodes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .38rem; }
+.small-fold-box {
+	display: inline-flex; flex-wrap: wrap; align-items: flex-start; gap: .25rem;
+	padding: .2rem .28rem; border: 1px dashed var(--control-line);
+	border-radius: .45rem; background: var(--surface);
+}
+.small-fold-tag {
+	align-self: center; font-size: .72rem; color: var(--muted); padding-inline: .15rem;
+}
+.small-root-btn {
+	display: grid; justify-items: center; gap: .15rem; padding: .22rem .28rem;
+	border: 1px solid transparent; border-radius: .4rem; background: transparent;
+	color: var(--ink); min-width: 3.1rem;
+}
+.small-root-btn:hover { border-color: var(--accent); background: var(--selected); }
+#small-group-panel .small-root-btn .glyph { width: 2.35rem; height: 2.35rem; }
+.small-root-label {
+	font-size: .74rem; color: var(--muted); max-width: 4.5rem;
+	overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.small-group-edges {
+	display: grid; gap: .3rem; padding-top: .45rem; border-top: 1px solid var(--line);
+}
+.small-edge-row {
+	display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .4rem; font-size: .8rem;
+}
+.small-edge-btn {
+	padding: .1rem .4rem; font-size: .78rem; border-radius: .35rem;
+	border: 1px solid var(--control-line); background: var(--surface); color: var(--accent);
+	white-space: nowrap;
+}
+.small-edge-btn:hover { background: var(--selected); border-color: var(--accent); }
+.small-edge-members { color: var(--muted); font-size: .78rem; }
 @media (max-width: 650px) {
 	.merge-panel { padding: .65rem; }
-	.merge-entry { grid-template-columns: minmax(0, 1fr); }
+	.merge-entry, .unlisted-entry { grid-template-columns: minmax(0, 1fr); }
 	.merge-entry .filters { grid-area: auto; }
 	#member-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	#member-results .glyph { width: 2rem; height: 2rem; }
@@ -303,6 +436,7 @@
 	<label id="head-filter" hidden>首根类别 <select id="head-kind"><option value="">不限</option><option>扩展字根</option><option>minimal 成字部件</option></select></label>
 	<label id="jump-filter" hidden>候选类别 <select id="jump-kind"><option value="">不限</option><option>部件</option><option>复合体</option></select></label>
 	<div class="filters" id="extra-actions" hidden>
+		<button type="button" id="review-unlisted">待收录字根</button>
 		<button type="button" id="manage-merges">管理归并组</button>
 		<button type="button" id="add-merge">新增归并组</button>
 
@@ -313,7 +447,7 @@
 	<section id="stat-panel" aria-label="统计" hidden>
 		<div>
 			<h2>初始拆分的边际分布</h2>
-			<p class="muted">B 区仅含必选根。部件按基本拆分取根，单根成字重复取两次。复合体沿用冻结的正根与余根。停用扩展拆分、键名、无理字根和可选根。</p>
+			<p class="muted">小集合仅含必选根。部件按基本拆分取根，单根成字重复取两次。复合体沿用冻结的正根与余根。停用扩展拆分、键名、无理字根和可选根。</p>
 		</div>
 		<form id="stat-controls" class="card stat-controls">
 			<fieldset>
@@ -352,6 +486,17 @@
 		</div>
 	</section>
 	<div id="shape-panel">
+		<details class="small-group-panel" id="small-group-panel" open hidden>
+			<summary class="small-group-summary" id="small-group-summary"></summary>
+			<div class="small-group-body">
+				<p class="muted">仅统计必在小集合的字根，按模型 3（α = 0.5，含 fold 视觉折叠）求最小覆盖；多边连通组每多 1 条归并边计 +0.5 组。点击字根可查看归并组，点击 <code>#组号</code> 可直接编辑该归并组。</p>
+				<div class="small-group-controls">
+					<div class="small-group-tabs" id="small-group-tabs"></div>
+					<span class="muted" id="small-group-match"></span>
+				</div>
+				<div class="small-group-grid" id="small-group-grid"></div>
+			</div>
+		</details>
 		<p id="jump-summary" class="muted" hidden></p>
 		<p id="count" aria-live="polite"></p>
 		<div class="grid" id="rows"></div>
@@ -386,12 +531,13 @@
 	<p id="merge-status" role="status"></p>
 	<section class="merge-panel" id="merge-browser">
 		<div class="merge-bar">
-			<input type="search" id="group-query" aria-label="搜索归并组" placeholder="搜索 #组号、成员 ID、汉字、笔画或备注">
+			<input type="search" id="group-query" aria-label="搜索归并组" placeholder="搜索 #组号、成员 ID、汉字或笔画">
 			<select id="group-type" aria-label="筛选归并原因"><option value="">全部原因</option></select>
 
 			<button type="button" class="primary" id="group-new">新增归并组</button>
 		</div>
 		<p class="muted">记录按类别数量从少到多排列，组号从 0 开始。编辑后自动保存并更新报告。</p>
+		<div id="browser-stroke-hint" hidden></div>
 		<div class="merge-scroll" id="group-list"></div>
 		<div class="merge-bar"><span id="group-count" class="muted" role="status"></span><div class="pager" id="group-pages"></div></div>
 	</section>
@@ -399,10 +545,11 @@
 		<div class="merge-bar">
 			<label>归并原因<select id="merge-type"></select></label>
 			<label><input type="checkbox" id="merge-strong">强归并</label>
-			<input type="text" id="merge-note" aria-label="备注" placeholder="备注（选填）">
+			<label><input type="checkbox" id="merge-fold">视觉折叠</label>
 		</div>
 		<div class="merge-bar"><h3 id="member-count">已选字根</h3><span id="member-help" class="muted"></span></div>
 		<div id="member-list"></div>
+		<div id="form-stroke-hint" hidden></div>
 		<div class="merge-bar">
 			<input type="search" id="member-query" aria-label="搜索字根" placeholder="字形 ID、汉字或笔画，如 00105、十、12、横竖">
 			<span class="muted" id="member-total" role="status"></span>
@@ -415,6 +562,26 @@
 			<span id="merge-error" role="alert"></span>
 			<button type="button" id="merge-apply" class="primary">完成编辑</button>
 		</footer>
+	</section>
+</dialog>
+<dialog class="component-dialog" id="unlisted-dialog" aria-labelledby="unlisted-title">
+	<header class="card-head">
+		<h2 id="unlisted-title">待收录字根</h2>
+		<form method="dialog"><button type="submit">关闭</button></form>
+	</header>
+	<p id="unlisted-status" role="status"></p>
+	<section class="merge-panel">
+		<div class="merge-bar">
+			<input type="search" id="unlisted-query" aria-label="搜索待收录字根" placeholder="搜索来源汉字、部件 ID、笔顺（12、横竖）或笔画数（3画）">
+			<select id="unlisted-strokes" aria-label="筛选笔画数"><option value="">全部笔画</option></select>
+			<select id="unlisted-sort" aria-label="排序方式">
+				<option value="笔顺">按笔画数－笔顺</option>
+				<option value="来源">按来源部件数降序</option>
+			</select>
+		</div>
+		<p class="muted">以下为当前预处理枚举出的合法但尚未收录的字根。点击「确认添加」后按从二笔起每组 256 号生成编号、写入 extra.yaml 并重新生成报告。</p>
+		<div class="merge-scroll" id="unlisted-list"></div>
+		<div class="merge-bar"><span id="unlisted-count" class="muted" role="status"></span><div class="pager" id="unlisted-pages"></div></div>
 	</section>
 </dialog>
 <script id="report-data" type="application/json">"{{data}}"</script>
@@ -437,7 +604,9 @@ const 取 = (id) => document.getElementById(id);
 	<span>${数据.字.length} 个 minimal 字</span>
 	<span>${数据.部件.length} 个部件</span>
 	<span>${数据.复合体.length} 个复合体</span>
-	<span>${数据.字根.length} 条字根记录（含禁用）</span>`;
+	<span>${数据.字根.length} 条字根记录（含禁用）</span>
+	<span>${数据.未收录.length} 个待收录字根</span>`;
+取("review-unlisted").textContent = `待收录字根（${数据.未收录.length}）`;
 const 查询 = 取("query"), 列表 = 取("rows");
 const 跳取表 = 取("jump-table");
 const 筛选表 = 取("root-filters");
@@ -491,6 +660,14 @@ function 字图(id, { 大图 = false, 单元 = [], 淡化 = false, 文本 = "" }
 	return `<span class="glyph${大图 ? ' glyph-large' : ''}" aria-hidden="true">${内容}</span>`;
 }
 
+function 路径图(路径, 大图 = false) {
+	const 内容 = 路径.length
+		? `<svg viewBox="0 0 100 100">${路径.map((径, 序) =>
+			`<path stroke="var(--ink)" d="${转义(径)}"><title>第 ${序 + 1} 笔</title></path>`).join("")}</svg>`
+		: "—";
+	return `<span class="glyph${大图 ? ' glyph-large' : ''}" aria-hidden="true">${内容}</span>`;
+}
+
 const 根图 = (名, 大图 = false) => 名.startsWith("字形-")
 	? 字图(Number.parseInt(名.slice(3), 16), { 大图 })
 	: 字图(undefined, { 大图, 文本: 笔名[Number(名) - 1] || 名 });
@@ -511,6 +688,21 @@ const 根ID = 名 => 名.replace(/^字形-/, "");
 const 根名称 = id => id.length === 1 ? id : `字形-${id}`;
 const 字根目录 = new Map(数据.字根.map(项 => [根ID(项.名称), 项]));
 for (const [id, 笔顺] of Object.entries(其他笔顺)) 字根目录.set(id, {名称: 根名称(id), 笔顺, 未收录: true});
+const 客观笔顺类 = new Map();
+for (const 项 of 数据.字根) {
+	if (项.禁用) continue;
+	const 类 = 客观笔顺类.get(项.笔顺) ?? [];
+	类.push(项);
+	客观笔顺类.set(项.笔顺, 类);
+}
+const 多根客观笔顺类 = [...客观笔顺类.entries()].filter(([, 类]) => 类.length >= 2);
+function 解析查询字根(输入) {
+	const 词 = 输入.trim().toLowerCase();
+	if (!词) return "";
+	const 显式 = /^(?:id[:：]|字形-|0x)\s*/.test(词);
+	const 值 = 词.replace(/^(?:id[:：]|字形-|0x)\s*/, "");
+	return (显式 || 值.length === 5) && 字根目录.has(值) ? 值 : "";
+}
 const 笔画类别 = new Map(["横一㇐", "竖丨㇑", "撇丿㇒", "点丶㇔", "折乙㇕"].flatMap((组, i) => [...组].map(字 => [字, String(i + 1)])));
 function 字根匹配器(输入) {
 	const 词 = 输入.trim().toLowerCase();
@@ -534,9 +726,71 @@ function 字根匹配器(输入) {
 }
 
 const 归并弹窗 = 取("merge-dialog"), 组查询 = 取("group-query"), 成员查询 = 取("member-query");
-
 const 归并状态 = 取("merge-status");
 归并弹窗.oncancel = 事件 => { if (保存中) 事件.preventDefault(); };
+
+const 未收录弹窗 = 取("unlisted-dialog"), 未收录查询 = 取("unlisted-query");
+const 未收录笔画 = 取("unlisted-strokes"), 未收录排序 = 取("unlisted-sort");
+const 未收录状态 = 取("unlisted-status");
+未收录弹窗.oncancel = 事件 => { if (保存中) 事件.preventDefault(); };
+let 未收录页 = 0;
+for (const 数 of [...new Set(数据.未收录.map(项 => 项.笔顺.length))].sort((a, b) => a - b))
+	未收录笔画.add(new Option(`${数} 画`, String(数)));
+
+function 匹配未收录(项, 输入) {
+	const 词 = 输入.trim().toLowerCase();
+	if (!词) return true;
+	const 笔数 = 词.match(/^(\d+)\s*[画笔]$/);
+	if (笔数) return 项.笔顺.length === Number(笔数[1]);
+	const 指定笔画 = /^笔[画顺][:：]/.test(词);
+	const 值 = 词.replace(/^(?:id[:：]|字形-|0x|笔[画顺][:：])\s*/, "");
+	const 笔顺 = [...值.replace(/[\s,，、]/g, "")].map(字 => 笔画类别.get(字) ?? 字).join("");
+	const 按笔顺 = /^[1-5]+$/.test(笔顺);
+	if (指定笔画) return 按笔顺 && 项.笔顺.startsWith(笔顺);
+	if (按笔顺 && 项.笔顺.startsWith(笔顺)) return true;
+	return 项.来源.some(id => 五位ID(id).includes(值) || 字形标题(id).toLowerCase().includes(值));
+}
+function 显示未收录(页 = 0) {
+	未收录状态.textContent = "";
+	const 笔数 = Number(未收录笔画.value);
+	const 命中 = 数据.未收录.map((项, 序) => ({ 项, 序 }))
+		.filter(({ 项 }) => (!笔数 || 项.笔顺.length === 笔数) && 匹配未收录(项, 未收录查询.value));
+	if (未收录排序.value === "来源")
+		命中.sort((甲, 乙) => 乙.项.来源.length - 甲.项.来源.length || 甲.序 - 乙.序);
+	const 每页 = 20;
+	未收录页 = Math.max(0, Math.min(页, Math.ceil(命中.length / 每页) - 1));
+	取("unlisted-count").textContent = `${命中.length} / ${数据.未收录.length} 个待收录字根`;
+	分页栏("unlisted-pages", 未收录页, 命中.length, 每页, 显示未收录);
+	取("unlisted-list").innerHTML = 命中.slice(未收录页 * 每页, (未收录页 + 1) * 每页).map(({ 项, 序 }) => {
+		const 宿主 = 字图(项.部件, { 单元: [{ strokes: 项.笔画 }], 淡化: true });
+		return `<article class="unlisted-entry">
+			<div class="unlisted-figures">${路径图(项.路径, true)}${宿主}</div>
+			<div class="unlisted-body">
+				<div class="unlisted-meta">
+					<strong>${项.笔顺.length} 画 · 笔顺 ${项.笔顺}</strong>
+					<span class="muted">宿主 ${转义(字形标题(项.部件))} ${笔序(项.笔画)} · ${项.来源.length} 个来源部件</span>
+				</div>
+				<div class="figure-list">${项.来源.map(预览).join("")}</div>
+			</div>
+			<button type="button" class="primary" data-add="${序}">确认添加</button>
+		</article>`;
+	}).join("") || '<p class="empty">没有匹配的待收录字根</p>';
+	取("unlisted-list").scrollTop = 0;
+}
+function 打开未收录() {
+	if (保存中) return;
+	显示未收录();
+	未收录弹窗.showModal();
+	未收录查询.focus();
+}
+取("review-unlisted").onclick = 打开未收录;
+未收录查询.oninput = 未收录笔画.onchange = 未收录排序.onchange = () => 显示未收录();
+取("unlisted-list").onclick = 事件 => {
+	const 按钮 = 事件.target.closest("button[data-add]");
+	if (!按钮) return;
+	const 项 = 数据.未收录[Number(按钮.dataset.add)];
+	if (项) 保存({ 添加: 项.签名 });
+};
 
 let 当前组, 选中成员, 初始成员, 组页 = 0, 组滚动 = 0, 成员页 = 0;
 for (const 原因 of 归并原因) {
@@ -552,6 +806,118 @@ function 分页栏(id, 页, 总数, 每页, 跳页) {
 	栏.firstElementChild.onclick = () => 跳页(页 - 1);
 	栏.lastElementChild.onclick = () => 跳页(页 + 1);
 }
+function 客观类图卡(项, 目标ID) {
+	const id = 根ID(项.名称);
+	const 是目标 = id === 目标ID;
+	return `<figure class="stroke-fig${是目标 ? " is-target" : ""}">${根图(项.名称)}<figcaption><code>${转义(id)}</code>${是目标 ? `<small class="stroke-badge">当前</small>` : ""}</figcaption></figure>`;
+}
+function 渲染浏览笔顺提示(原因) {
+	const 面板 = 取("browser-stroke-hint");
+	const 目标ID = 解析查询字根(组查询.value);
+	if (目标ID) {
+		const 目标 = 字根目录.get(目标ID);
+		const 序 = 目标.笔顺;
+		const 同类 = 客观笔顺类.get(序) ?? [];
+		面板.hidden = false;
+		if (同类.length < 2) {
+			面板.innerHTML = `<div class="stroke-hint"><div class="stroke-hint-head">
+				<strong>客观「笔画按类一致」所属类 · 笔顺 ${序}</strong>
+				<span class="muted">当前无其他同笔顺现有字根。</span>
+			</div></div>`;
+			return;
+		}
+		面板.innerHTML = `<div class="stroke-hint">
+			<div class="stroke-hint-head">
+				<strong>客观「笔画按类一致」所属类 · 笔顺 ${序}（${同类.length} 个现有字根）</strong>
+				<span class="muted">仅供参考，手工归并组不必包含全部同类字根</span>
+				<span class="actions"><button type="button" data-new-stroke="${目标ID}">按此类新建组</button></span>
+			</div>
+			<div class="figure-list">${同类.map(项 => 客观类图卡(项, 目标ID)).join("")}</div>
+		</div>`;
+		return;
+	}
+	if (原因 === "笔画按类一致") {
+		const 匹配 = 字根匹配器(组查询.value);
+		const 命中类 = 多根客观笔顺类.filter(([, 类]) => !组查询.value.trim() || 类.some(匹配));
+		面板.hidden = false;
+		面板.innerHTML = `<div class="stroke-hint"><details class="stroke-details">
+			<summary class="stroke-summary">查看现有字根的全部客观「笔画按类一致」类（${命中类.length} / ${多根客观笔顺类.length} 类，仅供参考）</summary>
+			<div class="stroke-hint-scroll">${命中类.map(([序, 类]) => `
+				<div class="stroke-class-row">
+					<div class="stroke-hint-head">
+						<strong>笔顺 ${序}（${类.length} 根）</strong>
+						<span class="actions"><button type="button" data-create-class="${序}">按此类新建</button></span>
+					</div>
+					<div class="figure-list">${类.map(项 => 客观类图卡(项, "")).join("")}</div>
+				</div>`).join("") || '<p class="muted">没有匹配的客观笔顺类。</p>'}</div>
+		</details></div>`;
+		return;
+	}
+	面板.hidden = true;
+	面板.innerHTML = "";
+}
+function 渲染表单笔顺提示() {
+	const 面板 = 取("form-stroke-hint");
+	if (取("merge-type").value !== "笔画按类一致") {
+		面板.hidden = true;
+		面板.innerHTML = "";
+		return;
+	}
+	面板.hidden = false;
+	const 笔顺按钮 = (项) => {
+		const id = 根ID(项.名称), 已选 = 选中成员.includes(id);
+		return `<button type="button" class="stroke-pick" data-pick="${id}" aria-pressed="${已选}" ${已选 ? "disabled" : ""} title="${转义(根标题(项.名称))}">
+			${根图(项.名称)}<span>${转义(根标题(项.名称))}</span></button>`;
+	};
+	const 选中笔顺 = [...new Set(选中成员.map(id => 字根目录.get(id)?.笔顺).filter(Boolean))];
+	if (选中笔顺.length === 1) {
+		const 序 = 选中笔顺[0];
+		const 同类 = 客观笔顺类.get(序) ?? [];
+		const 未选 = 同类.filter(项 => !选中成员.includes(根ID(项.名称)));
+		面板.innerHTML = `<div class="stroke-hint">
+			<div class="stroke-hint-head">
+				<strong>客观「笔画按类一致」所属类 · 笔顺 ${序}（${同类.length} 个现有字根）</strong>
+				<span class="muted">仅供参考，点击字根可单独加入</span>
+				${未选.length ? `<span class="actions"><button type="button" data-pick-all="${序}">选入整类</button></span>` : ""}
+			</div>
+			<div class="stroke-pick-list">${同类.map(笔顺按钮).join("") || '<span class="muted">无其他同笔顺现有字根</span>'}</div>
+		</div>`;
+		return;
+	}
+	if (选中笔顺.length > 1) {
+		面板.innerHTML = `<div class="stroke-hint warn">
+			<div class="stroke-hint-head">
+				<strong>已选成员分属多个客观笔顺类（${选中笔顺.join("、")}）</strong>
+				<span class="muted">「笔画按类一致」要求同组各成员笔顺相同，请调整成员。</span>
+			</div>
+			<div class="stroke-hint-scroll">${选中笔顺.map(序 => {
+				const 同类 = 客观笔顺类.get(序) ?? [];
+				return `<div class="stroke-class-row">
+					<div class="stroke-hint-head"><strong>笔顺 ${序}（${同类.length} 个现有字根）</strong></div>
+					<div class="stroke-pick-list">${同类.map(笔顺按钮).join("")}</div>
+				</div>`;
+			}).join("")}</div>
+		</div>`;
+		return;
+	}
+	const 词 = 成员查询.value.trim();
+	const 匹配 = 字根匹配器(词);
+	const 命中类 = 多根客观笔顺类.filter(([, 类]) => !词 || 类.some(匹配));
+	面板.innerHTML = `<div class="stroke-hint">
+		<div class="stroke-hint-head">
+			<strong>现有字根的客观「笔画按类一致」类（${命中类.length} / ${多根客观笔顺类.length} 类）</strong>
+			<span class="muted">仅供参考，手工分组不必选满整类；点击字根开始组建</span>
+		</div>
+		<div class="stroke-hint-scroll">${命中类.map(([序, 类]) => `
+			<div class="stroke-class-row">
+				<div class="stroke-hint-head">
+					<strong>笔顺 ${序}（${类.length} 根）</strong>
+					<span class="actions"><button type="button" data-pick-all="${序}">选入整类</button></span>
+				</div>
+				<div class="stroke-pick-list">${类.map(笔顺按钮).join("")}</div>
+			</div>`).join("") || '<p class="muted">没有匹配的客观笔顺类。</p>'}</div>
+	</div>`;
+}
 function 显示归并组(页 = 0) {
 	归并状态.textContent = "";
 	取("merge-form").hidden = true;
@@ -560,17 +926,22 @@ function 显示归并组(页 = 0) {
 	const 匹配 = 字根匹配器(组查询.value);
 	const 编号 = 组查询.value.trim().match(/^#(\d+)$/);
 	const 原因 = 取("group-type").value;
+	渲染浏览笔顺提示(原因);
 	const 命中 = [...原始归并.entries()].filter(([i, 组]) => (!原因 || 组.type === 原因) &&
-		(编号 ? i === Number(编号[1]) : 组.group.some(id => 匹配(字根目录.get(id))) || 组.备注?.includes(组查询.value.trim())));
+		(编号 ? i === Number(编号[1]) : 组.group.some(id => 匹配(字根目录.get(id)))));
 	const 每页 = 20;
 	组页 = Math.max(0, Math.min(页, Math.ceil(命中.length / 每页) - 1));
 	取("group-count").textContent = `${命中.length} 条记录`;
 	分页栏("group-pages", 组页, 命中.length, 每页, 显示归并组);
 	取("group-list").innerHTML = 命中.slice(组页 * 每页, (组页 + 1) * 每页).map(([i, 组]) => {
+		let 笔顺附注 = "";
+		if (组.type === "笔画按类一致") {
+			const 序 = 字根目录.get(组.group[0])?.笔顺;
+			if (序) 笔顺附注 = ` · 笔顺 ${序}`;
+		}
 		return `<article class="merge-entry">
 			<div><strong>${转义(组.type)} #${i}</strong>
-			<span class="muted">${组.strong ? "强归并 · 首项为主根" : "普通归并"}</span>
-			${组.备注 ? `<p class="muted">${转义(组.备注)}</p>` : ""}</div>
+			<span class="muted">${组.strong ? (组.fold ? "强归并 · 视觉折叠" : "强归并") : "普通归并"}${笔顺附注}</span></div>
 			<div class="figure-list">${组.group.map(id => 归并图(根名称(id))).join("")}</div>
 			<div class="filters">
 				<button data-edit="${i}">编辑</button><button class="danger" data-delete="${i}">删除</button>
@@ -590,6 +961,15 @@ function 打开归并组(id = "", 新增 = false) {
 	if (新增) 编辑归并组();
 	else 组查询.focus();
 }
+function 直接编辑归并组(i) {
+	if (保存中) return;
+	初始成员 = "";
+	组查询.value = `#${i}`;
+	取("group-type").value = "";
+	显示归并组();
+	归并弹窗.showModal();
+	编辑归并组(i);
+}
 function 编辑归并组(i) {
 	归并状态.textContent = "";
 	当前组 = i;
@@ -602,7 +982,7 @@ function 编辑归并组(i) {
 	取("merge-form").hidden = false;
 	取("merge-type").value = 组?.type ?? "整体轮廓一致";
 	取("merge-strong").checked = !!组?.strong;
-	取("merge-note").value = 组?.备注 ?? "";
+	取("merge-fold").checked = !!组?.fold;
 	成员查询.value = "";
 	显示成员();
 	归并弹窗.scrollTop = 0;
@@ -610,14 +990,23 @@ function 编辑归并组(i) {
 }
 function 显示成员(页 = 0) {
 	const 强 = 取("merge-strong").checked;
+	const 可折叠 = 强 && 取("merge-type").value !== "字源";
+	取("merge-fold").disabled = !可折叠;
+	if (!可折叠) 取("merge-fold").checked = false;
 	取("merge-error").textContent = "";
 	取("member-count").textContent = `已选 ${选中成员.length} 根`;
-	取("member-help").textContent = 强 ? "首项为主根。可点击「设为主根」调整。" : 取("merge-type").value === "笔画按类一致" ? "成员笔顺须相同，保存时与同笔顺的普通组自动合并。" : "至少选两个不同的字根。";
+	取("member-help").textContent = 强
+		? 取("merge-type").value === "字源"
+			? "同组启用成员须同集合同键（允许分处小集合与补集合）。"
+			: "同组启用成员须跨集合同键。"
+		: 取("merge-type").value === "笔画按类一致"
+			? "成员笔顺须相同，允许同一笔顺类下建多个组。"
+			: "至少选两个不同的字根。";
 	取("member-list").innerHTML = 选中成员.map((id, i) =>
 		`<span class="chip">${根图(根名称(id))}<code>${id}</code>
-			${强 ? i === 0 ? "<b>主根</b>" : `<button data-main="${i}">设为主根</button>` : ""}
 			<button data-remove="${i}" aria-label="移除 ${id}">×</button></span>`
 	).join("") || '<span class="muted">从下方选择成员</span>';
+	渲染表单笔顺提示();
 	const 匹配 = [...字根目录.values()].filter(字根匹配器(成员查询.value));
 	const 每页 = 16;
 	成员页 = 页;
@@ -625,7 +1014,7 @@ function 显示成员(页 = 0) {
 	分页栏("member-pages", 页, 匹配.length, 每页, 显示成员);
 	取("member-results").innerHTML = 匹配.slice(页 * 每页, (页 + 1) * 每页).map(项 => {
 		const id = 根ID(项.名称), 已选 = 选中成员.includes(id);
-		const 状态 = 项.禁用 ? " · 禁用" : 项.未收录 ? " · 未收录" : "";
+		const 状态 = 项.禁用 ? " · 禁用" : 项.暂未入拆分 ? " · 暂未入拆分" : 项.未收录 ? " · 未收录" : "";
 		return `<button data-pick="${id}" aria-pressed="${已选}" ${已选 ? "disabled" : ""}>
 			${根图(项.名称)}<span>${转义(根标题(项.名称))}<small>${项.笔顺}${状态}${已选 ? " · 已选" : ""}</small></span></button>`;
 	}).join("") || '<p class="empty">没有匹配的字根</p>';
@@ -646,12 +1035,35 @@ function 显示成员(页 = 0) {
 	if (confirm(`删除归并组 #${del}（${组.type} · ${组.group.join("、")}）？确认后将自动保存并重新编号。`))
 		保存({id: Number(del), 归并: null});
 };
-取("merge-form").addEventListener("click", 事件 => {
-	const 按钮 = 事件.target.closest("[data-pick], [data-main], [data-remove]");
+取("browser-stroke-hint").onclick = 事件 => {
+	const 按钮 = 事件.target.closest("button");
 	if (!按钮) return;
-	const {pick, main, remove} = 按钮.dataset;
-	if (pick) 选中成员.push(pick);
-	if (main !== undefined) 选中成员.unshift(...选中成员.splice(Number(main), 1));
+	const { newStroke, createClass } = 按钮.dataset;
+	if (newStroke) {
+		初始成员 = newStroke;
+		编辑归并组();
+		取("merge-type").value = "笔画按类一致";
+		显示成员();
+		return;
+	}
+	if (createClass) {
+		编辑归并组();
+		取("merge-type").value = "笔画按类一致";
+		选中成员 = (客观笔顺类.get(createClass) ?? []).map(项 => 根ID(项.名称));
+		显示成员();
+	}
+};
+取("merge-form").addEventListener("click", 事件 => {
+	const 按钮 = 事件.target.closest("[data-pick], [data-pick-all], [data-remove]");
+	if (!按钮) return;
+	const {pick, pickAll, remove} = 按钮.dataset;
+	if (pick && !选中成员.includes(pick)) 选中成员.push(pick);
+	if (pickAll) {
+		for (const 项 of 客观笔顺类.get(pickAll) ?? []) {
+			const id = 根ID(项.名称);
+			if (!选中成员.includes(id)) 选中成员.push(id);
+		}
+	}
 	if (remove !== undefined) 选中成员.splice(Number(remove), 1);
 	显示成员(成员页);
 });
@@ -662,7 +1074,7 @@ function 显示成员(页 = 0) {
 	}
 	const 组 = { type: 取("merge-type").value, group: 选中成员 };
 	if (取("merge-strong").checked) 组.strong = true;
-	if (取("merge-note").value.trim()) 组.备注 = 取("merge-note").value.trim();
+	if (取("merge-fold").checked) 组.fold = true;
 	if (JSON.stringify(原始归并[当前组]) === JSON.stringify(组)) return 显示归并组(组页);
 	保存({id: 当前组 ?? 原始归并.length, 归并: 组});
 };
@@ -696,12 +1108,9 @@ function 符合筛选(项, 条件) {
 }
 
 function 落键标签(项) {
-	const { 直落 } = 根选项.get(项.名称);
-	// 强附形从主根继承按键，同时受自身键域限制。
-	const 键位 = 直落.size ? [...直落] : [...根选项.get(项.空间[0].element).直落]
-		.filter((键) => 数据.键域[项.落键].includes(键));
+	const 键位 = [...根选项.get(项.名称).直落];
 	const 完整 = 键域列表.find(([, 集合]) => 集合.length === 键位.length && 键位.every((键) => 集合.includes(键)));
-	const 提示 = (直落.size ? "" : "随强归并 · ") + 键位.join(" ");
+	const 提示 = 键位.join(" ");
 	return (完整 ? [完整[0]] : 键位).map((名) =>
 		`<span class="chip" title="${转义(提示)}">${转义(名)}</span>`).join("");
 }
@@ -711,7 +1120,7 @@ function 归并行(项) {
 	const 行 = 声母.map(({ element }) =>
 		`<div class="merge-row"><dt>声母归并</dt><dd class="chips">${标签(element)}</dd></div>`);
 	for (const 类 of 字根归并类.get(项.名称)) {
-		const 标注 = 类.强 ? "<strong>强归并</strong>" : "";
+		const 标注 = 类.强 ? (类.折叠 ? "<strong>强归并 · 视觉折叠</strong>" : "<strong>强归并</strong>") : "";
 		行.push(`<div class="merge-row"><dt>${转义(类.原因)} <small>#${类.id}</small>${标注}</dt><dd class="figure-list">${类.成员.map(归并图).join("")}</dd></div>`);
 	}
 	return 行.join("");
@@ -799,6 +1208,9 @@ function 内容(项) {
 	if (模式 === "字根") {
 		if (项.禁用) return '<p class="muted">已手动禁用</p>';
 		const 来源 = 项.来源?.map(预览).join("");
+		if (项.暂未入拆分)
+			return '<p class="muted">已收录，所涉拆分尚含未收录或已禁用字根，暂未进入当前决策空间</p>' +
+				(项.来源 ? `<dl class="facts"><div><dt>来源部件</dt><dd class="figure-list">${来源 || "无来源部件记录"}</dd></div></dl>` : "");
 		return '<dl class="facts">' +
 			`<div><dt>落键</dt><dd class="chips">${落键标签(项)}</dd></div>` +
 			归并行(项) +
@@ -824,8 +1236,8 @@ function 绘制跳取() {
 	查询.placeholder = "搜索字形 ID、字根或例字";
 	const 词 = 查询.value.trim().toLowerCase().replace(/^字形-/, "");
 	const 类别 = 取("jump-kind").value;
-	const { 字数, 必在B区 } = 数据.跳取基线;
-	取("jump-summary").textContent = `基线只用 ${必在B区} 个必在 B 区的根。保持分部不变，试算将复合余部的第一部整件取入后能减少多少字的跳取。两栏各按减少字数排序，部件的性价比为减少字数除以正根字数。`;
+	const { 字数, 必在小集合 } = 数据.跳取基线;
+	取("jump-summary").textContent = `基线只用 ${必在小集合} 个必在小集合的根。保持分部不变，试算将复合余部的第一部整件取入后能减少多少字的跳取。两栏各按减少字数排序，部件的性价比为减少字数除以正根字数。`;
 	跳取表.innerHTML = Object.entries(数据.跳取).map(([类型, 候选]) => {
 		const 匹配 = 候选.filter(项 => (!类别 || 项.类别 === 类别) &&
 			(!词 || 项.字根.includes(词) || 项.同形.some(id => 字形标题(id).includes(词)) ||
@@ -857,8 +1269,9 @@ function 卡片(项) {
 	const 禁用 = !项.禁用;
 	const 编辑 = 模式 === "字根" && 项.备选 && /^f[0-9a-f]{4}$/.test(id)
 		? `<button type="button" data-extra="${id}">${禁用 ? "禁用" : "恢复"}</button>` : "";
+	const 同类数 = 模式 === "字根" && !项.禁用 ? (客观笔顺类.get(项.笔顺)?.length ?? 0) : 0;
 	const 归并操作 = 模式 === "字根" ? `<div class="root-group-action">
-		<span class="muted">笔画 ${项.笔顺}</span>
+		<span class="muted">笔画 ${项.笔顺}${同类数 >= 2 ? ` · 客观同类 ${同类数} 根` : ""}</span>
 		<button type="button" data-groups="${根ID(根名)}" aria-haspopup="dialog">归并组…</button>
 	</div>` : "";
 	return `<article class="card">
@@ -866,6 +1279,120 @@ function 卡片(项) {
 		<div class="card-body">${内容(项)}${归并操作}</div>
 	</article>`;
 }
+
+const 小集合面板 = 取("small-group-panel");
+let 小集合筛选 = "全部";
+const 格式化组数 = (值) => Number.isInteger(值) ? String(值) : 值.toFixed(1);
+const 分组类别 = (组) => 组.组数 > 1 ? "多边" : 组.固定单笔 ? "单笔" : 组.超边.length === 0 ? "孤立" : "单边";
+const 视觉点短标 = (名) => {
+	if (!名.startsWith("字形-")) return 根标签(名);
+	const id = 名.slice(3);
+	const 别 = 别名(Number.parseInt(id, 16));
+	return 别 ? `${别.split("、")[0]} ${id}` : id;
+};
+
+function 绘制小集合必选组() {
+	const 分析 = 数据.小集合必选组数;
+	if (!分析) return;
+	const 超出 = 分析.总组数 - 分析.上限;
+	小集合面板.classList.toggle("over-limit", 超出 > 0);
+	const 差额文案 = 超出 > 0
+		? `超出 ${格式化组数(超出)} 组`
+		: `余量 ${格式化组数(-超出)} 组`;
+	取("small-group-summary").innerHTML = `
+		<strong>小集合必选根最少组数</strong>
+		<span class="small-group-badge${超出 > 0 ? " warn" : ""}">${格式化组数(分析.总组数)} / ${分析.上限} 组（${差额文案}）</span>
+		<span class="muted">必选 ${分析.根数} / ${分析.根数上限} 根 · 折叠后 ${分析.视觉根数} 视觉根 · ${分析.分组.length} 项</span>`;
+
+	const 统计类 = (键) => {
+		const 命中 = 键 === "全部" ? 分析.分组 : 分析.分组.filter((组) => 分组类别(组) === 键);
+		const 组数 = 命中.reduce((和, 组) => 和 + 组.组数, 0);
+		return { 项数: 命中.length, 组数 };
+	};
+	const 标签组 = [
+		["全部", "全部"],
+		["多边", "多边连通 (>1 组)"],
+		["孤立", "孤立视觉根"],
+		["单边", "单边归并"],
+		["单笔", "固定单笔"],
+	];
+	取("small-group-tabs").innerHTML = 标签组.map(([键, 标题]) => {
+		const { 项数, 组数 } = 统计类(键);
+		return `<button type="button" class="small-tab-btn" data-small-filter="${键}" aria-pressed="${小集合筛选 === 键}">${标题} ${项数}（${格式化组数(组数)} 组）</button>`;
+	}).join("");
+
+	const 词 = 查询.value.trim().toLowerCase();
+	const 匹配字根 = 字根匹配器(词);
+	const 匹配分组 = 分析.分组.filter((组) => {
+		if (小集合筛选 !== "全部" && 分组类别(组) !== 小集合筛选) return false;
+		if (!词) return true;
+		return 组.视觉点.some((点) => 点.成员.some((名) => {
+			const 项 = 字根目录.get(根ID(名));
+			return 项 ? 匹配字根(项) : 根标题(名).toLowerCase().includes(词);
+		})) || 组.超边.some((边) => 边.归并组.some((m) => `#${m.id}` === 词 || m.原因.includes(词)));
+	});
+	const 当前组数 = 匹配分组.reduce((和, 组) => 和 + 组.组数, 0);
+	取("small-group-match").textContent = 匹配分组.length === 分析.分组.length
+		? `共 ${匹配分组.length} 项 · 合计 ${格式化组数(当前组数)} 组`
+		: `显示 ${匹配分组.length} / ${分析.分组.length} 项 · 合计 ${格式化组数(当前组数)} 组`;
+
+	取("small-group-grid").innerHTML = 匹配分组.map((组) => {
+		const 类 = 分组类别(组);
+		const 原始根数 = 组.视觉点.reduce((和, 点) => 和 + 点.成员.length, 0);
+		const 折叠注 = 原始根数 > 组.视觉点.length ? `（${原始根数} 根，含折叠）` : "";
+		const 说明 = 类 === "多边"
+			? `多边连通 · ${组.超边.length} 条归并边 · ${组.视觉点.length} 视觉根${折叠注}`
+			: 类 === "孤立"
+				? `孤立视觉根${折叠注}`
+				: 类 === "单边"
+					? `单边归并 · ${组.视觉点.length} 视觉根${折叠注}`
+					: "固定单笔";
+		const 徽章类 = 类 === "多边" ? " warn" : 类 === "孤立" ? " iso" : 类 === "单笔" ? " plain" : "";
+		const 卡片类 = 类 === "多边" ? " is-multi" : 类 === "孤立" ? " is-iso" : "";
+		const 首ID = 根ID(组.视觉点[0].成员[0]);
+		const 新增按钮 = 类 === "孤立"
+			? `<button type="button" class="small-add-btn" data-add-merge="${转义(首ID)}">新增归并…</button>`
+			: "";
+		const 根按钮 = (名) => {
+			const id = 根ID(名);
+			const 完整 = 根标题(名);
+			return `<button type="button" class="small-root-btn" data-groups="${转义(id)}" title="${转义(完整)}（点击查看归并组）" aria-haspopup="dialog">${根图(名)}<span class="small-root-label">${转义(视觉点短标(名))}</span></button>`;
+		};
+		const 节点HTML = 组.视觉点.map((点) => 点.成员.length > 1
+			? `<span class="small-fold-box" title="视觉折叠为同一视觉点">${点.成员.map(根按钮).join("")}<span class="small-fold-tag">折叠</span></span>`
+			: 根按钮(点.成员[0])).join("");
+		const 边HTML = 组.超边.length ? `<div class="small-group-edges">${组.超边.map((边) => {
+			const 按钮组 = 边.归并组.map((m) =>
+				`<button type="button" class="small-edge-btn" data-edit-merge="${m.id}" title="点击编辑归并组 #${m.id}">#${m.id} ${转义(m.原因)}${m.强 ? " · 强" : ""}</button>`).join("");
+			const 成员 = 边.视觉根.map((名) => 转义(视觉点短标(名))).join("、");
+			return `<div class="small-edge-row">${按钮组}<span class="small-edge-members">${成员}</span></div>`;
+		}).join("")}</div>` : "";
+		return `<article class="small-group-card${卡片类}">
+			<header class="small-group-card-head">
+				<span class="small-group-badge${徽章类}">${格式化组数(组.组数)} 组</span>
+				<span class="muted">${说明}</span>
+				${新增按钮}
+			</header>
+			<div class="small-group-nodes">${节点HTML}</div>
+			${边HTML}
+		</article>`;
+	}).join("") || '<p class="empty">没有匹配的小集合必选分组。</p>';
+}
+
+小集合面板.addEventListener("click", (事件) => {
+	const 筛选 = 事件.target.closest("button[data-small-filter]");
+	if (筛选) {
+		小集合筛选 = 筛选.dataset.smallFilter;
+		绘制小集合必选组();
+		return;
+	}
+	const 新增 = 事件.target.closest("button[data-add-merge]");
+	if (新增) return 打开归并组(新增.dataset.addMerge, true);
+	const 归并 = 事件.target.closest("button[data-groups]");
+	if (归并) return 打开归并组(归并.dataset.groups);
+	const 编辑 = 事件.target.closest("button[data-edit-merge]");
+	if (编辑) return 直接编辑归并组(Number(编辑.dataset.editMerge));
+});
 
 const 加载点 = 取("more");
 const 观察 = new IntersectionObserver(([记录]) => {
@@ -901,12 +1428,14 @@ function 加载() {
 async function 保存(操作) {
 	if (保存中) return;
 	const 编辑组 = "归并" in 操作;
-	const 状态 = 编辑组 ? 归并状态 : 取("extra-status");
-	const 面板 = 编辑组 ? 归并弹窗 : 列表;
+	const 添加未收录 = "添加" in 操作;
+	const 状态 = 编辑组 ? 归并状态 : 添加未收录 ? 未收录状态 : 取("extra-status");
+	const 面板 = 编辑组 ? 归并弹窗 : 添加未收录 ? 未收录弹窗 : 列表;
 	保存中 = 面板.inert = true;
 	状态.classList.remove("danger");
 	状态.textContent = "正在保存并更新报告…";
-	归并弹窗.scrollTop = 0;
+	if (编辑组) 归并弹窗.scrollTop = 0;
+	if (添加未收录) 未收录弹窗.scrollTop = 0;
 	try {
 		const 响应 = await fetch("/save", {method: "POST", headers: {"Content-Type": "application/json"},
 			body: JSON.stringify({版本: 归并版本, ...操作})});
@@ -914,9 +1443,12 @@ async function 保存(操作) {
 		const id = await 响应.json();
 		history.replaceState({
 			查询: 查询.value, 筛选: Object.fromEntries(new FormData(筛选表)), 已展示, 滚动: window.scrollY,
+			小集合筛选, 小集合展开: 小集合面板.open,
 			编辑组, 初始成员, 组查询: 组查询.value, 原因: 取("group-type").value, 组页,
 			组滚动: 操作.归并 ? 组滚动 : 取("group-list").scrollTop,
-			定位: 操作.归并 && (操作.id === 原始归并.length || id !== 操作.id || 操作.归并.type !== 原始归并[操作.id].type), 删除: 操作.归并 === null, id,
+			定位: 操作.归并 && (操作.id === 原始归并.length || id !== 操作.id || 操作.归并.type !== 原始归并[操作.id].type), 删除: 操作.归并 === null,
+			添加未收录, 未收录查询: 未收录查询.value, 未收录笔画: 未收录笔画.value, 未收录排序: 未收录排序.value,
+			未收录页, 未收录滚动: 取("unlisted-list").scrollTop, id,
 		}, "");
 		location.reload();
 	} catch (错误) {
@@ -1003,6 +1535,7 @@ function 绘制统计() {
 
 function 绘制() {
 	取("extra-actions").hidden = 模式 !== "字根";
+	小集合面板.hidden = 模式 !== "字根" || !数据.小集合必选组数;
 	取("head-filter").hidden = 模式 !== "扩展拆分";
 	const 跳取模式 = 模式 === "跳取";
 	取("jump-filter").hidden = !跳取模式;
@@ -1084,6 +1617,7 @@ function 绘制() {
 			? `${结果.length.toLocaleString("zh-CN")} 项`
 			: `${结果.length.toLocaleString("zh-CN")} / ${数据[模式].length.toLocaleString("zh-CN")} 项`;
 	}
+	if (模式 === "字根") 绘制小集合必选组();
 	列表.dataset.layout = 模式;
 	列表.innerHTML = 结果.length ? "" : '<p class="empty">没有匹配结果。</p>';
 	已展示 = 0;
@@ -1097,6 +1631,7 @@ function 按地址显示() {
 	模式 = [...配置面板.querySelectorAll("nav a")].some(a => a.hash === location.hash) || location.hash === "#data-panel" ? "配置" : (页?.dataset.mode ?? "部件");
 	if (部件弹窗.open) 部件弹窗.close();
 	if (归并弹窗.open) 归并弹窗.close();
+	if (未收录弹窗.open) 未收录弹窗.close();
 	绘制();
 	if (分区) 分区.区.scrollIntoView();
 	else window.scrollTo(0, 0);
@@ -1113,6 +1648,8 @@ const 恢复 = location.hash === "#roots" && history.state;
 if (恢复) {
 	history.replaceState(null, "");
 	查询.value = 恢复.查询;
+	if (恢复.小集合筛选) 小集合筛选 = 恢复.小集合筛选;
+	if (typeof 恢复.小集合展开 === "boolean") 小集合面板.open = 恢复.小集合展开;
 	for (const 项 of 筛选表.elements) {
 		if (项.type === "checkbox") 项.checked = !!恢复.筛选[项.name];
 		else if (项.name) 项.value = 恢复.筛选[项.name] ?? "";
@@ -1123,7 +1660,16 @@ if (恢复) {
 if (恢复) {
 	while (已展示 < Math.min(恢复.已展示, 结果.length)) 加载();
 	window.scrollTo(0, 恢复.滚动);
-	if (!恢复.编辑组) 取("extra-status").textContent = `字根 ${恢复.id} 已更新`;
+	if (!恢复.编辑组 && !恢复.添加未收录) 取("extra-status").textContent = `字根 ${恢复.id} 已更新`;
+}
+if (恢复?.添加未收录) {
+	未收录查询.value = 恢复.未收录查询 ?? "";
+	未收录笔画.value = 恢复.未收录笔画 ?? "";
+	未收录排序.value = 恢复.未收录排序 ?? "笔顺";
+	显示未收录(恢复.未收录页 ?? 0);
+	未收录状态.textContent = `已添加字根 ${恢复.id}，报告已更新。`;
+	未收录弹窗.showModal();
+	取("unlisted-list").scrollTop = 恢复.未收录滚动 ?? 0;
 }
 if (恢复?.编辑组) {
 	初始成员 = 恢复.初始成员;

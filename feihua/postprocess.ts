@@ -54,9 +54,10 @@ import {
 	applyDecisionToMapping,
 	loadData,
 	score,
-	取扩展首根,
 	取条目权重,
 	type 导出解,
+	是声母锚点,
+	计算单键最优分组,
 	键号,
 	默认声键,
 } from "./score.ts";
@@ -113,12 +114,11 @@ function 整理(路径: string, 输出: string) {
 		const 键 = 原布局[声];
 		if (!置换.has(键)) 置换.set(键, 空键[置换.size - 上限]);
 	}
-	if (置换.size !== 单字母.length) throw Error("未得到完整的 A 区置换");
+	if (置换.size !== 单字母.length) throw Error("未得到完整的大集合置换");
 	const 换键 = (键: string) => 置换.get(键) ?? 键;
 	for (const [声, 键] of Object.entries(原布局)) 布局[声] = 换键(键);
 	for (const [根, 值] of Object.entries(解.assignments)) {
-		if (typeof 值 === "string") 解.assignments[根] = 换键(值);
-		else if (Array.isArray(值)) 值[1] = 换键(值[1]);
+		if (!值.startsWith("@")) 解.assignments[根] = 换键(值);
 	}
 	解.key_name_roots = Object.fromEntries(
 		Object.entries(解.key_name_roots).map(([键, 根]) => [换键(键), 根]),
@@ -153,8 +153,6 @@ function 写JSON(路径: string, 内容: unknown) {
 	writeFileSync(路径, JSON.stringify(内容, null, 2));
 }
 if (normalize) {
-	if (数据.冻结.initial_mode !== "free")
-		throw Error("仅自由模式允许整体置换 A 区");
 	mkdirSync(输出目录, { recursive: true });
 	const 代表 = 整理(快照路径, join(输出目录, "normalized.json"));
 	写JSON(join(输出目录, "layout.json"), 代表);
@@ -200,11 +198,12 @@ const 导出指标 = {
 };
 const 配置 = 输入.配置;
 const 导出表 = 确保存在(配置.form, "缺少 form");
-applyDecisionToMapping(
-	评分数据,
-	analysis,
-	导出表.mapping as Record<string, unknown>,
-);
+const 导出映射 = 导出表.mapping as Record<string, unknown>;
+applyDecisionToMapping(评分数据, analysis, 导出映射);
+for (const [附名, 主名] of Object.entries(输入.折叠映射)) {
+	if (Object.hasOwn(导出映射, 主名)) 导出映射[附名] = 导出映射[主名];
+	else delete 导出映射[附名];
+}
 const 键名字根组表 = analysis.键名组.map((组) =>
 	组.map((r) => 评分数据.根[r].名称),
 );
@@ -216,26 +215,32 @@ for (const 字 of 评分数据.字) {
 		直取字形.set(输入.字[字.字序号].字形, 评分数据.根[字.字形根].名称);
 }
 const 导出拆分 = 输入.部件.map((件, i) => {
-	const { 拆分, 选根, 扩展拆分 } = analysis.决策;
-	const 部件 = 评分数据.部件[i];
-	const 分 = 部件.扩展拆法[扩展拆分[i]];
-
+	const { 拆分, 扩展拆分 } = analysis.决策;
+	const 扩号 = 扩展拆分[i];
+	const 展示扩 = 扩号 >= 0 ? 件.扩展拆法?.[扩号] : undefined;
+	const 原扩 =
+		扩号 >= 0 ? 评分数据.输入.components[i].extended_splits?.[扩号] : undefined;
+	if (展示扩 && 原扩 && "initial" in 原扩) {
+		导出映射[展示扩.首根] = { element: `声-${原扩.initial}` };
+	}
+	const 字根 = 件.拆分[拆分[i]].map((h) => 件.候选[h].字根[0]);
 	const 整字根 = 直取字形.get(件.id);
 	return {
 		字形: `字形-${件.id.toString(16).padStart(5, "0")}`,
-		字根: 部件.拆分[拆分[i]].map((候) => 评分数据.根[选根[候]].名称),
-		重复: 分?.余.length === 0 ? 2 : 1,
+		字根,
+		重复: !整字根 && !展示扩 && 字根.length === 1 ? 2 : 1,
 		...(整字根 ? { 整字根 } : {}),
-		...(分
+		...(展示扩
 			? {
 					扩展拆分: [
 						{
-							名称: 评分数据.根[取扩展首根(分, 选根)].名称,
-							笔画: 分.首笔位.split(",").map(Number),
+							名称:
+								展示扩.首根.length === 5 ? `字形-${展示扩.首根}` : 展示扩.首根,
+							笔画: 展示扩.首笔,
 						},
-						...分.余.map((h) => ({
-							名称: 评分数据.根[选根[h]].名称,
-							笔画: 件.候选[h - 部件.候选起点].笔画,
+						...展示扩.余.map((h) => ({
+							名称: 件.候选[h].字根[0],
+							笔画: 件.候选[h].笔画,
 						})),
 					],
 				}
@@ -254,7 +259,7 @@ const 简码文本 = analysis.简码行
 	})
 	.join("");
 校验配置结构(配置);
-const { 拆分, 选根 } = analysis.决策;
+const { 拆分 } = analysis.决策;
 const 字库 = 创建字库(配置);
 // 准包围是取码视角：显示仍保留原操作数的上下／三分排版。
 // 只移除保留操作数的这两类变换，其余方案字形修订正常应用。
@@ -451,11 +456,15 @@ type 字根出现 = { 名称: string; 笔画: number[] };
 function 部件取根(节点: 节点): 字根出现[] {
 	const 序号 = 确保存在(部件表.get(节点.形.id), "找不到预处理部件");
 	const 件 = 输入.部件[序号];
-	return 件.拆分[拆分[序号]].map((i) => {
+	return 件.拆分[拆分[序号]].map((i, k) => {
 		const 候选 = 件.候选[i];
-		const 名称 = 评分数据.根[选根[评分数据.部件[序号].候选起点 + i]].名称;
-		if (!候选.字根.includes(名称) || !"aoeiuv;/".includes(取键(名称)))
-			throw Error("所选候选不是 B 字根");
+		const 名称 = 候选.字根[0];
+		const 求解名 = 评分数据.根[评分数据.部件[序号].拆分[拆分[序号]][k]].名称;
+		if (
+			(输入.折叠映射[名称] ?? 名称) !== 求解名 ||
+			!"aoeiuv;/".includes(取键(名称))
+		)
+			throw Error("所选候选不是小集合字根");
 		return {
 			名称,
 			笔画: 候选.笔画.map((笔) => 节点.笔画[笔 - 1]).filter((笔) => 笔 >= 0),
@@ -677,7 +686,7 @@ for (const 条 of 评分数据.输入.chars) {
 	const 声权 = 字声权重表.get(条.char) ?? new Map<string, number>();
 	for (const [i, 声] of 条.initials.entries()) {
 		const 键 = 声 === "0" ? 取键("声-0") : 声;
-		const 频 = 条.initial_counts[i];
+		const 频 = 条.initial_counts?.[i] ?? 1;
 		声频.set(键, (声频.get(键) ?? 0) + 频);
 		声权.set(键, (声权.get(键) ?? 0) + 频序权重[字音序号++]);
 	}
@@ -1102,51 +1111,115 @@ function 生成字根图() {
 		键笔画.set(键, 符号组);
 	}
 
-	// 与当前预算同口径：只有主根实际归并到声母锚点才免占例外额度。
-	function 是声母归并(名称: string): boolean {
-		const 安排 = 映射[名称];
-		return (
-			!!安排 &&
-			typeof 安排 === "object" &&
-			!Array.isArray(安排) &&
-			安排.element.startsWith("声-")
-		);
-	}
 	type 根组 = { 终点: string; 键: string; 字根: string[]; 无理: boolean };
 	const 分组 = new Map<string, 根组>();
-	for (const [名称, 安排] of Object.entries(映射)) {
-		if (安排 == null || !是根名(名称)) continue;
-		const 终点 = 取归并终点(名称);
-		const 组 = 分组.get(终点.名称) ?? {
-			终点: 终点.名称,
-			键: 终点.键,
-			字根: [],
-			无理: !键序[0].toLowerCase().includes(终点.键) && !是声母归并(终点.名称),
-		};
-		组.字根.push(名称);
-		分组.set(终点.名称, 组);
+	const 同笔组表 = new Map<string, { 键: string; 成员: string[] }>();
+	for (const [主名] of 同笔符号) {
+		const 块 = new Set<string>([主名]);
+		for (let n = 0; n !== 块.size; ) {
+			n = 块.size;
+			for (const 组 of 评分数据.强归并组) {
+				const 名称组 = 组.map((r) => 评分数据.根[r].名称);
+				if (名称组.some((名) => 块.has(名))) {
+					for (const 名 of 名称组) 块.add(名);
+				}
+			}
+		}
+		const 启用成员 = [...块].filter((名) => 映射[名] != null);
+		if (启用成员.length) {
+			同笔组表.set(主名, { 键: 取键(主名), 成员: 启用成员 });
+		}
 	}
-	if (!分组.size) throw Error("配置中没有启用的字形字根");
+	const 小集合键根 = new Map<string, number[]>();
+	const 补集合锚点根 = new Map<string, number[]>();
+	const 补集合直落根 = new Map<string, number[]>();
+	for (let r = 0; r < 评分数据.输入.roots.length; r++) {
+		const 键 = analysis.键[r];
+		if (!键) continue;
+		if (键序[0].toLowerCase().includes(键)) {
+			const 列表 = 小集合键根.get(键);
+			if (列表) 列表.push(r);
+			else 小集合键根.set(键, [r]);
+		} else {
+			const 表 = 是声母锚点(
+				评分数据.根[r].空间[analysis.决策.安排[r]],
+				评分数据.零声母,
+			)
+				? 补集合锚点根
+				: 补集合直落根;
+			const 列表 = 表.get(键);
+			if (列表) 列表.push(r);
+			else 表.set(键, [r]);
+		}
+	}
+	const 展开折叠 = (r: number) => {
+		const 主名 = 评分数据.根[r].名称;
+		return 输入.折叠成员[主名] ?? [主名];
+	};
+	let 补集合组两倍 = 0;
+	for (const 键 of 全键) {
+		if (键序[0].toLowerCase().includes(键)) continue;
+		const 锚根列 = 补集合锚点根.get(键) ?? [];
+		const 直落列 = 补集合直落根.get(键) ?? [];
+		for (const r of 锚根列) {
+			const 名称列 = 展开折叠(r);
+			分组.set(`anchor:${键}:${r}`, {
+				终点: 名称列[0],
+				键,
+				字根: 名称列,
+				无理: false,
+			});
+		}
+		const 锚视觉 = new Set(锚根列);
+		const { 组数两倍, 连通族 } = 计算单键最优分组(评分数据, 直落列, 锚视觉);
+		补集合组两倍 += 组数两倍;
+		for (const [i, 族] of 连通族.entries()) {
+			const 名称列 = 族.flatMap(展开折叠);
+			if (!名称列.length) continue;
+			分组.set(`complement:${键}:${i}`, {
+				终点: 名称列[0],
+				键,
+				字根: 名称列,
+				无理: true,
+			});
+		}
+	}
+	let 小集合组两倍 = 0;
+	const 同笔成员集 = new Set([...同笔组表.values()].flatMap((项) => 项.成员));
+	for (const 键 of 键序[0].toLowerCase()) {
+		const 根列 = 小集合键根.get(键) ?? [];
+		const { 组数两倍, 连通族 } = 计算单键最优分组(评分数据, 根列);
+		小集合组两倍 += 组数两倍;
+		for (const [i, 族] of 连通族.entries()) {
+			const 名称列 = 族.flatMap(展开折叠).filter((名) => !同笔成员集.has(名));
+			if (!名称列.length) continue;
+			分组.set(`small:${键}:${i}`, {
+				终点: 名称列[0],
+				键,
+				字根: 名称列,
+				无理: false,
+			});
+		}
+	}
+	if (!分组.size && !同笔组表.size) throw Error("配置中没有启用的字形字根");
 	// 预算按所有启用组计数，先核对，再筛选图中实际使用的成员。
-	const 启用组 = [...分组.values()];
 	if (
-		启用组.filter((组) => 键序[0].toLowerCase().includes(组.键)).length !==
-			导出指标.小集合组数 ||
-		启用组.filter((组) => 组.无理).length !== 导出指标.补集合例外组数
+		小集合组两倍 / 2 !== 导出指标.小集合组数 ||
+		补集合组两倍 / 2 !== 导出指标.补集合例外组数
 	)
 		throw Error("启用字根的组数与优化指标不一致");
 	const 同笔图例 = new Map<string, string[]>();
-	for (const 组 of 启用组) {
-		const 符号 = 同笔符号.get(组.终点);
-		if (符号) {
-			同笔图例.set(符号, [组.终点, ...组.字根.filter((名) => 名 !== 组.终点)]);
-			组.字根 = [符号];
-			键笔画.set(组.键, [...(键笔画.get(组.键) ?? []), 符号]);
-			continue;
-		}
+	for (const [终点名, { 键, 成员 }] of 同笔组表) {
+		const 符号 = 确保存在(同笔符号.get(终点名), 终点名);
+		同笔图例.set(符号, [终点名, ...成员.filter((名) => 名 !== 终点名)]);
+		键笔画.set(键, [...(键笔画.get(键) ?? []), 符号]);
+		分组.set(终点名, { 终点: 终点名, 键, 字根: [符号], 无理: false });
+	}
+	for (const [键名, 组] of [...分组.entries()]) {
+		if (同笔符号.has(键名)) continue;
 		组.字根 = 组.字根.filter((名) => 展示字根.has(名));
 		if (!组.字根.length) {
-			分组.delete(组.终点);
+			分组.delete(键名);
 			continue;
 		}
 		// 主根优先，其余附形按配置声明顺序紧随。
@@ -1276,7 +1349,7 @@ function 生成字根图() {
 	文本(
 		边距,
 		114,
-		"B 集合 · 紫色　 /　 A 集合 · 蓝色　 /　 A 区右上 · 绿色键名字根　 /　 顶栏中央 · 声母　 /　 无理字根 · 红色",
+		"小集合 · 紫色　 /　 大集合 · 蓝色　 /　 大集合右上 · 绿色键名字根　 /　 顶栏中央 · 声母　 /　 无理字根 · 红色",
 		17,
 		"#617380",
 	);
@@ -1450,10 +1523,10 @@ function 生成字根图() {
 		const 组 = [...分组.values()].filter(
 			(组) => 键序[0].toLowerCase().includes(组.键) === 基本,
 		);
-		return `${组.length} 组 ${组.reduce((和, 项) => 和 + 项.字根.length, 0)} 个`;
+		const 组数 = 基本 ? 导出指标.小集合组数 : 组.length;
+		return `${组数} 组 ${组.reduce((和, 项) => 和 + 项.字根.length, 0)} 个`;
 	}
-	const 例外组数 = [...分组.values()].filter((组) => 组.无理).length;
-	const 统计文本 = `基本字根 ${统计字根(true)}・扩展字根 ${统计字根(false)}（非声母归并 ${例外组数} 组）`;
+	const 统计文本 = `基本字根 ${统计字根(true)}・扩展字根 ${统计字根(false)}（非声母归并 ${导出指标.补集合例外组数} 组）`;
 	文本(边距, 纵 + 20, 统计文本, 15, "#617380");
 	// 与左侧统计共用页脚，按 ２、３、４ 的顺序从右边界反推各组位置。
 	let 图例右端 = 宽 - 边距;
