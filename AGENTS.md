@@ -6,7 +6,8 @@
 
 本仓库维护冰雪系列中文输入方案的优化问题。本地工具用 Bun 运行 TypeScript。内部标识符优先使用中文，框架接口和 JSON 协议使用规定的英文字段。
 
-- `feihua/` 存放飞花的 TypeScript 求解器、独立评分、输入预处理和展示工具。设计与运行见 [AGENTS.md](feihua/AGENTS.md)，约束和评分协议见 [PROBLEM.md](feihua/PROBLEM.md)。
+- `common/` 维护共享的单元、形托、归并和 GF 0011 部首表，以及编辑服务和 React 组件。`bun run dev` 启动本地编辑器。根目录 `index.tsx` 启动 SPA。各方案目录下的 `*.tsx` 页面按文件自动路由，`feihua/index.tsx` 对应 `/feihua`。布局及子组件放在 `feihua/components/`。
+- `feihua/` 存放飞花的前沿扩展、独立评分、输入预处理和展示工具。设计与运行见 [AGENTS.md](feihua/AGENTS.md)，约束和评分协议见 [PROBLEM.md](feihua/PROBLEM.md)。
 - `snow2/`、`qingyun/` 和 `snow4/` 分别维护独立的 `score.ts` 与 `PROBLEM.md`。二拼的设计与运行见 [AGENTS.md](snow2/AGENTS.md)。修改约束、编码或目标时，同步更新问题说明。
 - 飞花的输入、解和导出文件平铺在 `feihua/output/`。`libchai-evolve` 可直接加载 `feihua/`，通过 `--problem-dir` 传入问题目录，求解器按方案说明读取 `output/input.json`。
 - `common/prepare-evolve.ts` 将二拼、清韵或四拼组装为框架问题目录，默认生成到 `output/evolve/`。

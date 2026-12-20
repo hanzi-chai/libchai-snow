@@ -10,6 +10,10 @@
 			"snow2/**/*.ts",
 			"snow4/**/*.ts",
 			"common/**/*.ts",
+			"feihua/**/*.tsx",
+			"common/**/*.tsx",
+			"vite.config.mts",
+			"index.tsx",
 			"*.json"
 		]
 	},

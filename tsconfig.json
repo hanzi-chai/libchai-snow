@@ -6,7 +6,7 @@
 		"noEmit": true,
 		"customConditions": ["node"],
 		"target": "ES2022",
-		"lib": ["ES2022", "ES2023.Array"],
+		"lib": ["ES2022", "ES2023.Array", "DOM", "DOM.Iterable"],
 		"jsx": "react-jsx",
 		"strict": true,
 		"strictNullChecks": true,

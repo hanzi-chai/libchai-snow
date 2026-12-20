@@ -21,7 +21,6 @@
 - {type: 字源, group: [0037c, 002ae], strong: true}
 - {type: 字源, group: ["003e9", 002af, "00366"], strong: true}
 - {type: 字源, group: ["34204", 002f0], strong: true}
-- {type: 字源, group: [0032b, 0032c], strong: true}
 - {type: 字源, group: ["00340", "00342", 1850e], strong: true}
 - {type: 字源, group: ["00386", "00395", "00399"], strong: true}
 - {type: 字源, group: ["00409", "003e6"], strong: true}
@@ -38,17 +37,16 @@
 - {type: 字源, group: [8d105, 1930b], strong: true}
 - {type: 字源, group: ["1e355", "1e353"], strong: true}
 - {type: 字源, group: [5160b, "51609"], strong: true}
-- {type: 字源, group: [0031e, 7d104]}
-- {type: 字源, group: [003a9, 2a009]}
-- {type: 字源, group: ["00486", "04656"]}
-- {type: 字源, group: ["04208", 1910a]}
-- {type: 字源, group: [0012c, 0011f]}
-- {type: 字源, group: [0014e, "00188"]}
-- {type: 字源, group: [002a4, d7001]}
-- {type: 字源, group: ["00360", 003a5, "003e0", 003d9]}
-- {type: 字源, group: [003c4, 003b2]}
-- {type: 字源, group: [d7010, d700d, 004cf]}
-- {type: 字源, group: ["00134", "00146"]}
+- {type: 字源, group: [0031e, 7d104], strong: true}
+- {type: 字源, group: [003a9, 2a009], strong: true}
+- {type: 字源, group: ["00486", "04656"], strong: true}
+- {type: 字源, group: ["04208", 1910a], strong: true}
+- {type: 字源, group: [0012c, 0011f], strong: true}
+- {type: 字源, group: [0014e, "00188"], strong: true}
+- {type: 字源, group: [002a4, d7001], strong: true}
+- {type: 字源, group: ["00360", 003a5, "003e0", 003d9], strong: true}
+- {type: 字源, group: [d7010, d700d, 004cf], strong: true}
+- {type: 字源, group: [0032b, 0032d, 0032c], strong: true}
 - {type: 笔画按类一致, group: [0015a, "00153"]}
 - {type: 笔画按类一致, group: ["00109", 0010c], strong: true, fold: true}
 - {type: 笔画按类一致, group: [0011f, "00121"], strong: true}
@@ -61,12 +59,11 @@
 - {type: 笔画按类一致, group: ["00227", "00229"], strong: true, fold: true}
 - {type: 笔画按类一致, group: ["00250", "00251", "00252"], strong: true}
 - {type: 笔画按类一致, group: [002bb, 002bc, 002be], strong: true}
-- {type: 笔画按类一致, group: [0032b, 0032d], strong: true}
 - {type: 笔画按类一致, group: [0036a, 0036b, "00371"], strong: true}
 - {type: 笔画按类一致, group: [0044e, 0044f], strong: true, fold: true}
 - {type: 笔画按类一致, group: [0055b, 0055c], strong: true, fold: true}
 - {type: 笔画按类一致, group: [0017d, 0017f, "00183", "00184"]}
-- {type: 笔画按类一致, group: [0019b, "00198", 0019a, 0019f, f0000]}
+- {type: 笔画按类一致, group: [0019b, "00198", 0019a, 0019f, 001b7]}
 - {type: 笔画按类一致, group: ["00325", "00326"]}
 - {type: 笔画按类一致, group: ["00109", 0010a, 0010b, 0010c]}
 - {type: 笔画按类一致, group: ["00112", "00113", 0011a, 0011b]}
@@ -110,9 +107,8 @@
 - {type: 笔画按类一致, group: ["00409", 0040a, 0040b]}
 - {type: 笔画按类一致, group: [0040f, "00410", "00411"]}
 - {type: 笔画按类一致, group: [0041d, 0041e]}
-- {type: 笔画按类一致, group: [0043f, "00440"]}
 - {type: 笔画按类一致, group: ["00451", "00453"]}
-- {type: 笔画按类一致, group: ["00456", "00458", "00459", 0045c]}
+- {type: 笔画按类一致, group: ["00459", 0045c]}
 - {type: 笔画按类一致, group: [0045f, "00460", "00461"]}
 - {type: 笔画按类一致, group: ["00467", "00468"]}
 - {type: 笔画按类一致, group: [0046a, 0046b]}
@@ -125,10 +121,10 @@
 - {type: 笔画按类一致, group: ["00129", 0012b, "00128", 0012a]}
 - {type: 笔画按类一致, group: ["00157", "00151"]}
 - {type: 笔画按类一致, group: ["00158", "00154"], strong: true}
-- {type: 笔画按类一致, group: ["00177", "00176"]}
+- {type: 笔画按类一致, group: ["00177", "00176", 001b6, 001b5]}
 - {type: 笔画按类一致, group: ["00180", "00181"]}
-- {type: 笔画按类一致, group: [001a2, 001a3]}
-- {type: 笔画按类一致, group: [0019c, 001a1, "00197"]}
+- {type: 笔画按类一致, group: [001a2, 001a3, 001b8]}
+- {type: 笔画按类一致, group: [0019c, 001a1, "00197", 001b7, 001b9]}
 - {type: 笔画按类一致, group: [0022e, 0022d]}
 - {type: 笔画按类一致, group: [0026e, 0026f]}
 - {type: 笔画按类一致, group: ["00270", "00271"]}
@@ -140,7 +136,9 @@
 - {type: 笔画按类一致, group: [0030f, "00310"]}
 - {type: 笔画按类一致, group: ["00317", "00319"]}
 - {type: 笔画按类一致, group: ["00352", "00353"]}
-- {type: 笔画按类一致, group: [0036f, "00368"]}
+- {type: 笔画按类一致, group: [0036f, "00368", "00371"]}
+- {type: 整体轮廓一致, group: ["00134", "00146"]}
+- {type: 整体轮廓一致, group: [003c4, 003b2]}
 - {type: 整体轮廓一致, group: ["00156", "00160"], strong: true}
 - {type: 整体轮廓一致, group: ["00154", "00115", 0011d], strong: true}
 - {type: 整体轮廓一致, group: [0016d, "00148"], strong: true}
@@ -181,12 +179,11 @@
 - {type: 整体轮廓一致, group: ["00300", "00385", "00304"]}
 - {type: 整体轮廓一致, group: ["00304", 0038a]}
 - {type: 整体轮廓一致, group: ["00307", "00398"]}
-- {type: 整体轮廓一致, group: ["00308", 004ac]}
 - {type: 整体轮廓一致, group: [0030a, 0030c]}
 - {type: 整体轮廓一致, group: ["00322", "00335"]}
 - {type: 整体轮廓一致, group: [0033b, "00434"]}
 - {type: 整体轮廓一致, group: ["00360", 003a5, "00362"]}
-- {type: 整体轮廓一致, group: ["00368", "00459", 004a0]}
+- {type: 整体轮廓一致, group: ["00459", 004a0]}
 - {type: 整体轮廓一致, group: ["00370", 003fd]}
 - {type: 整体轮廓一致, group: [0037c, d7011]}
 - {type: 整体轮廓一致, group: [003a9, 003af]}
@@ -194,9 +191,8 @@
 - {type: 整体轮廓一致, group: ["00468", 0053d]}
 - {type: 整体轮廓一致, group: [0046d, "00545"]}
 - {type: 整体轮廓一致, group: ["00474", "00517"]}
-- {type: 整体轮廓一致, group: [0047f, "00547"]}
+- {type: 整体轮廓一致, group: [0047f, "00478", "00479"]}
 - {type: 整体轮廓一致, group: ["00498", "00564"]}
-- {type: 整体轮廓一致, group: ["00500", 0057a]}
 - {type: 整体轮廓一致, group: ["00519", 0051d, 0061b]}
 - {type: 整体轮廓一致, group: ["00538", 0053a]}
 - {type: 整体轮廓一致, group: ["00572", "00646"]}
@@ -211,7 +207,7 @@
 - {type: 整体轮廓一致, group: ["00135", "00100"]}
 - {type: 整体轮廓一致, group: [0013b, 0013f]}
 - {type: 整体轮廓一致, group: ["00182", "00186"]}
-- {type: 整体轮廓一致, group: ["00228", "00240", f0100, f0200, 0121e]}
+- {type: 整体轮廓一致, group: ["00228", "00240", 002fa, d8a05, 0121e]}
 - {type: 整体轮廓一致, group: [002bc, "00234"], strong: true}
 - {type: 整体轮廓一致, group: ["00250", "002e6"]}
 - {type: 整体轮廓一致, group: ["00279", 0024d]}
@@ -233,13 +229,13 @@
 - {type: 整体轮廓一致, group: ["00237", 0031d]}
 - {type: 整体轮廓一致, group: ["00238", "00258"]}
 - {type: 整体轮廓一致, group: [0023b, "00201"]}
-- {type: 整体轮廓一致, group: ["00217", f0101]}
-- {type: 整体轮廓一致, group: [f0101, 002a9]}
+- {type: 整体轮廓一致, group: ["00217", 002fc]}
+- {type: 整体轮廓一致, group: [002fc, 002a9]}
 - {type: 整体轮廓一致, group: [0024e, "00251"]}
 - {type: 整体轮廓一致, group: [0026d, "00200"]}
 - {type: 整体轮廓一致, group: [0027e, "00203"]}
 - {type: 整体轮廓一致, group: ["00285", "00284", "00287"]}
-- {type: 整体轮廓一致, group: ["00286", f0100]}
+- {type: 整体轮廓一致, group: ["00286", 002fa]}
 - {type: 整体轮廓一致, group: ["00298", 0028f]}
 - {type: 整体轮廓一致, group: [002a4, 002a9]}
 - {type: 整体轮廓一致, group: [002a4, "00246"]}
@@ -273,3 +269,9 @@
 - {type: 整体轮廓一致, group: ["00112", "00178"]}
 - {type: 整体轮廓一致, group: ["00130", 0017e, 0012f]}
 - {type: 整体轮廓一致, group: ["00139", 0013a, "00125"]}
+- {type: 整体轮廓一致, group: [001b1, "00130", 0012f]}
+- {type: 整体轮廓一致, group: ["00119", "00160"]}
+- {type: 整体轮廓一致, group: [001b2, 0014a]}
+- {type: 整体轮廓一致, group: [002fd, 002fa]}
+- {type: 整体轮廓一致, group: [d8a0b, d8a05]}
+- {type: 整体轮廓一致, group: ["00429", 0020e]}

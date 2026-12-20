@@ -4,3 +4,5 @@ output/
 *.log
 *.svg
 *.png
+
+/common/linear-equivalence.txt

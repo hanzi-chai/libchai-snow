@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
 	mkdirSync,
@@ -8,7 +7,6 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import {
@@ -18,13 +16,12 @@ import {
 	type 基本字形数据,
 	type 基本部件数据,
 	type 复合体数据,
-	type 字库,
 	type 字形,
 	字形库,
 	type 字形拼写运算,
 	字集过滤查找表,
 	应用拼写运算,
-	type 数据配置,
+	拼写运算查找表,
 	是部件,
 	构建字库,
 	格式化字形ID,
@@ -41,26 +38,46 @@ import {
 	默认退化配置,
 } from "hanzi-chai";
 import { dump, load } from "js-yaml";
-import { readSheet } from "read-excel-file/node";
+import { 下载字频 } from "../common/frequency.ts";
+import {
+	收集模式字形,
+	生成配置数据,
+	type 配置数据,
+	限定字形,
+} from "../common/glyph-config.ts";
 import {
 	定位笔画,
 	比较笔画顺序,
 	笔形签名 as 生成笔形签名,
 	确保存在,
 	type 笔画节点 as 节点,
-	转义XML,
 } from "../common/glyphs.ts";
+import { 基本拆分配色 } from "../common/palette.ts";
+import { 收录字根 } from "../common/remote-root.ts";
 import {
-	分析小集合必选组数,
+	修改归并记录,
+	修改形托记录,
+	type 单元,
+	单元文件,
+	归并原因,
+	归并文件,
+	type 归并记录,
+	形托文件,
+	读取单元记录,
+	读取归并记录,
+	读取形托记录,
+} from "../common/rules.ts";
+import { 判定正根位置, 显示笔序, 显示配置 } from "./display.ts";
+import {
+	SMALL_MEMORY_COST_LIMIT,
+	TOTAL_ROOT_LIMIT,
+	关联成本,
 	取声母比例,
-	唯一扩展首根,
-	扩展首根标识,
-	按声键加载,
 	type 求解字根,
-	type 求解局部约束项,
 	type 求解扩展拆分,
 	type 求解来源,
 	type 求解部件,
+	独立线索,
 	type 英文键域,
 	type 飞花输入,
 	默认声键,
@@ -71,11 +88,7 @@ const 默认输入 = join(输出目录, "input.json");
 const 小集合 = "aoeiuv;/";
 const 补集合 = "bpmfdtnlgkhjqxzcsryw,.";
 const 全集合 = 小集合 + 补集合;
-const 键域 = { 小集合, 补集合, 全集合 };
-const 字频来源 =
-	"https://faculty.blcu.edu.cn/xinghb/zh_CN/article/167473/content/1437.htm";
-const 字频地址 =
-	"https://faculty.blcu.edu.cn/system/resource/tsites/download.jsp?ap=jswzfj&fl=Az2Q3iUBBfai&uid=2820&fid=7982d739e9d57796f8743eaee3c06702";
+export const 键域 = { 小集合, 补集合, 全集合 };
 const 意符优先字 =
 	"丕刈划刖列刘判刹刮劝功叩召吝否告和垄墨坌姜孜岔帛彰志忿恙悲戏戕攻敉敏敦敌故政斐斛斧斫柔欢欣欲歆桀汞畋盆盘瞽砻硕紊翊翔翡翮聋背胡致舅蜚蟊袭裴观贡贫败赦辈辜邓邛邝邯邺郅郝郭郫郸鄣釜难雀雉靓项顺顼颀颁颇飒魄鸡鸪鸹鹆鹑鹎鹘默对";
 // 棼继续从上部取根，避免分夺取正部。
@@ -91,6 +104,15 @@ const 定字正根 = new Map([
 	[0x84705, 0x00554], // 鼻取自
 	[0xd814b, 0x1e22b], // 营取吕
 	[0x35a0f, 0x00299], // 麽取么
+]);
+// 专用正根只供指定复合体使用，不改变其他字的拆分和整字直取资格。
+const 专用正根 = new Map([
+	[0x0e604, 0x00107], // 亭取丁
+	[0x0ea20, 0x00452], // 叠取且
+	[0x4630f, 0x0810e], // 於取方
+	[0x46507, 0x0810e], // 旁取方
+	[0x51407, 0x15104], // 毖取比
+	[0x5160b, 0x15104], // 鹿取比
 ]);
 const 根名 = (id: number) => `字形-${格式化字形ID(id)}`;
 // ============================================================================
@@ -126,6 +148,7 @@ const 核心基本字根集 = new Set([
 	].map(根名),
 ]);
 
+// 印字旁（00288）和六（08107）必须落在小集合。
 const 准核心字根集 = new Set(
 	[
 		0x00105, 0x00109, 0x0010a, 0x0010b, 0x0010c, 0x00115, 0x00119, 0x0011f,
@@ -133,8 +156,9 @@ const 准核心字根集 = new Set(
 		0x00188, 0x0018d, 0x0019b, 0x0019c, 0x0019f, 0x0020e, 0x00222, 0x00227,
 		0x0023b, 0x00240, 0x00245, 0x00246, 0x0027c, 0x0027d, 0x00284, 0x00287,
 		0x00291, 0x002a9, 0x002b5, 0x002db, 0x00308, 0x0031e, 0x00325, 0x00326,
-		0x00352, 0x00353, 0x00395, 0x003a7, 0x00401, 0x00407, 0x00436, 0x00519,
-		0x0121e, 0x0536a, 0x0810c, 0x08114, 0x0820a, 0x08217, 0x2a009,
+		0x00352, 0x00353, 0x00395, 0x003a7, 0x00401, 0x00407, 0x00429, 0x00436,
+		0x00519, 0x0121e, 0x0536a, 0x0810c, 0x08114, 0x0820a, 0x08217, 0x2a009,
+		0x00288, 0x08107,
 	].map(根名),
 );
 
@@ -164,16 +188,16 @@ const 自洽完整正根集 = new Set(
 		0x00564, 0x00572, 0x0061c, 0x00622, 0x0063c, 0x00646, 0x00647, 0x0070c,
 		0x00711, 0x00721, 0x00803, 0x01391, 0x01544, 0x016f1, 0x01868, 0x01933,
 		0x0221f, 0x02224, 0x02607, 0x02a1a, 0x0341b, 0x0341c, 0x04208, 0x0422b,
-		0x04414, 0x0442b, 0x04476, 0x04656, 0x0536a, 0x08217, 0x08324, 0x08325,
-		0x08405, 0x08421, 0x08422, 0x09139, 0x0930e, 0x0f325, 0x1010f, 0x1011b,
-		0x12338, 0x1243f, 0x1282f, 0x15306, 0x1850e, 0x19104, 0x1910a, 0x1930b,
-		0x1940a, 0x1a402, 0x1b111, 0x1c400, 0x1c60c, 0x1d100, 0x1d217, 0x1e103,
-		0x1e263, 0x1e353, 0x1e355, 0x1e3ed, 0x1e45f, 0x1f500, 0x20243, 0x2032d,
-		0x20348, 0x21507, 0x22300, 0x2420f, 0x25116, 0x28104, 0x2a009, 0x2a210,
-		0x2a41f, 0x34204, 0x3c200, 0x41800, 0x46105, 0x48000, 0x4a301, 0x4a413,
-		0x4d324, 0x51609, 0x5160b, 0x56727, 0x60118, 0x6610c, 0x6d678, 0x7331b,
-		0x73639, 0x75311, 0x7d104, 0x8420a, 0x84705, 0x86618, 0x8a204, 0x8d105,
-		0x8e53e, 0x9a100, 0xa8200,
+		0x04414, 0x0442b, 0x04476, 0x04656, 0x0536a, 0x08107, 0x08217, 0x08324,
+		0x08325, 0x08405, 0x08421, 0x08422, 0x09139, 0x0930e, 0x0f325, 0x1010f,
+		0x1011b, 0x12338, 0x1243f, 0x1282f, 0x15306, 0x1850e, 0x19104, 0x1910a,
+		0x1930b, 0x1940a, 0x1a402, 0x1b111, 0x1c400, 0x1c60c, 0x1d100, 0x1d217,
+		0x1e103, 0x1e263, 0x1e353, 0x1e355, 0x1e3ed, 0x1e45f, 0x1f500, 0x20243,
+		0x2032d, 0x20348, 0x21507, 0x22300, 0x2420f, 0x25116, 0x28104, 0x2a009,
+		0x2a210, 0x2a41f, 0x34204, 0x3c200, 0x41800, 0x46105, 0x48000, 0x4a301,
+		0x4a413, 0x4d324, 0x51609, 0x5160b, 0x56727, 0x60118, 0x6610c, 0x6d678,
+		0x7331b, 0x73639, 0x75311, 0x7d104, 0x8420a, 0x84705, 0x86618, 0x8a204,
+		0x8d105, 0x8e53e, 0x9a100, 0xa8200,
 		// 冁、商、彦、哿、勰、乖、冀、印、叛、孰、弑、弼、毓的正根。
 		0x03632, 0x0810c, 0x08329, 0x1e102, 0x66346, 0x15204, 0x00288, 0x004b1,
 		0x27405, 0x0445c, 0x48101, 0x50100, 0x15217, 0x18207,
@@ -236,9 +260,6 @@ const 框 = (
 	...(y0 !== undefined ? { ybegin: y0 } : {}),
 	...(y1 !== undefined ? { yend: y1 } : {}),
 });
-// 额外字根从二笔起每组 256 个编号。
-const 额外字根组大小 = 0x100;
-const 额外字根上界 = 0xfff00;
 const 渊字边外框 = 0x00139;
 const 胤字框 = 0x0014f;
 
@@ -343,7 +364,7 @@ const 方案: 配置 = {
 		声: [
 			{
 				type: "xform",
-				from: "^(yu(?=(?:an|e|n)?[0-5]?$)|[zcs]h|[bpmfdtnlgkhjqxzcsryw]|^).*$",
+				from: "^([bpmfdtnlgkhjqxzcsryw]?).*$",
 				to: "$1",
 			},
 			{ type: "xform", from: "^$", to: "0" },
@@ -351,8 +372,6 @@ const 方案: 配置 = {
 	},
 	data: {
 		glyph_algebra: [
-			// 局按尸包围局字心（⿹㇆口）分部。
-			{ from: 0xd7113, to: 结构("⿸", 0x002c2, 0x1e00b) },
 			{
 				from: 结构("⿱", 结构("⿱", 0x002a6, 0x00258), 变量(1)),
 				to: 结构("⿳", 0x002a6, 0x00258, 变量(1)),
@@ -422,6 +441,30 @@ const 方案: 配置 = {
 			两端包围("⿳", [0x00215, 0x00224]),
 		],
 		glyphs: [
+			// 交按「六、乂」分部。
+			{
+				id: 0x0831f,
+				type: "compound",
+				operator: "⿱",
+				references: [框(0x08107, 0, 100, 0, 57), 框(0x00144, 10, 90, 42, 99)],
+			},
+			// 局按尸包围局字心（⿹㇆口）分部。
+			{
+				id: 0xd7113,
+				type: "compound",
+				operator: "⿸",
+				references: [框(0x002c2), 框(0x1e00b)],
+			},
+			// 真按「十、具」组合后融合，十的竖与具的顶横相接。
+			{
+				id: 0x1870e,
+				type: "compound",
+				operator: "⿱",
+				references: [
+					框(0x00105, 0, 100, 3, 24),
+					{ ...框(0x02622, 0, 100, 21, 100), attach_to_previous: true },
+				],
+			},
 			{
 				id: 0x0832b,
 				name: "帝字头",
@@ -434,29 +477,16 @@ const 方案: 配置 = {
 				],
 			},
 			{
-				id: 0x00573,
-				type: "compound",
-				operator: "⿻",
-				references: [框(0x002b2), 框(0x00279, 9, 103)],
-				strokes: [
-					{ index: 0, from: 0, to: 0 },
-					{ index: 1, from: 0, to: 0 },
-					{ index: 0, from: 1, to: 1 },
-					{ index: 1, from: 1, to: 1 },
-					{ index: 0, from: 2, to: 2 },
-					{ index: 1, from: 2, to: 2 },
-				],
-			},
-			{
 				id: 0x0445f,
 				type: "compound",
-				operator: "⿴",
-				references: [框(0x003d2, -5, 105, 8, 72), 框(0x0014f, 26, 74, -4, 100)],
+				operator: "⿻",
+				// 兆按先里后外取儿、率字腰，书写仍按原笔顺交错。
+				references: [框(0x0014f, 26, 74, -4, 100), 框(0x003d2, -5, 105, 8, 72)],
 				strokes: [
-					{ index: 1, from: 0, to: 0 },
-					{ index: 0, from: 0, to: 1 },
-					{ index: 1, from: 1, to: 1 },
-					{ index: 0, from: 2, to: 3 },
+					{ index: 0, from: 0, to: 0 },
+					{ index: 1, from: 0, to: 1 },
+					{ index: 0, from: 1, to: 1 },
+					{ index: 1, from: 2, to: 3 },
 				],
 			},
 			人冠(0x60116, 46, [
@@ -465,31 +495,12 @@ const 方案: 配置 = {
 				笔("竖", 50, 44, ["v", 46]),
 				笔("横", 8, 90, ["h", 84]),
 			]),
-			人冠(0x0445b, 42, [
-				笔("横", 26, 38, ["h", 48]),
-				笔("横", 9, 58, ["h", 82]),
-				笔(
-					"撇折",
-					43,
-					58,
-					["c", -7, 10, -18, 22, -27, 32],
-					["c", 21, -2, 43, -4, 64, -6],
-				),
-				笔("点", 64, 68, ["c", 9, 8, 17, 17, 23, 26]),
-			]),
 			人冠(0x04543, 42, [
 				笔("横", 24, 38, ["h", 52]),
 				笔("横", 9, 57, ["h", 82]),
 				笔("竖钩", 50, 38, ["v", 54]),
 				笔("撇", 31, 68, ["c", -6, 9, -14, 17, -22, 22]),
 				笔("点", 68, 68, ["c", 10, 7, 18, 15, 23, 22]),
-			]),
-			人冠(0x71108, 44, [
-				笔("横", 28, 39, ["h", 44]),
-				笔("横", 11, 56, ["h", 78]),
-				笔("竖钩", 50, 56, ["v", 36]),
-				笔("撇", 30, 66, ["c", -5, 8, -12, 16, -19, 22]),
-				笔("点", 68, 66, ["c", 9, 8, 16, 16, 20, 22]),
 			]),
 			人冠(0x04656, 40, [
 				笔("横", 25, 38, ["h", 50]),
@@ -512,12 +523,6 @@ const 方案: 配置 = {
 				type: "compound",
 				operator: "⿻",
 				references: [框(0x19104, 0, 100, 11, 29), 框(0x00201, 0, 100, 4, 100)],
-			},
-			{
-				id: 0x004ab,
-				type: "compound",
-				operator: "⿱",
-				references: [框(0x0014e), 框(0x002bb)],
 			},
 			{
 				id: 0x38500,
@@ -575,12 +580,6 @@ const 方案: 配置 = {
 				],
 			},
 			{
-				id: 0xac910,
-				type: "compound",
-				operator: "⿲",
-				references: [框(0x00721), 框(0x00176), 框(0x00721)],
-			},
-			{
 				id: 0x0465c,
 				name: "渊字边",
 				type: "compound",
@@ -608,7 +607,6 @@ const 方案: 配置 = {
 				references: [框(0x01436), 框(0x00622)],
 			},
 			三分(0xd832f, 0x00215, 0x00721, 0x00198),
-			三分(0x2871d, 0x002b5, 0x00512, 0x00142),
 			三分(0x2fb05, 0x002f4, 0x1f104, 0x05576),
 			三分(0x57c0f, 0x2a009, 0x00478, 0x2940a),
 			三分(0x3d42f, 0x00170, 0x00258, 0x003e9),
@@ -677,15 +675,14 @@ const 方案: 配置 = {
 		],
 		fusion: [
 			0x03525, 0x0536a, 0x04476, 0x0451f, 0xa4106, 0x05706, 0x0810c, 0x0341c,
-			0x2a009, 0x0422b, 0x04202, 0x19201, 0x0831f, 0x08313, 0x08329, 0x60118,
-			0x08422, 0x03522, 0x0341f, 0x1e103, 0x04208, 0x0f005, 0x08217, 0x0810e,
-			0x1b111, 0x18207, 0x3310c, 0x25116, 0x08421, 0x0341b, 0x1850c, 0x0820a,
-			0x18111, 0x1e263, 0x2d203, 0x0489b, 0x1840b, 0x1c108, 0x08114, 0x2011e,
-			0x1e125, 0x2a210, 0x5d104, 0x1c400, 0x1c405, 0x1d217, 0x0163a, 0x1870e,
-			0x08107, 0x1d100, 0x04521, 0x0142f, 0x1d203, 0x02622, 0x0262f, 0x0c221,
-			0x6a10b, 0x1e11f, 0x1d201, 0x1b117, 0x86116, 0x1d218, 0x0343a, 0x03321,
-			0x03420, 0x01391, 0x04432, 0x03410, 0x1910a, 0x03626, 0x34204, 0x0064b,
-			0x0930e, 0x1c60c, 0x0252d, 0x0121e,
+			0x2a009, 0x08313, 0x08329, 0x60118, 0x03522, 0x0341f, 0x1e103, 0x04208,
+			0x0f005, 0x08217, 0x0810e, 0x1b111, 0x3310c, 0x25116, 0x0341b, 0x1850c,
+			0x0820a, 0x1e263, 0x0489b, 0x1840b, 0x08114, 0x2a210, 0x1c400, 0x1c405,
+			0x1d217, 0x0163a, 0x08107, 0x1d100, 0x04521, 0x0142f, 0x1d203, 0x02622,
+			0x0262f, 0x0c221, 0x6a10b, 0x1d201, 0x1b117, 0x1d218, 0x0343a, 0x03321,
+			0x03420, 0x01391, 0x04432, 0x03410, 0x03626, 0x34204, 0x0064b, 0x0930e,
+			0x1c60c, 0x0252d, 0x0121e, 0x08204, 0x00483, 0x00387, 0x00486, 0x00549,
+			0x00550, 0x0056f, 0x1870e,
 		],
 		character_set: "minimal",
 		glyph_sources: ["G"],
@@ -709,10 +706,11 @@ type 根 = {
 	落键: keyof typeof 键域;
 	核心: boolean;
 	准核心?: boolean;
+	弱字根用字?: string;
 	备选: boolean;
 	空间: 安排[];
 };
-type 单元 = { type: string; strokes: number[] };
+
 type 请求 = { 字根: string } | { 部件: number };
 type 分部 = {
 	id: number;
@@ -722,7 +720,15 @@ type 分部 = {
 	余根: { 部件: number; 数量: number }[];
 };
 type 候选 = { 笔画: number[]; 字根: string[] };
-type 扩展拆法展示 = { 首根: string; 首笔: number[]; 余: number[] };
+type 正根取法 = {
+	标识: string;
+	id: number;
+	正根: string;
+	笔画: number[];
+	余拆: number[][];
+	禁用: boolean;
+};
+type 扩展拆法展示 = { 正根: string; 正根笔画: number[]; 余根: number[] };
 type 部件输入 = {
 	id: number;
 	单元: 单元[];
@@ -820,199 +826,20 @@ function 按展开笔画取部件(形: 字形): 部件 {
 			});
 }
 
-const 归并文件 = new URL("./merge.yaml", import.meta.url);
-const 额外文件 = new URL("./extra.yaml", import.meta.url);
-const 单元文件 = new URL("./units.yaml", import.meta.url);
+const 禁用取法文件 = new URL("./disabled-heads.yaml", import.meta.url);
 function 读取配置() {
 	return {
-		额外: readFileSync(额外文件, "utf8"),
 		归并: readFileSync(归并文件, "utf8"),
+		形托: readFileSync(形托文件, "utf8"),
+		禁用取法: readFileSync(禁用取法文件, "utf8"),
 		单元: readFileSync(单元文件, "utf8"),
 	};
 }
 type 配置原文 = ReturnType<typeof 读取配置>;
 
-function 读取额外字根(取字形: (id: number) => 字形 | undefined, 原文: string) {
-	const 条目 = (load(原文) ?? {}) as Record<
-		string,
-		{ 部件: string; 笔画: number[]; 禁用?: boolean }
-	>;
-	const 手动禁用 = new Set<string>();
-
-	const 字形表 = new Map<number, 基本部件数据>();
-	const 签名表 = new Map<string, number>();
-	const 可登记宿主 = new Set([
-		...共享字形.keys(),
-		...(方案.data?.glyphs ?? []).map((形) => 形.id),
-	]);
-	const 下个序号 = new Map<number, number>();
-	const 组起点 = (n: number) => 0xf0000 + (n - 2) * 额外字根组大小;
-	const 登记 = (id: number, 件: 部件, 索引: number[], 签名: string) => {
-		字形表.set(id, {
-			id,
-			type: "component",
-			operator: undefined,
-			references: undefined,
-			strokes: 索引.map((i) => 件.矢量图形[i]),
-		});
-		签名表.set(签名, id);
-	};
-	for (const [名, 条] of Object.entries(条目)) {
-		const id = Number.parseInt(名, 16);
-		if (
-			!条 ||
-			!Array.isArray(条.笔画) ||
-			!/^f[0-9a-f]{4}$/.test(名) ||
-			id >= 额外字根上界 ||
-			共享字形.has(id) ||
-			取字形(id)
-		)
-			throw Error(`extra.yaml 登记无效：${名}`);
-		const 笔数 = Math.floor((id - 组起点(2)) / 额外字根组大小) + 2;
-		const 序号 = id - 组起点(笔数);
-		下个序号.set(笔数, Math.max(下个序号.get(笔数) ?? 0, 序号 + 1));
-		if (条.禁用 !== undefined && typeof 条.禁用 !== "boolean")
-			throw Error(`extra.yaml ${名} 的禁用字段必须为布尔值`);
-		if (条.禁用) 手动禁用.add(根名(id));
-		if (条.笔画.length !== 笔数) throw Error(`extra.yaml 编号笔数不符：${名}`);
-		const 宿主 = Number.parseInt(条.部件, 16);
-		const 形 = 可登记宿主.has(宿主) ? 取字形(宿主) : undefined;
-		if (!形) throw Error(`extra.yaml 登记无效：${名}`);
-		// 已登记的字根按宿主的展开笔顺读取，宿主可继续按复合体分析。
-		const 件 = 按展开笔画取部件(形);
-		const 索引 = 条.笔画.map((p, i) => {
-			if (
-				!Number.isInteger(p) ||
-				p < 1 ||
-				p > 件.笔画数() ||
-				(i > 0 && p <= 条.笔画[i - 1])
-			)
-				throw Error(`extra.yaml ${名} 笔序无效`);
-			return p - 1;
-		});
-		const 签名 = 笔形签名(件, 索引);
-		if (签名表.has(签名)) throw Error(`extra.yaml 重复笔形：${名}`);
-		登记(id, 件, 索引, 签名);
-	}
-	const 预览分配 = (件: 部件, 索引: number[]) => {
-		const 起点 = 组起点(索引.length);
-		for (
-			let 序号 = 下个序号.get(索引.length) ?? 0;
-			序号 < 额外字根组大小;
-			序号++
-		) {
-			const id = 起点 + 序号;
-			if (id >= 额外字根上界) break;
-			if (共享字形.has(id) || 取字形(id)) continue;
-			return {
-				id,
-				行: `"${格式化字形ID(id)}": { 部件: "${格式化字形ID(件.id)}", 笔画: [${索引.map((i) => i + 1).join(", ")}] }`,
-			};
-		}
-		throw Error(`extra.yaml ${索引.length} 笔编号用尽`);
-	};
-	return { 字形表, 签名表, 手动禁用, 预览分配 };
-}
-
-const 归并原因 = ["同笔重复", "字源", "认同", "整体轮廓一致", "笔画按类一致"];
-type 归并记录 = {
-	type: string;
-	group: string[];
-	strong?: boolean;
-	fold?: boolean;
-};
-
-function 校验记录(值: unknown): asserts 值 is 归并记录 {
-	if (!值 || typeof 值 !== "object") throw Error("无效归并记录");
-	const { type, group, strong, fold } = 值 as 归并记录;
-	if (!归并原因.includes(type)) throw Error(`未知归并原因：${type}`);
-	if (
-		!Array.isArray(group) ||
-		group.length < 2 ||
-		new Set(group).size !== group.length ||
-		!group.every(
-			(id) => typeof id === "string" && /^(?:[1-5]|[0-9a-f]{5})$/.test(id),
-		)
-	)
-		throw Error("归并组须含至少两个不同的有效字根 ID");
-	if (strong !== undefined && typeof strong !== "boolean")
-		throw Error("归并标记格式无效");
-	if (fold !== undefined && typeof fold !== "boolean")
-		throw Error("折叠标记格式无效");
-	if (fold && (!strong || type === "字源"))
-		throw Error("视觉折叠（fold）仅允许用于非字源强归并组");
-}
-
-function 规范归并记录({ type, group, strong, fold }: 归并记录): 归并记录 {
-	if (!strong) return { type, group };
-	return fold
-		? { type, group, strong: true, fold: true }
-		: { type, group, strong: true };
-}
-
-function 读取归并记录(原文: string): 归并记录[] {
-	const 记录 = load(原文) ?? [];
-	if (!Array.isArray(记录)) throw Error("merge.yaml 须为归并组列表");
-	return 记录.map((项) => {
-		校验记录(项);
-		return 规范归并记录(项);
-	});
-}
-
-function 修改归并记录(
-	原表: 归并记录[],
-	id: number,
-	项: unknown,
-	笔顺: Map<string, string>,
-) {
-	if (!Number.isSafeInteger(id) || id < 0 || id > 原表.length)
-		throw Error("无效归并记录序号");
-	const 记录 = 原表.map((组) => ({ ...组, group: [...组.group] }));
-	if (项 === null) {
-		if (!记录[id]) throw Error("要删除的归并组不存在");
-		记录.splice(id, 1);
-	} else {
-		校验记录(项);
-		for (const 名 of 项.group)
-			if (!笔顺.has(名)) throw Error(`未知字根：${名}`);
-		const 签名 = (组: 归并记录) =>
-			JSON.stringify([组.type, [...组.group].sort()]);
-		const 键 = 签名(项);
-		if (记录.some((组, i) => i !== id && 签名(组) === 键))
-			throw Error(`归并组重复：${项.type} · ${项.group.join("、")}`);
-		记录[id] = 规范归并记录(项);
-	}
-
-	const 分类 = new Map(归并原因.map((原因) => [原因, [] as 归并记录[]]));
-	const 目标 = 记录[id];
-	for (const 组 of 记录) {
-		if (组.type === "笔画按类一致") {
-			const 序 = 确保存在(笔顺.get(组.group[0]), "缺少字根笔顺");
-			if (组.group.some((名) => 笔顺.get(名) !== 序))
-				throw Error(
-					`笔画按类一致要求所有成员的笔顺相同：${组.group.join("、")}`,
-				);
-		}
-		分类.get(组.type)?.push(组);
-	}
-	const 列表 = [...分类.values()]
-		.filter((类) => 类.length)
-		.sort((a, b) => a.length - b.length)
-		.flat();
-	return {
-		归并: dump(列表, { flowLevel: 1, lineWidth: -1, quotingType: '"' }),
-		序号: 项 === null ? id : 列表.indexOf(目标),
-	};
-}
-
-function 读取形似归并(
-	额外字根: ReadonlyMap<number, 基本部件数据>,
-	配置: 归并记录[],
-) {
+function 读取形似归并(配置: 归并记录[]) {
 	const 名称 = (id: string) => {
 		if (/^[1-5]$/.test(id)) return id;
-		if (id.startsWith("f") && !额外字根.has(Number.parseInt(id, 16)))
-			throw Error(`无效归并字根：${id}`);
 		return `字形-${id}`;
 	};
 	// 每条记录独立定义普通归并的范围。非字源强约束按对称同键组导出，不再区分主根与固定附形。
@@ -1031,6 +858,23 @@ function 读取形似归并(
 		else 非字源强类.push(成员);
 	}
 	return { 非字源强类, 字源强类, 记录 };
+}
+
+// 正根按冻结后的视觉主根逐字计数，不展开多音字或部件拆分。
+function 统计弱字根({ roots, chars }: 飞花输入) {
+	const 唯一用字 = new Map<string, string>();
+	for (const 字 of chars) {
+		const 正根 = 字.sources?.[0];
+		if (!正根 || !("root" in 正根)) continue;
+		唯一用字.set(正根.root, 唯一用字.has(正根.root) ? "" : 字.char);
+	}
+	const 弱字根 = new Map<string, string>();
+	for (const { id, domain } of roots) {
+		const 字 = 唯一用字.get(id);
+		if (字 && (domain === "full" || domain === "complement"))
+			弱字根.set(id, 字);
+	}
+	return 弱字根;
 }
 
 function 局部约束(部件列表: 部件输入[], 字形: 部件[]): number[][][] {
@@ -1090,14 +934,54 @@ function 局部约束(部件列表: 部件输入[], 字形: 部件[]): number[][
 		.map((类) => [...类.values()].map((组) => [...组]));
 }
 
+// 若互斥两项同时可行，则它们用到的所有根必在小集合。
+// 只要其中一件已有更靠前的可行拆分，这对冲突就在所有布局下不可达。
+function 校验局部一致性(
+	部件: 部件输入[],
+	字形: 部件[],
+	输入: 飞花输入,
+	必选: ReadonlySet<string>,
+) {
+	const 地址 = 输入.components.flatMap((件) =>
+		件.splits.map((分, i) => ({ 件, 分, i })),
+	);
+	for (const 类 of 局部约束(部件, 字形)) {
+		for (const [j, 组] of 类.entries())
+			for (const 另一组 of 类.slice(j + 1)) {
+				for (const a of 组)
+					for (const b of 另一组) {
+						const 甲 = 地址[a],
+							乙 = 地址[b];
+						if (甲.件 === 乙.件) continue;
+						const 可用 = (r: string) =>
+							必选.has(r) || 甲.分.includes(r) || 乙.分.includes(r);
+						if (
+							[甲, 乙].some(({ 件, i }) =>
+								件.splits.slice(0, i).some((分) => 分.every(可用)),
+							)
+						)
+							continue;
+						throw Error(
+							`基本拆分可能冲突：${甲.件.id} #${甲.i} 与 ${乙.件.id} #${乙.i}`,
+						);
+					}
+			}
+	}
+}
+
+function 扩展正根标识(分: 求解扩展拆分) {
+	return "root" in 分 ? `r:${分.root}` : `i:${分.initial}`;
+}
+
 function 扩展约束(部件列表: 求解部件[]) {
 	const 组表 = new Map<string, string[]>();
 	for (const 件 of 部件列表) {
-		const 首根 = 唯一扩展首根(件);
-		if (首根 === undefined) continue;
-		const 组 = 组表.get(首根) ?? [];
+		const 正根集 = new Set(件.extended_splits?.map(扩展正根标识));
+		const 正根 = 正根集.size === 1 ? [...正根集][0] : undefined;
+		if (正根 === undefined) continue;
+		const 组 = 组表.get(正根) ?? [];
 		组.push(件.id);
-		组表.set(首根, 组);
+		组表.set(正根, 组);
 	}
 	return [...组表.values()].filter((组) => 组.length > 1);
 }
@@ -1133,17 +1017,33 @@ function 笔顺块连通(件: 部件, 笔画: number[], 原笔位?: number[]) {
 	return 可达.size === 块.length;
 }
 
+// 仅放行列出的完整笔位组合，按宿主原笔顺从 1 起算，仍须保全单元。
+const 跳笔例外 = new Map<number, number[][]>([
+	[0x0051f, [[1, 2, 4, 5, 6]]], // 戌取戊
+	[0x00524, [[1, 2, 4, 5, 6]]], // 戍取戊
+	[0x00526, [[1, 2, 4, 5, 6]]], // 成取戊
+	[
+		0x00573,
+		[
+			[1, 3, 5],
+			[2, 4, 6],
+		],
+	], // 州取三点、川
+	[0x00727, [[4, 7, 8]]], // 肃
+]);
+
 function 穷举候选(
 	件: 部件,
 	单元列表: 单元[],
 	公理: 拆分公理 | "仅保全单元",
 	已取: number[] = [],
 ) {
-	// 已取的首根由完整单元和独立笔画组成。余下单元按压紧后的笔序检查间隙。
+	// 已取的正根由完整单元和独立笔画组成。余下单元按压紧后的笔序检查间隙。
 	const 原笔位 = 件.笔画列表.map((_, i) => i).filter((p) => !已取.includes(p));
 	const 原子 = 单元列表
 		.filter((组) => !已取.includes(组.strokes[0] - 1))
 		.map((组) => 组.strokes.map((p) => 原笔位.indexOf(p - 1)));
+	const 例外 = 跳笔例外.get(件.id);
 	const 单元间隙 = 原子
 		.map((组) => [...组].sort((a, b) => a - b))
 		.flatMap((组) =>
@@ -1175,7 +1075,16 @@ function 穷举候选(
 		}
 		if (!已选.length) return;
 		const 笔序 = [...已选].sort((a, b) => a - b);
-		if (公理 !== "仅保全单元" && !合法(笔序)) return;
+		if (
+			公理 !== "仅保全单元" &&
+			!合法(笔序) &&
+			!例外?.some(
+				(组) =>
+					组.length === 笔序.length &&
+					笔序.every((p, i) => 原笔位[p] + 1 === 组[i]),
+			)
+		)
+			return;
 		const 笔画 = 笔序.map((p) => 原笔位[p]);
 		列表.push({
 			笔画,
@@ -1245,88 +1154,25 @@ function 比较拆分优先级(
 	return 0;
 }
 
-// 单元互不重叠，含首笔的封闭框至多一个。二根拆分的次根必定覆盖全部余笔。
-function 取框内拆分(形: 部件, 件: 部件输入) {
-	const 框 = 件.单元.find(
-		(组) => 组.type === "封闭框" && 组.strokes.includes(1),
-	);
-	if (!框) return;
-	const 序 = 件.拆分.findIndex((分) => {
-		if (分.length !== 2) return false;
-		const 首 = 件.候选[分[0]].笔画;
-		return (
-			首.length === 框.strokes.length &&
-			首.every((笔) => 框.strokes.includes(笔))
-		);
-	});
-	if (序 < 0) return;
-	// 只标记原本会被较大首根压过的拆法。
-	if (
-		!件.拆分.some(
-			(分) => 分.length === 2 && 件.候选[分[0]].笔画.length > 框.strokes.length,
-		)
-	)
-		return;
-
-	// 对封闭框各线段作水平射线判定，允许余笔接在框边上。
-	const 边 = 框.strokes.flatMap((笔) =>
-		形.笔画列表[笔 - 1].curveList.map((段) => 段.获取起点和终点()),
-	);
-	const 在框内 = ([x, y]: number[]) => {
-		let 内 = false;
-		for (const [[x1, y1], [x2, y2]] of 边) {
-			if ((y - y1) * (y - y2) > 0) continue;
-			if (y1 === y2) {
-				if ((x - x1) * (x - x2) <= 0) return true;
-				continue;
-			}
-			const 交点 = x1 + ((y - y1) * (x2 - x1)) / (y2 - y1);
-			if (交点 === x) return true;
-			if (交点 > x && y < Math.max(y1, y2)) 内 = !内;
-		}
-		return 内;
-	};
-	for (const 笔 of 件.候选[件.拆分[序][1]].笔画) {
-		if (
-			框.strokes.some(
-				(边笔) => 形.拓扑.新关系矩阵[笔 - 1][边笔 - 1]?.type === "交",
-			)
-		)
-			return;
-		for (const 段 of 形.笔画列表[笔 - 1].curveList)
-			if (!段.获取起点和终点().every(在框内) || !在框内(段.求值(0.5))) return;
-	}
-	return 序;
-}
-
 // 每个笔位组在认同后只有一个根。尚未分配编号的根用完整笔形签名比较。
 function 剪枝基本拆分(
-	形: 部件,
 	件: 部件输入,
 	必在小集合: ReadonlySet<string>,
 	规则: 同根数规则,
 ) {
 	const { 候选, 拆分 } = 件;
 	const 比较 = (a: number[], b: number[]) => 比较拆分优先级(a, b, 候选, 规则);
-	if (规则 !== "random") 拆分.sort(比较);
-	const 框 = 规则 === "random" ? undefined : 取框内拆分(形, 件);
+	拆分.sort(比较);
 	const 保留: number[][] = [];
 	const 依赖: string[][] = [];
 	let 根数上限 = Infinity;
-	for (const [i, 分] of 拆分.entries()) {
+	for (const 分 of 拆分) {
 		if (分.length > 根数上限) break;
 		const 需启用 = new Set(
 			分.map((j) => 候选[j].字根[0]).filter((名) => !必在小集合.has(名)),
 		);
-		// 只有严格更优且在当前拆分可用时必定可用的拆分，才能排除当前项。
-		// 框内两根拆分可与更高优先级的两根拆分并列。
-		if (
-			i !== 框 &&
-			保留.some(
-				(前, j) => 比较(前, 分) < 0 && 依赖[j].every((名) => 需启用.has(名)),
-			)
-		)
-			continue;
+		// 首个可行项即唯一基本拆分。以前项必然可行为条件剪枝。
+		if (依赖.some((前) => 前.every((名) => 需启用.has(名)))) continue;
 		if (!需启用.size) 根数上限 = 分.length;
 		保留.push(分);
 		依赖.push([...需启用]);
@@ -1338,9 +1184,9 @@ function 分部取根(
 	形: Exclude<字形, 部件>,
 	查根: (g: 字形) => string | undefined,
 	优先: Set<number>,
-): { 分部: 分部; 正部位: number } {
+): 冻结分部 {
 	const 部分 = 形.部分列表;
-	const 指定 = 定字正根.get(形.id);
+	const 指定 = 专用正根.get(形.id) ?? 定字正根.get(形.id);
 	let 位置: number;
 	if (指定 !== undefined) {
 		位置 = 部分.findIndex((子) => 子.id === 指定);
@@ -1357,9 +1203,11 @@ function 分部取根(
 	}
 	const 正部 = 部分[位置];
 	let 正形 = 正部;
+	let 正根深度 = 0;
 	let 正根 = 指定 === undefined ? 查根(正形) : 根名(指定);
 	while (正根 === undefined && !是部件(正形)) {
 		正形 = 正形.部分列表[0];
+		正根深度++;
 		正根 = 查根(正形);
 	}
 	const 余部 = 部分.filter((_, i) => i !== 位置);
@@ -1377,6 +1225,7 @@ function 分部取根(
 				).map((g) => ({ 部件: 首部件(g), 数量: 1 }));
 	return {
 		正部位: 位置,
+		正根深度,
 		分部: {
 			id: 形.id,
 			正部: 正部.id,
@@ -1436,7 +1285,33 @@ function 固定键域字根(输入: 飞花输入, 域: "small" | "complement") {
 	return 必有;
 }
 
-type 冻结分部 = { 正部位: number; 分部: 分部 };
+// 若每个同键分量都有公共声母，则给各成员安排该锚点即可达到非负成本的下界。
+function 补集合必选成本摘要(输入: 飞花输入) {
+	const 剩余 = 固定键域字根(输入, "complement");
+	const 根表 = new Map(
+		输入.roots.filter((r) => 剩余.has(r.id)).map((r) => [r.id, r]),
+	);
+	const 约束 = [...输入.same_key_groups, ...输入.same_zone_groups];
+	for (const id of 剩余) {
+		const 分量 = new Set([id]);
+		剩余.delete(id);
+		for (const r of 分量)
+			for (const 组 of 约束) {
+				if (组.includes(r)) for (const v of 组) if (剩余.delete(v)) 分量.add(v);
+			}
+		if (
+			!根表
+				.get(id)
+				?.anchors?.some((声) =>
+					[...分量].every((r) => 根表.get(r)?.anchors?.includes(声)),
+				)
+		)
+			return "补集合必选根未能验证零成本";
+	}
+	return `补集合必选最低记忆成本 0（${根表.size} 个视觉根）`;
+}
+
+type 冻结分部 = { 正部位: number; 正根深度: number; 分部: 分部 };
 
 function 初始基本拆分(
 	输入: 飞花输入,
@@ -1507,12 +1382,13 @@ function 生成初始拆分表(
 		.sort((甲, 乙) => 乙.频数 - 甲.频数);
 }
 
-function 统计跳取影响(
+function 汇总复合体(
 	输入: 飞花输入,
 	字列表: readonly 字输入[],
 	必在小集合: ReadonlySet<string>,
 	初始拆分: ReturnType<typeof 初始基本拆分>,
 	复合体: readonly 字形[],
+	取显示笔序: (形: 字形) => number[],
 	冻结: ReadonlyMap<number, 冻结分部>,
 	整件标识: (形: 字形) => string,
 	折叠映射: ReadonlyMap<string, string>,
@@ -1543,39 +1419,56 @@ function 统计跳取影响(
 	const 正根字数 = new Map<string, number>();
 	const 首部正根字数 = new Map<string, number>();
 	const 基线字数 = { 跳取其他: 0, 跳取左右: 0 };
+	const 核查列表 = [];
+	const 取基本根 = (节点: 节点, 数量: number) => {
+		const id = 格式化字形ID(节点.形.id);
+		return 确保存在(初始拆分.get(id), `缺少部件 ${id} 的基线拆分`)
+			.slice(0, 数量)
+			.map(({ 笔画 }) => ({
+				笔画: 笔画.map((笔) => 节点.笔画[笔 - 1]).filter((笔) => 笔 >= 0),
+			}));
+	};
 	for (const 形 of 复合体) {
+		// 中间复合体仍用于分部预览，仅为成字字形生成核查记录。
+		const 对应 = 取显示笔序(形);
 		const 字 = 字表.get(形.id);
 		if (!字) continue;
-		const { 分部, 正部位 } = 确保存在(冻结.get(形.id), "缺少冻结分部");
+		const { 分部, 正部位, 正根深度 } = 确保存在(
+			冻结.get(形.id),
+			"缺少冻结分部",
+		);
 		const 树 = 定位笔画(形);
+		const 正部 = 树.子项[正部位];
+		let 来源 = 正部;
+		for (let i = 0; i < 正根深度; i++) 来源 = 来源.子项[0];
+		const 正根笔画 =
+			"字根" in 分部.正根 ? 来源.笔画 : 取基本根(来源, 1)[0].笔画;
+		const 余部 = 树.子项.filter((_, i) => i !== 正部位);
+		const 余形 = 余部.length === 1 ? 余部[0].形 : 形;
+		const 结构 = 是部件(余形) ? undefined : 余形.结构描述字符;
+		const 已取 = 余根来源(余部).map((节点, i) => {
+			const 请求 = 分部.余根[i];
+			if (节点.形.id !== 请求.部件) throw Error("冻结余根来源不一致");
+			return 取基本根(节点, 请求.数量);
+		});
+		const 类型 = 判定余部拆分(余部, 已取.flat(), 结构);
+		核查列表.push({
+			...分部,
+			正部笔画: 正部.笔画.filter((笔) => 笔 >= 0).map((笔) => 对应[笔] + 1),
+			正根位置: 判定正根位置(树, 正部位, 正根笔画),
+			余部拆分: 类型,
+		});
+
 		if ("字根" in 分部.正根) {
 			const 名 = 分部.正根.字根;
 			正根字数.set(名, (正根字数.get(名) ?? 0) + 字.length);
 		} else {
-			const 件 = 首部件(树.子项[正部位]);
-			if (件.形.id !== 分部.正根.部件) throw Error("冻结正根来源不一致");
-			const 名 = 整件标识(件.形);
+			if (来源.形.id !== 分部.正根.部件) throw Error("冻结正根来源不一致");
+			const 名 = 整件标识(来源.形);
 			首部正根字数.set(名, (首部正根字数.get(名) ?? 0) + 字.length);
 		}
-
-		const 余部 = 树.子项.filter((_, i) => i !== 正部位);
-		const 余形 = 余部.length === 1 ? 余部[0].形 : 形;
-		if (是部件(余形)) continue;
-		const 结构 = 余形.结构描述字符;
-		const 第一部 = 余部.length === 1 ? 余部[0].子项[0] : 余部[0];
-		const 来源 = 余根来源(余部);
-		const 已取 = 来源.map((节点, i) => {
-			const 请求 = 分部.余根[i];
-			if (节点.形.id !== 请求.部件) throw Error("冻结余根来源不一致");
-			const id = 格式化字形ID(节点.形.id);
-			return 确保存在(初始拆分.get(id), `缺少部件 ${id} 的基线拆分`)
-				.slice(0, 请求.数量)
-				.map(({ 笔画 }) => ({
-					笔画: 笔画.map((笔) => 节点.笔画[笔 - 1]).filter((笔) => 笔 >= 0),
-				}));
-		});
-		const 类型 = 判定余部拆分(余部, 已取.flat(), 结构);
 		if (类型 !== "跳取其他" && 类型 !== "跳取左右") continue;
+		const 第一部 = 余部.length === 1 ? 余部[0].子项[0] : 余部[0];
 		基线字数[类型] += 字.length;
 		const 整件 = { 笔画: 第一部.笔画.filter((笔) => 笔 >= 0) };
 		const 结果 = 判定余部拆分(余部, [整件, ...已取.slice(1).flat()], 结构);
@@ -1620,49 +1513,11 @@ function 统计跳取影响(
 			})
 			.sort((甲, 乙) => 乙.减少 - 甲.减少 || 甲.id - 乙.id);
 	return {
+		核查列表,
 		基线字数,
 		必在小集合: 必在小集合.size,
 		列表: { 跳取其他: 排序(分组.跳取其他), 跳取左右: 排序(分组.跳取左右) },
 	};
-}
-
-export async function 下载字频() {
-	const 响应 = await fetch(字频地址, {
-		headers: { Referer: 字频来源 },
-		signal: AbortSignal.timeout(20000),
-	});
-	if (!响应.ok) throw Error(`下载北语字频表失败：HTTP ${响应.status}`);
-	const [标题, ...行] = await readSheet(
-		await 响应.arrayBuffer(),
-		"25亿字文学语料汉字频率表",
-	);
-	// 末行仅有 token 列的合计值，不能当作单字。
-	const 合计 = 行.pop();
-	if (
-		标题?.[1] !== "character" ||
-		标题[2] !== "token" ||
-		!行.length ||
-		合计?.[1] !== null
-	)
-		throw Error("北语字频表缺少 character、token 列或合计行");
-	const 字频 = new Map<string, number>();
-	let 总频数 = 0;
-	for (const [, 字, 频数] of 行) {
-		if (
-			typeof 字 !== "string" ||
-			[...字].length !== 1 ||
-			typeof 频数 !== "number" ||
-			!Number.isSafeInteger(频数) ||
-			频数 < 0 ||
-			字频.has(字)
-		)
-			throw Error(`北语字频表条目无效：${字} ${频数}`);
-		字频.set(字, 频数);
-		总频数 += 频数;
-	}
-	if (总频数 !== 合计[2] || 总频数 <= 0)
-		throw Error("北语字频表合计与逐字频数之和不符");
-	return 字频;
 }
 
 export function 创建融合(配置: 配置) {
@@ -1682,9 +1537,9 @@ export function 创建融合(配置: 配置) {
 	return { 融合集合, 融合 };
 }
 
-// 缓存仅在同一份共享字库和方案下复用，不放入可编辑的额外字形或归并决策。
-function 创建缓存() {
-	const 字库 = 创建字库(方案);
+// 缓存仅在同一份共享字库和方案下复用，不缓存可编辑的归并决策。
+function 创建缓存(数据 = 共享数据) {
+	const 字库 = 构建字库(方案, 共享字符, 数据);
 	const { 融合集合, 融合 } = 创建融合(方案);
 	const 取共享 = (id: number) => {
 		const g = 字库.获取字形(id);
@@ -1765,7 +1620,177 @@ function 创建缓存() {
 		签名: new Map<number, string>(),
 		候选: new Map<string, ReturnType<typeof 穷举候选>>(),
 		路径: new Map<number, { 笔画: 矢量图形数据; 路径: string[] }>(),
-		配置页: undefined as string | undefined,
+		显示字库: undefined as 字形库 | undefined,
+		配置数据: undefined as 配置数据 | undefined,
+	};
+}
+
+const 小集合键掩码 = (1 << 小集合.length) - 1;
+interface 记忆树 {
+	键: number;
+	成本: number;
+	成员: number[];
+}
+
+// 核查页另需在未指定键位时求必选根的最低成本。强归并成员同时同键，
+// 可以合为一个连通单元。枚举包含首个未安排根的连通子集及其最佳公共键。
+function 必选根最优布局(输入: 飞花输入, 根列: number[], 限定键: number[]) {
+	const 编号 = Object.fromEntries(输入.roots.map((r, i) => [r.id, i]));
+	const 邻居: number[][] = 输入.roots.map(() => []);
+	for (const [a, b] of 输入.memory_edges) {
+		邻居[编号[a]].push(编号[b]);
+		邻居[编号[b]].push(编号[a]);
+	}
+	const 必选 = new Set(根列);
+	const 强组 = 根列.map(() => new Set<number>());
+	const 强 = new Map(根列.map((r, i) => [r, 强组[i]]));
+	for (const 名单 of [...输入.same_key_groups, ...输入.same_zone_groups]) {
+		const 组 = 名单.map((id) => 编号[id]);
+		for (const a of 组) for (const b of 组) if (必选.has(b)) 强.get(a)?.add(b);
+	}
+	const 森林: 记忆树[] = [];
+	for (const 起点 of 必选) {
+		const 块 = [起点];
+		必选.delete(起点);
+		for (const r of 块) for (const v of 邻居[r]) if (必选.delete(v)) 块.push(v);
+		const 位 = new Map(块.map((r, i) => [r, 1n << BigInt(i)]));
+		const 掩码 = (根: Iterable<number>) =>
+			Array.from(根).reduce((m, r) => m | (位.get(r) ?? 0n), 0n);
+		const 单元 = new Map(
+			块.map((r) => {
+				const 同组 = new Set([r]);
+				for (const a of 同组) for (const b of 强.get(a) ?? []) 同组.add(b);
+				return [确保存在(位.get(r), "缺少根位"), 掩码(同组)] as const;
+			}),
+		);
+		const 缓存 = new Map<bigint, { 成本: number; 树: 记忆树[] }>();
+		function 求解(集: bigint): { 成本: number; 树: 记忆树[] } {
+			if (!集) return { 成本: 0, 树: [] };
+			const 已知 = 缓存.get(集);
+			if (已知) return 已知;
+			let 最佳 = { 成本: Infinity, 树: [] as 记忆树[] };
+			const 队列 = new Set([确保存在(单元.get(集 & -集), "缺少首根")]);
+			for (const 点 of 队列) {
+				const 成员 = 块.filter((r) => 点 & 确保存在(位.get(r), "缺少根位"));
+				const 域 = 成员.reduce((m, r) => m & 限定键[r], 小集合键掩码);
+				if (!域) continue;
+				let 键 = 0,
+					最低 = Infinity;
+				for (let m = 域; m; m &= m - 1) {
+					const k = m & -m;
+					for (const r of 成员) {
+						const 值 = 独立线索(输入.roots[r], 小集合[Math.log2(k)]).成本;
+						if (值 < 最低) {
+							最低 = 值;
+							键 = k;
+						}
+					}
+				}
+				const 成本 = 最低 + (成员.length - 1) * 关联成本;
+				const 余 = 求解(集 ^ 点);
+				if (成本 + 余.成本 < 最佳.成本)
+					最佳 = { 成本: 成本 + 余.成本, 树: [{ 键, 成员, 成本 }, ...余.树] };
+				for (
+					let m = 掩码(成员.flatMap((r) => 邻居[r])) & 集 & ~点;
+					m;
+					m &= m - 1n
+				)
+					队列.add(点 | 确保存在(单元.get(m & -m), "缺少相邻根"));
+			}
+			缓存.set(集, 最佳);
+			return 最佳;
+		}
+		const 解 = 求解(掩码(块));
+		if (!Number.isFinite(解.成本)) return [];
+		森林.push(...解.树);
+	}
+	return 森林;
+}
+
+interface 小集合必选分组 {
+	键: string;
+	有韵母: boolean;
+	成本: number;
+	固定单笔: boolean;
+	有形托: boolean;
+	视觉点: string[];
+}
+
+interface 小集合必选成本分析 {
+	总成本: number;
+	上限: number;
+	小集合根数: number;
+	总必选根数: number;
+	根数上限: number;
+	视觉根数: number;
+	分组: 小集合必选分组[];
+}
+
+/** 仅安排必在小集合的根，枚举同笔三键的排列。 */
+function 分析小集合必选记忆成本(输入: 飞花输入): 小集合必选成本分析 {
+	const 布局根 = 输入.roots;
+	const 视觉根: number[] = [];
+	let 小集合根数 = 0;
+	let 总必选根数 = 0;
+	for (let r = 0; r < 布局根.length; r++) {
+		const 项 = 布局根[r];
+		if (项.optional) continue;
+		const 根权 = 项.weight ?? 1;
+		总必选根数 += 根权;
+		if (项.domain !== "small" && 项.domain !== "same_stroke") continue;
+		小集合根数 += 根权;
+		视觉根.push(r);
+	}
+	const 名 = (r: number) => {
+		const { id } = 布局根[r];
+		return id.length === 1 ? id : `字形-${id}`;
+	};
+	const 限定键 = 布局根.map((r) =>
+		r.fixed_key
+			? 1 << 小集合.indexOf(r.fixed_key)
+			: r.domain === "same_stroke"
+				? 0xe0
+				: 小集合键掩码,
+	);
+	let 森林: 记忆树[] = [];
+	let 最低 = Infinity;
+	for (const 排列 of 输入.same_stroke_roots
+		? ["v;/", "v/;", ";v/", ";/v", "/v;", "/;v"]
+		: [""]) {
+		输入.same_stroke_roots?.forEach((r, i) => {
+			限定键[布局根.findIndex((根) => 根.id === r)] =
+				1 << 小集合.indexOf(排列[i]);
+		});
+		const 候选 = 必选根最优布局(输入, 视觉根, 限定键);
+		if (!候选.length && 视觉根.length) continue;
+		const 成本 = 候选.reduce((和, 树) => 和 + 树.成本, 0);
+		if (成本 < 最低) {
+			最低 = 成本;
+			森林 = 候选;
+		}
+	}
+	if (!Number.isFinite(最低)) throw Error("小集合必选根没有可行键位");
+
+	const 分组 = 森林.map(({ 键, 成本, 成员 }) => ({
+		键: 小集合[Math.log2(键)],
+		有韵母: 成员.some((r) =>
+			布局根[r].final_keys?.includes(小集合[Math.log2(键)]),
+		),
+		成本,
+		固定单笔: 成员.length === 1 && 布局根[成员[0]].fixed_key !== undefined,
+		有形托: 成员.some((r) =>
+			布局根[r].shape_keys?.includes(小集合[Math.log2(键)]),
+		),
+		视觉点: 成员.map(名),
+	}));
+	return {
+		总成本: 分组.reduce((和, 组) => 和 + 组.成本, 0),
+		上限: SMALL_MEMORY_COST_LIMIT,
+		小集合根数,
+		总必选根数,
+		根数上限: TOTAL_ROOT_LIMIT,
+		视觉根数: 视觉根.length,
+		分组,
 	};
 }
 
@@ -1801,25 +1826,18 @@ export function 准备飞花(
 		通用字音,
 		GF读音,
 	} = 缓存;
-	const 分析缓存 = new Map<number, 字形>();
-	const 额外 = 读取额外字根(取共享, 更新.额外);
-	const 自定义 = 额外.字形表;
 	const 归并组 = 读取归并记录(更新.归并);
-	const { 非字源强类, 字源强类, 记录 } = 读取形似归并(自定义, 归并组);
+	const 形托表 = 读取形托记录(更新.形托);
+	const { 非字源强类, 字源强类, 记录 } = 读取形似归并(归并组);
 	const 取字形 = (id: number): 字形 => {
-		const 笔形 = 自定义.get(id);
-		if (!笔形) return 确保存在(取共享(id), `缺少字形：${根名(id)}`);
-		const g = 分析缓存.get(id) ?? new 部件(笔形);
-		分析缓存.set(id, g);
-		return g;
+		return 确保存在(取共享(id), `缺少字形：${根名(id)}`);
 	};
 
 	确保存在(方案.form, "缺少 form");
 	const 分类器 = 合并分类器(方案.analysis?.classifier);
 	const 基础笔画 = new Set(["1", "2", "3", "4", "5"]);
-	const 全形签名 = new Map([...额外.签名表].map(([k, id]) => [id, k]));
 	const 签名 = (形: 字形): string => {
-		const 表 = 自定义.has(形.id) ? 全形签名 : 缓存.签名;
+		const 表 = 缓存.签名;
 		let v = 表.get(形.id);
 		if (v === undefined) {
 			const 件 = 按展开笔画取部件(形);
@@ -1878,8 +1896,6 @@ export function 准备飞花(
 	const 小集合必要字根 = 闭包([...核心, ...准核心字根集]);
 	const 通用必要字根 = 闭包([...完整正根, ...小集合必要字根]);
 	const 必要字根 = 闭包([...通用必要字根, ...指定正根]);
-	for (const 名 of 额外.手动禁用)
-		if (必要字根.has(名)) throw Error(`必要字根不能禁用：${名}`);
 	const 查根 = (形: 字形, 启用: ReadonlySet<string>) => {
 		if (是部件(形) && 形.笔画数() === 1)
 			return String(分类器[形.笔画列表[0].feature]);
@@ -1927,20 +1943,18 @@ export function 准备飞花(
 		组.push(形);
 		复合体索引.set(键, 组);
 	}
+	// 同一 minimal 成字可能另有同形 ID ，按整件签名过滤。
+	// 只限制可选根，扩展拆分的成字读音正根仍单独枚举。
+	const 成字部件签名 = new Set(
+		[...部件集合.values()].filter((件) => 编码字形.has(件.id)).map(签名),
+	);
 	const 保留候选 = (项: { 笔画: number[]; 签名: string; 笔名: string }) =>
 		项.笔画.length === 1 ||
 		必要字根.has(认同.get(项.签名) ?? "") ||
-		!复合体索引.get(项.笔名)?.some((形) => 签名(形) === 项.签名);
+		(!成字部件签名.has(项.签名) &&
+			!复合体索引.get(项.笔名)?.some((形) => 签名(形) === 项.签名));
 	const 部件列表 = [...部件集合.values()].sort((a, b) => a.id - b.id);
-	const 单元记录 = new Map(
-		(
-			load(更新.单元) as {
-				id: string;
-				units: 单元[];
-			}[]
-		).map((x) => [Number.parseInt(x.id, 16), x.units]),
-	);
-
+	const 单元记录 = 读取单元记录(更新.单元);
 	const 取候选 = (...参数: Parameters<typeof 穷举候选>) => {
 		const [件, 单元, 公理, 已取] = 参数;
 		const 键 = JSON.stringify([件.id, 单元, 公理, 已取]);
@@ -2001,8 +2015,8 @@ export function 准备飞花(
 		const 形 = 取字形(字形);
 		return 是部件(形) && !必要字根.has(根名(字形)) && !查根(形, 必要字根);
 	});
-	const 首根签名 = new Set(扩展根认同.keys());
-	for (const { 字形 } of 读音部件) 首根签名.add(签名(取字形(字形)));
+	const 正根签名 = new Set(扩展根认同.keys());
+	for (const { 字形 } of 读音部件) 正根签名.add(签名(取字形(字形)));
 	const 基本根名 = (件: 部件, 笔画: number[], 签名: string) =>
 		笔画.length === 1
 			? String(分类器[件.笔画列表[笔画[0]].feature])
@@ -2012,8 +2026,10 @@ export function 准备飞花(
 	const 必在小集合 = new Set(基础笔画);
 	for (const [名, 域] of 键域表) if (域 === "小集合") 必在小集合.add(名);
 	const 所需签名 = new Set<string>();
+	// 可选根在剪枝后才分配 ID，先用笔形签名屏蔽这两个宿主的基本拆法。
+	const 屏蔽签名 = new Set([0x0036a, 0x00376].map((id) => 签名(取字形(id))));
 	const 所有候选 = 部件列表.map((件) => {
-		const 单元 = 确保存在(单元记录.get(件.id), `缺少单元：${根名(件.id)}`);
+		const 单元 = 单元记录.get(件.id) ?? [];
 		const 整根 = 查根(件, 必在小集合);
 		// 准核心整件也须通过核心覆盖检查。单元本身都是合法核心根时，余笔用单笔即可。
 		const 免枚举 =
@@ -2039,6 +2055,11 @@ export function 准备飞花(
 			候选: 字根候选,
 			拆分: 免枚举 ? [[0]] : 合法拆分(件.笔画数(), 字根候选),
 		};
+		if (件.id === 0x00464 || 件.id === 0x00547) {
+			原件.拆分 = 原件.拆分.filter(
+				(分) => !分.some((i) => 屏蔽签名.has(候选[i].签名)),
+			);
+		}
 		if (
 			!免枚举 &&
 			!原件.拆分.some((分) => 分.every((i) => 核心.has(字根候选[i].字根[0])))
@@ -2046,16 +2067,28 @@ export function 准备飞花(
 			throw Error(`核心基本字根无法覆盖部件：${根名(件.id)}`);
 		const 拆分 = 免枚举
 			? 原件.拆分
-			: 剪枝基本拆分(件, 原件, 必在小集合, 同根数规则);
+			: 剪枝基本拆分(原件, 必在小集合, 同根数规则);
 		for (const 分 of 拆分) for (const i of 分) 所需签名.add(候选[i].签名);
 
-		// 扩展余笔不比较根数，必须在分配额外编号前保留它们引用的认同类。
+		// 扩展余笔不比较根数，必须在筛选字根前保留它们引用的认同类。
 		const 扩展取法 = [];
 		if (!整根 && 编码字形.has(件.id)) {
+			const 必要根笔位 = 候选
+				.filter(({ 签名 }) => 必在小集合.has(认同.get(签名) ?? ""))
+				.map(({ 笔画 }) => 笔画);
 			for (const 首 of 取候选(件, 单元, "仅保全单元")) {
 				if (首.笔画.length === 件.笔画数()) continue;
 				if (首.笔画[0] !== 0 && 首.笔画.at(-1) !== 件.笔画数() - 1) continue;
-				if (!首根签名.has(首.签名)) continue;
+				if (!正根签名.has(首.签名)) continue;
+				// 如「共」已有「廿」，不再取其中的「艹」为正根。
+				if (
+					必要根笔位.some(
+						(笔位) =>
+							笔位.length > 首.笔画.length &&
+							首.笔画.every((p) => 笔位.includes(p)),
+					)
+				)
+					continue;
 				const 余笔位 = 取候选(件, 单元, "unit", 首.笔画).filter(保留候选);
 				for (const 项 of 余笔位) 所需签名.add(项.签名);
 				扩展取法.push({ 首, 余笔位 });
@@ -2106,8 +2139,7 @@ export function 准备飞花(
 	>();
 	for (const [k, 类] of 认同类) {
 		if (认同.has(k)) continue;
-		const id =
-			额外.签名表.get(k) ?? (类.已有.length ? Math.min(...类.已有) : undefined);
+		const id = 类.已有.length ? Math.min(...类.已有) : undefined;
 		if (id !== undefined) {
 			认同.set(k, 根名(id));
 			continue;
@@ -2124,7 +2156,7 @@ export function 准备飞花(
 	const 备选 = new Set<string>();
 	for (const k of 认同类.keys()) {
 		const 名 = 认同.get(k);
-		if (!名 || 必要字根.has(名) || 额外.手动禁用.has(名)) continue;
+		if (!名 || 必要字根.has(名)) continue;
 		备选.add(名);
 	}
 
@@ -2136,7 +2168,7 @@ export function 准备飞花(
 	const 可声母归并 = new Set(
 		[...必要字根].filter((名) => 键域表.get(名) !== "小集合"),
 	);
-	const 取自身锚点 = (名: string) => {
+	const 取自身读音 = (名: string) => {
 		const id = Number.parseInt(名.slice(3), 16);
 		let 读音 = 通用字音.get(名);
 		const gf = GF0014映射.get(id);
@@ -2147,12 +2179,19 @@ export function 准备飞花(
 					.flatMap((c) => c.trim().split(/\s+/))
 					.filter(Boolean),
 			);
-		const 锚点 = new Set<string>();
-		for (const 音 of 读音 ?? []) 锚点.add(`声-${取声母(音)}`);
 		const 补音 = 补充读音.get(id);
-		if (补音) 锚点.add(`声-${取声母(补音)}`);
-		return 锚点;
+		return 补音 ? [...(读音 ?? []), 补音] : [...(读音 ?? [])];
 	};
+	// 先还原 iou、uei、uen 和 ü（v），再略去元音前的介母。in、ün 等保留首元音。
+	const 取主元音 = (音: string) => {
+		const 韵 = 应用拼写运算(
+			拼写运算查找表.韵母,
+			音.replaceAll("ü", "v").replaceAll("u:", "v"),
+		);
+		return 韵.replace(/^[iuv](?=[aoeêiuv])/u, "").at(0);
+	};
+	const 取自身锚点 = (名: string) =>
+		new Set(取自身读音(名).map((音) => `声-${取声母(音)}`));
 	const 声母归并 = new Map<string, { element: string }[]>();
 	const 登记锚点 = (名: string, 锚点: Iterable<string>) => {
 		if (!可声母归并.has(名)) return;
@@ -2166,7 +2205,7 @@ export function 准备飞花(
 		const 锚点 = 取自身锚点(名);
 		if (锚点.size) 登记锚点(名, 锚点);
 	}
-	// 强归并组（含非字源与字源）内对称共享全部成员的声母锚点。
+	// 强组提供候选锚点。折叠确定后，成字根只保留自身声母。
 	for (const 组 of [...非字源强类, ...字源强类]) {
 		const 组锚点 = new Set<string>();
 		for (const 名 of 组) {
@@ -2209,19 +2248,12 @@ export function 准备飞花(
 		].sort();
 	// 提前按字频降序（同频保原序）冻结，保证 chars 与展示字列表顺序一致。
 	字列表.sort((甲, 乙) => (字频.get(乙.字) ?? 0) - (字频.get(甲.字) ?? 0));
-	// 必要根不能走读音路径。可选根的启停由求解器决定，冻结时记录同形主根。
+	// 必要根不能走读音路径，成字部件也不会进入可选根集合。
 	const 根号 = (名: string) => 名.replace(/^字形-/, "");
-	type 成字首根项 = {
-		id: string;
-		initial: string;
-		requires_disabled?: string;
-	};
-	const 成字首根: 成字首根项[] = [];
+	const 成字正根表 = new Map<string, { id: string; initial: string }>();
 	const 成字拼音 = new Map<string, string>();
 	for (const { 字, 字形 } of 读音部件) {
 		const 形 = 取字形(字形);
-		const 布局根 =
-			查根(形, 启用空间) ?? (启用空间.has(根名(字形)) ? 根名(字形) : undefined);
 		const 频数 = 确保存在(读音频数.get(字), `成字部件缺少读音：${字}`);
 		const [pinyin] = [...频数].sort(
 			([甲音, 甲频], [乙音, 乙频]) =>
@@ -2230,11 +2262,7 @@ export function 准备飞花(
 		const 声 = 取声母(pinyin);
 		const id = `成字-${格式化字形ID(字形)}-${字}`;
 		成字拼音.set(id, pinyin);
-		成字首根.push({
-			id,
-			initial: 声,
-			...(布局根 ? { requires_disabled: 根号(布局根) } : {}),
-		});
+		成字正根表.set(id, { id, initial: 声 });
 		const k = 签名(形);
 		const 同形 = 扩展根认同.get(k) ?? [];
 		同形.push(id);
@@ -2267,7 +2295,6 @@ export function 准备飞花(
 			拆分: 可用.map((分) => 分.map((i) => 确保存在(映射.get(i), "映射缺失"))),
 		};
 	});
-	const 约束 = 局部约束(部件输入列表, 部件列表);
 
 	function 枚举扩展拆分(
 		序号: number,
@@ -2277,7 +2304,7 @@ export function 准备飞花(
 		const { 件: 形, 扩展取法 } = 所有候选[序号];
 		if (!扩展取法.length) return undefined;
 		const 拆法: 扩展拆法展示[] = [];
-		// 余根仍按原笔位共享选根。仅在取走首根后才合法的候选不参与基本拆分。
+		// 余根仍按原笔位共享选根。仅在取走正根后才合法的候选不参与基本拆分。
 		const 候选索引 = new Map(件.候选.map((项, i) => [项.笔画.join(","), i]));
 		const 登记余根 = (项: 候选) => {
 			const 键 = 项.笔画.join(",");
@@ -2289,8 +2316,8 @@ export function 准备飞花(
 			return 新增;
 		};
 		for (const { 首, 余笔位 } of 扩展取法) {
-			const 首根 = 扩展根认同.get(首.签名);
-			if (!首根) continue;
+			const 正根 = 扩展根认同.get(首.签名);
+			if (!正根) continue;
 			const 已取 = 首.笔画.map((p) => p + 1);
 			const 余候选: 候选[] = [];
 			for (const 项 of 余笔位) {
@@ -2300,7 +2327,8 @@ export function 准备飞花(
 			}
 			for (const 分 of 合法拆分(形.笔画数(), 余候选, 已取)) {
 				const 余 = 分.map((i) => 登记余根(余候选[i]));
-				for (const 名 of 首根) 拆法.push({ 首根: 根号(名), 首笔: 已取, 余 });
+				for (const 名 of 正根)
+					拆法.push({ 正根: 根号(名), 正根笔画: 已取, 余根: 余 });
 			}
 		}
 		return 拆法.length ? 拆法 : undefined;
@@ -2362,15 +2390,19 @@ export function 准备飞花(
 	const 折叠主号 = (id: string) =>
 		根号(折叠主名(id.length === 1 ? id : `字形-${id}`));
 
-	const 成字首根表 = new Map(
-		成字首根.map((首根) => [
-			首根.id,
-			首根.requires_disabled && !字根.has(`字形-${首根.requires_disabled}`)
-				? { id: 首根.id, initial: 首根.initial }
-				: 首根,
-		]),
-	);
-	const 用到成字首根 = new Set<string>();
+	const 禁用记录 = load(更新.禁用取法) ?? [];
+	if (
+		!Array.isArray(禁用记录) ||
+		!禁用记录.every(
+			(项) =>
+				typeof 项 === "string" &&
+				/^[0-9a-f]{5}\/[^/]+\/[1-9]\d*(,[1-9]\d*)*$/.test(项),
+		)
+	)
+		throw Error("disabled-heads.yaml 应为部件/正根/笔位列表");
+	const 禁用取法 = new Set<string>(禁用记录);
+	const 核查取法 = new Map<string, 正根取法>();
+	const 用到成字正根 = new Set<string>();
 	const 求解扩展表: (求解扩展拆分[] | undefined)[] = 部件输入列表.map(
 		(件, i) => {
 			const 原始 = 原始扩展表[i];
@@ -2379,21 +2411,32 @@ export function 准备飞花(
 			const 展示列表: 扩展拆法展示[] = [];
 			const 已见 = new Set<string>();
 			for (const 项 of 原始) {
-				const rest = 项.余.map((h) => 折叠主号(根号(件.候选[h].字根[0])));
-				const 成字 = 成字首根表.get(项.首根);
+				// 在求解项去重前按原笔位禁用，避免误删同声母或折叠后等价的其他取法。
+				const 标识 = `${格式化字形ID(件.id)}/${项.正根}/${项.正根笔画.join(",")}`;
+				const 禁用 = 禁用取法.has(标识);
+				if (服务) {
+					const 取法 = 核查取法.get(标识);
+					if (取法) 取法.余拆.push(项.余根);
+					else
+						核查取法.set(标识, {
+							标识,
+							id: 件.id,
+							正根: 项.正根,
+							笔画: 项.正根笔画,
+							余拆: [项.余根],
+							禁用,
+						});
+				}
+				if (禁用) continue;
+				const rest = 项.余根.map((h) => 折叠主号(根号(件.候选[h].字根[0])));
+				const 成字 = 成字正根表.get(项.正根);
 				const 求解项: 求解扩展拆分 = 成字
-					? {
-							initial: 成字.initial,
-							...(成字.requires_disabled
-								? { requires_disabled: 折叠主号(成字.requires_disabled) }
-								: {}),
-							rest,
-						}
-					: { root: 折叠主号(项.首根), rest };
-				const 签 = `${扩展首根标识(求解项)}|${rest.join(",")}`;
+					? { initial: 成字.initial, rest }
+					: { root: 折叠主号(项.正根), rest };
+				const 签 = `${扩展正根标识(求解项)}|${rest.join(",")}`;
 				if (已见.has(签)) continue;
 				已见.add(签);
-				if (成字) 用到成字首根.add(成字.id);
+				if (成字) 用到成字正根.add(成字.id);
 				求解列表.push(求解项);
 				展示列表.push(项);
 			}
@@ -2401,8 +2444,8 @@ export function 准备飞花(
 			return 求解列表.length ? 求解列表 : undefined;
 		},
 	);
-	const 有效成字首根 = [...用到成字首根].map((id) =>
-		确保存在(成字首根表.get(id), id),
+	const 有效成字正根 = [...用到成字正根].map((id) =>
+		确保存在(成字正根表.get(id), id),
 	);
 
 	// 组装求解输入（全英文字段，声明式精简结构，fold 已折叠到主根）
@@ -2421,6 +2464,19 @@ export function 准备飞花(
 		列.push(字);
 		主根成字.set(主, 列);
 	}
+	// 在拆分、归并和成字统计完成后补入专用根，已有的通用根沿用原安排。
+	const 通用根名 = new Set(字根.keys());
+	for (const id of 专用正根.values()) {
+		const 名 = 根名(id);
+		if (字根.has(名)) continue;
+		字根.set(名, {
+			名称: 名,
+			落键: "补集合",
+			核心: false,
+			备选: false,
+			空间: [...补集合, ...[...取自身锚点(名)].map((element) => ({ element }))],
+		});
+	}
 	const 求解字根列表: 求解字根[] = [];
 	const 求解字根表 = new Map<string, 求解字根>();
 	for (const 根 of 字根.values()) {
@@ -2430,14 +2486,58 @@ export function 准备飞花(
 			? "same_stroke"
 			: 键域映射[根.落键];
 		const 成员数 = 折叠成员表.get(根.名称)?.length ?? 1;
+		const 取形托键 = (允许池: string) => {
+			const 成员列 = 折叠成员表.get(根.名称) ?? [根.名称];
+			const 命中 = new Set<string>();
+			for (const 名 of 成员列) {
+				for (const k of 形托表[根号(名)] ?? []) {
+					if (允许池.includes(k)) 命中.add(k);
+				}
+			}
+			return [...命中].sort((a, b) => 全集合.indexOf(a) - 全集合.indexOf(b));
+		};
 		if (基础笔画.has(根.名称)) {
 			const fixed_key = 根.空间[0];
 			if (typeof fixed_key !== "string") throw Error(`单笔缺少固定键：${id}`);
-			const 项: 求解字根 = { id, domain, fixed_key };
+			const shape_keys = 取形托键(fixed_key);
+			const 项: 求解字根 = {
+				id,
+				domain,
+				fixed_key,
+				...(shape_keys.length ? { shape_keys } : {}),
+			};
 			求解字根列表.push(项);
 			求解字根表.set(id, 项);
 			continue;
 		}
+		const 允许池 =
+			domain === "same_stroke"
+				? 同笔键
+				: domain === "small"
+					? 小集合
+					: domain === "complement"
+						? 补集合
+						: 全集合;
+		const shape_keys = 取形托键(允许池);
+		const 成字列 = 主根成字.get(根.名称) ?? [];
+		const 韵母集 = new Set(
+			成字列.flatMap(({ 字 }) =>
+				[...确保存在(读音频数.get(字), 字).keys()].map(取主元音),
+			),
+		);
+		if (成字列.length && (domain === "full" || domain === "complement")) {
+			const 自身声母 = [...new Set(成字列.flatMap((字) => 字.声母))].sort();
+			for (const 名 of 折叠成员表.get(根.名称) ?? [根.名称]) {
+				const 成员 = 确保存在(字根.get(名), 名);
+				成员.空间 = [
+					...成员.空间.filter((项) => typeof 项 === "string"),
+					...自身声母.map((声) => ({ element: `声-${声}` })),
+				];
+			}
+		}
+		const final_keys = [..."aoeiuv"].filter(
+			(k) => 允许池.includes(k) && 韵母集.has(k),
+		);
 		const anchors = [
 			...new Set(
 				根.空间
@@ -2450,9 +2550,8 @@ export function 准备飞花(
 		].sort();
 		let key_name_initial: string | undefined;
 		if (domain === "complement" || domain === "full") {
-			const 成字列 = 主根成字.get(根.名称);
 			if (
-				成字列?.length === 1 &&
+				成字列.length === 1 &&
 				根名(成字列[0].字形) === 根.名称 &&
 				成字列[0].声母.length === 1 &&
 				anchors.includes(成字列[0].声母[0])
@@ -2466,6 +2565,8 @@ export function 准备飞花(
 			...(根.备选 ? { optional: true as const } : {}),
 			...(成员数 > 1 ? { weight: 成员数 } : {}),
 			...(anchors.length ? { anchors } : {}),
+			...(final_keys.length ? { final_keys } : {}),
+			...(shape_keys.length ? { shape_keys } : {}),
 			...(key_name_initial !== undefined ? { key_name_initial } : {}),
 		};
 		求解字根列表.push(项);
@@ -2478,7 +2579,7 @@ export function 准备飞花(
 		for (const { 成员 } of 来源组) {
 			const 折叠后 = [
 				...new Set(
-					成员.filter((名) => 字根.has(名)).map((名) => 根号(折叠主名(名))),
+					成员.filter((名) => 通用根名.has(名)).map((名) => 根号(折叠主名(名))),
 				),
 			].sort();
 			if (折叠后.length < 2) continue;
@@ -2495,18 +2596,14 @@ export function 准备飞花(
 	const same_zone_groups = 去重根组(
 		记录.filter((项) => 项.强 && 项.原因 === "字源"),
 	);
-	const hyperedges = 去重根组(记录.filter((项) => !项.折叠));
+	const 边表 = new Map<string, [string, string]>();
+	for (const 组 of 去重根组(记录.filter((项) => !项.折叠))) {
+		for (const [i, a] of 组.entries())
+			for (const b of 组.slice(i + 1)) 边表.set([a, b].join(","), [a, b]);
+	}
 
 	const 部件编号 = new Set(部件输入列表.map((件) => 件.id));
-	const 拆分地址 = 部件输入列表.flatMap((件) =>
-		件.拆分.map(
-			(_, j): 求解局部约束项 => ({ component: 格式化字形ID(件.id), split: j }),
-		),
-	);
 	const components: 求解部件[] = 部件输入列表.map((件, i) => {
-		let 优先级 = 0;
-		const enclosed_split =
-			同根数规则 !== "random" ? 取框内拆分(部件列表[i], 件) : undefined;
 		const extended_splits = 求解扩展表[i];
 		for (const h of 件.候选) {
 			if (h.字根.length !== 1)
@@ -2516,20 +2613,10 @@ export function 准备飞花(
 		}
 		return {
 			id: 格式化字形ID(件.id),
-			...(enclosed_split !== undefined ? { enclosed_split } : {}),
 			...(extended_splits ? { extended_splits } : {}),
 			splits: 件.拆分.map((分) =>
 				分.map((h) => 折叠主号(根号(件.候选[h].字根[0]))),
 			),
-			split_priorities: 件.拆分.map((分, j) => {
-				if (同根数规则 === "random") return 分.length;
-				if (
-					j > 0 &&
-					比较拆分优先级(件.拆分[j - 1], 分, 件.候选, 同根数规则) !== 0
-				)
-					优先级++;
-				return 优先级;
-			}),
 		};
 	});
 	const 输入: 飞花输入 = {
@@ -2541,16 +2628,15 @@ export function 准备飞花(
 		],
 		same_key_groups,
 		same_zone_groups,
-		hyperedges,
+		memory_edges: [...边表.values()],
 		components,
-		local_constraints: 约束.map((类) =>
-			类.map((组) => 组.map((分) => 拆分地址[分])),
-		),
 		extended_constraints: 扩展约束(components),
 		chars: 字列表.map((字) => {
 			const 声母频数 = 确保存在(字音.get(字.字), `字缺少读音：${字.字}`);
 			const 字形名 = 根名(字.字形);
-			const 直取主根 = 字根.has(字形名) ? 根号(折叠主名(字形名)) : undefined;
+			const 直取主根 = 通用根名.has(字形名)
+				? 根号(折叠主名(字形名))
+				: undefined;
 			const 根项 =
 				直取主根 !== undefined ? 求解字根表.get(直取主根) : undefined;
 			const 可直取 =
@@ -2585,15 +2671,44 @@ export function 准备飞花(
 		words,
 	};
 
-	const 生成配置 = structuredClone(方案);
-	生成配置.data ??= {};
-	生成配置.data.glyphs ??= [];
-	for (const 根 of 字根.values()) {
-		const 形 = 自定义.get(Number.parseInt(根.名称.slice(3), 16));
-		if (形) 生成配置.data.glyphs.push(形);
+	const 弱字根 = 统计弱字根(输入);
+	const 成字表 = new Map<string, typeof 输入.chars>();
+	for (const 字 of 输入.chars) {
+		if (!字.root) continue;
+		const 列 = 成字表.get(字.root) ?? [];
+		列.push(字);
+		成字表.set(字.root, 列);
 	}
+	for (const 根 of 输入.roots) {
+		const 成字 = 成字表.get(根.id);
+		if (成字) {
+			根.written = true;
+			const 声母 = new Set(成字.flatMap((字) => 字.initials));
+			if (根.anchors) 根.anchors = 根.anchors.filter((声) => 声母.has(声));
+		}
+		if (弱字根.has(根.id)) {
+			根.weak = true;
+			delete 根.key_name_initial;
+		}
+		if (
+			根.key_name_initial !== undefined &&
+			(成字?.length !== 1 ||
+				成字[0].initials.length !== 1 ||
+				成字[0].initials[0] !== 根.key_name_initial)
+		)
+			throw Error(`键名候选字根 ${根.id} 与对应成字声母不符`);
+	}
+	for (const 根 of 字根.values()) {
+		const 用字 = 弱字根.get(根号(折叠主名(根.名称)));
+		if (!用字) continue;
+		根.弱字根用字 = 用字;
+		根.空间 = 根.空间.filter(
+			(项) => typeof 项 !== "string" || 小集合.includes(项),
+		);
+	}
+
 	const 展示: 飞花展示数据 = {
-		配置: 生成配置,
+		配置: structuredClone(方案),
 		读音频数,
 		同笔主根: [...同笔主根],
 		折叠映射: Object.fromEntries(折叠映射表),
@@ -2604,20 +2719,12 @@ export function 准备飞花(
 		字: 字列表,
 	};
 
-	const 暂未入拆分 = new Set<string>();
-	for (const id of 自定义.keys()) {
-		const 名 = 根名(id);
-		if (!字根.has(名) && !额外.手动禁用.has(名)) 暂未入拆分.add(名);
-	}
-	const 额外来源 = new Map<string, number[]>();
-	for (const [k, id] of 额外.签名表) {
-		const 类 = 认同类.get(k);
-		if (类) 额外来源.set(根名(id), [...类.来源]);
-	}
-
-	let 页面 = "";
+	let 必选结果: ReturnType<typeof 分析小集合必选记忆成本> | undefined;
+	const 取必选分析 = () => (必选结果 ??= 分析小集合必选记忆成本(输入));
+	let 核查数据: ReturnType<typeof 生成核查数据> | undefined;
 	const 编辑笔顺 = new Map<string, string>();
 	const 输入必在小集合 = 固定键域字根(输入, "small");
+	校验局部一致性(部件输入列表, 部件列表, 输入, 输入必在小集合);
 	const 初始拆分 = 初始基本拆分(输入, 部件输入列表, 输入必在小集合);
 	if (服务) {
 		const 报告归并类表 = 记录
@@ -2636,14 +2743,11 @@ export function 准备飞花(
 		const 登记笔顺 = (根: string) => {
 			if (根.length === 1) return 根;
 			const id = Number.parseInt(根, 16);
-			const 笔画 =
-				报告图形.get(id) ??
-				自定义.get(id)?.strokes ??
-				取字形(id).图形盒子.获取笔画列表();
+			const 笔画 = 报告图形.get(id) ?? 取字形(id).图形盒子.获取笔画列表();
 			报告图形.set(id, 笔画);
 			return 笔画.map((p) => 分类器[p.feature]).join("");
 		};
-		for (const 名 of [...字根.keys(), ...额外.手动禁用, ...暂未入拆分]) {
+		for (const 名 of 字根.keys()) {
 			const 根 = 名.replace(/^字形-/, "");
 			编辑笔顺.set(根, 登记笔顺(根));
 		}
@@ -2655,13 +2759,38 @@ export function 准备飞花(
 				编辑笔顺.set(id, 其他笔顺[id]);
 			}
 		}
+		for (const id of Object.keys(形托表)) {
+			if (编辑笔顺.has(id)) continue;
+			其他笔顺[id] = 登记笔顺(id);
+			编辑笔顺.set(id, 其他笔顺[id]);
+		}
 		const 初始拆分表 = 生成初始拆分表(输入, 字列表, 初始拆分, 输入必在小集合);
-		const 跳取影响 = 统计跳取影响(
+		if (!缓存.显示字库) {
+			const 数据 = 显示配置(方案).data;
+			const 覆盖 = new Map(共享字形);
+			for (const 形 of 数据?.glyphs ?? []) 覆盖.set(形.id, 形);
+			const 目标 = new Set(分部列表.map((形) => 形.id));
+			for (const { from, to } of 数据?.glyph_algebra ?? []) {
+				收集模式字形(from, 目标);
+				收集模式字形(to, 目标);
+			}
+			缓存.显示字库 = new 字形库(限定字形(覆盖, 目标), 数据?.glyph_algebra);
+		}
+		const 显示字库 = 缓存.显示字库;
+		const 复合体核查 = 汇总复合体(
 			输入,
 			字列表,
 			输入必在小集合,
 			初始拆分,
 			分部列表,
+			(形) => {
+				// 临时分部仅存在于分析树，沿用其自身的笔画顺序。
+				const 原形 = 字库.获取字形(形.id);
+				const 显示形 = 原形 && 显示字库.获取字形(形.id);
+				if (!显示形) return 形.图形盒子.获取笔画列表().map((_, i) => i);
+				报告图形.set(形.id, 显示形.图形盒子.获取笔画列表());
+				return 显示笔序(定位笔画(原形), 定位笔画(显示形));
+			},
 			初始分部,
 			(形) => {
 				if (!是部件(形)) return 根名(形.id);
@@ -2671,47 +2800,62 @@ export function 准备飞花(
 			},
 			折叠映射表,
 		);
-		页面 = 生成核查页(
+		核查数据 = 生成核查数据(
 			输入,
+			取必选分析(),
 			展示,
 			报告图形,
 			报告归并类表,
 			{ 记录: 归并组, 版本: 配置版本(更新), 原因: 归并原因, 其他笔顺 },
-			额外.手动禁用,
-			暂未入拆分,
-			额外来源,
+			形托表,
 			[...未收录表.values()],
-			跳取影响,
+			复合体核查,
 			初始拆分表,
 			缓存.路径,
-			(名) =>
-				全形签名.get(Number.parseInt(名.slice(3), 16)) ?? 签名(取根字形(名)),
-			有效成字首根,
+			(名) => 签名(取根字形(名)),
+			核查取法,
+			[...成字正根表.values()],
 			成字拼音,
 		);
 	}
 	if (写出) {
+		const 分析 = 取必选分析();
+		const 可选根数 = 求解字根列表.filter((r) => r.optional).length;
+		console.log(
+			`小集合视觉根 ${分析.视觉根数 + 可选根数} 个（必要 ${分析.视觉根数}，可选 ${可选根数}）`,
+		);
+		console.log(
+			`小集合必选最低记忆成本 ${分析.总成本}（${分析.视觉根数} 个视觉根），${补集合必选成本摘要(输入)}`,
+		);
 		保存输入(输入, 原文, 更新);
 		console.log(
-			`生成耗时 ${((performance.now() - 开始) / 1000).toFixed(2)} 秒，输出 ${默认输入}（${字列表.length} 字形，${部件列表.length} 部件，${求解字根列表.length} 字根，${有效成字首根.length} 个成字部件首根，${未收录表.size} 个待收录候选）`,
+			`生成耗时 ${((performance.now() - 开始) / 1000).toFixed(2)} 秒，输出 ${默认输入}（${字列表.length} 字形，${部件列表.length} 部件，${求解字根列表.length} 字根，${有效成字正根.length} 个成字部件正根，${未收录表.size} 个待收录候选）`,
 		);
 	}
 	return {
 		输入,
 		展示,
-		页面,
+		取字根笔画: (id: number) => 取字形(id).图形盒子.获取笔画列表(),
+		核查数据,
 		归并组,
+		形托表,
 		编辑笔顺,
-		手动禁用: 额外.手动禁用,
-		暂未入拆分,
-		分配额外字根: (签名: string) => {
+		禁用取法,
+		核查取法,
+		未收录: (签名: string) => 未收录表.has(签名),
+		取待收录笔画: (签名: string) => {
 			const 项 = 未收录表.get(签名);
 			if (!项) throw Error("无效或已收录的字根候选");
-			const { id, 行 } = 额外.预览分配(项.件, 项.笔画);
-			return { id: 格式化字形ID(id), 行 };
+			return 项.笔画.map((i) => 项.件.矢量图形[i]);
 		},
-		配置页: () =>
-			(缓存.配置页 ??= 生成字形操作区(方案.data ?? {}, 字库, 取字形, 字列表)),
+		配置数据: () =>
+			(缓存.配置数据 ??= 生成配置数据(
+				共享字形,
+				方案.data ?? {},
+				字库,
+				取字形,
+				字列表,
+			)),
 	};
 }
 
@@ -2723,226 +2867,6 @@ export function 重建飞花输入(目标: 飞花输入) {
 	if (!isDeepStrictEqual(结果.输入, 目标))
 		throw Error("input.json 与当前方案配置不一致，请重新预处理");
 	return 结果.展示;
-}
-
-const 样式 = readFileSync(new URL("./report.css", import.meta.url), "utf8");
-// PDF 不解析 CSS 变量，与网页共用样式表中的拆分色序。
-export const 基本拆分配色 = Array.from(
-	样式.matchAll(/--split-\d+:\s*(#[\da-f]{6});/gi),
-	([, 色]) => 色,
-);
-export function 生成网页报告(模板: "inspection" | "report", 数据: unknown) {
-	return readFileSync(new URL(`./${模板}.html`, import.meta.url), "utf8")
-		.replace("/* shared-styles */", () => 样式)
-		.replace('"{{split-palette}}"', () => JSON.stringify(基本拆分配色))
-		.replace('"{{data}}"', () =>
-			JSON.stringify(数据).replaceAll("<", "\\u003c"),
-		);
-}
-
-const 码 = 格式化字形ID;
-
-function 收集模式字形(模式: 模式, 集合: Set<number>) {
-	if (typeof 模式 === "number") 集合.add(模式);
-	else if ("references" in 模式)
-		for (const 子 of 模式.references) 收集模式字形(子, 集合);
-	else for (const id of 模式.id_set ?? []) 集合.add(id);
-}
-
-function 限定字形(字形表: Map<number, 基本字形数据>, 目标: Iterable<number>) {
-	const 所需 = new Set<number>();
-	const 查找 = (id: number) => {
-		const 形 = 字形表.get(id);
-		if (!形 || 所需.has(id)) return;
-		所需.add(id);
-		for (const 引用 of 形.references ?? []) 查找(引用.id);
-	};
-	for (const id of 目标) 查找(id);
-	return [...字形表.values()].filter(({ id }) => 所需.has(id));
-}
-
-function 模式文本(形: 模式): string {
-	if (typeof 形 === "number") return 码(形);
-	if ("references" in 形) {
-		const { operator } = 形;
-		const 结构 =
-			typeof operator === "string" ? operator : `运算符 ${operator.variable}`;
-		return `${结构}(${形.references.map(模式文本).join("、")})`;
-	}
-	return `$${形.variable}${形.id_set ? ` [${形.id_set.map(码).join("、")}]` : ""}`;
-}
-
-function 分区(字段: string, 标题: string, 条目: string[], 说明 = "") {
-	return `<section id="${字段}" data-section>
-		<h2>${标题} <code>data.${字段}</code></h2>
-		${说明 ? `<p class="note">${说明}</p>` : ""}
-		<div class="entries">${条目.join("")}</div>
-	</section>`;
-}
-
-function 生成字形操作区(
-	数据: 数据配置,
-	选用字库: 字库,
-	取分析字形: (id: number) => 字形,
-	字列表: readonly { 字: string; 字形: number }[],
-) {
-	const 覆盖配置 = 数据.glyphs ?? [];
-	const 运算配置 = 数据.glyph_algebra ?? [];
-	const 融合配置 = Array.isArray(数据.fusion) ? 数据.fusion : [];
-	const 覆盖 = new Map([
-		...共享字形,
-		...覆盖配置.map((形) => [形.id, 形] as const),
-	]);
-	const 名称表 = new Map<number, Set<string>>();
-	for (const { 字, 字形 } of 字列表) {
-		const 名称 = 名称表.get(字形) ?? new Set();
-		名称.add(字);
-		名称表.set(字形, 名称);
-	}
-	const 标题 = (id: number) => {
-		const 字 = [...(名称表.get(id) ?? [])].join("、");
-		const 名 = 字 || 覆盖.get(id)?.name;
-		return `${名 ? `${转义XML(名)} / ` : ""}<code>${码(id)}</code>`;
-	};
-
-	// 操作前后使用同一套字形运算。范围包含飞花字集、覆盖和融合目标及其依赖。
-	const 目标 = new Set([
-		...名称表.keys(),
-		...覆盖配置.map(({ id }) => id),
-		...融合配置,
-	]);
-	for (const { from, to } of 运算配置) {
-		收集模式字形(from, 目标);
-		收集模式字形(to, 目标);
-	}
-	const 覆盖前 = new 字形库(
-		限定字形(
-			共享字形,
-			覆盖配置.map(({ id }) => id),
-		),
-	);
-	const 范围 = 限定字形(覆盖, 目标);
-	let 前阶段 = new 字形库(范围);
-	const 结构描述 = (形: 字形): string =>
-		是部件(形)
-			? "部件"
-			: `${形.结构描述字符}(${形.部分列表.map((子) => (覆盖.has(子.id) ? 码(子.id) : 结构描述(子))).join("、")})`;
-
-	const 字形卡片 = (阶段: string, 形?: 字形) => {
-		if (!形)
-			return `<figure><figcaption>${阶段}</figcaption><p class="note">共享字库无此字形</p></figure>`;
-		const 色序: number[] = [];
-		for (const [i, 子] of 定位笔画(形).子项.entries())
-			for (const 笔 of 子.笔画) 色序[笔] = i;
-		const 路径 = 生成笔画路径(形.图形盒子.获取笔画列表())
-			.map(
-				(径, i) =>
-					`<path stroke="${基本拆分配色[(色序[i] ?? 0) % 基本拆分配色.length]}" d="${转义XML(径)}"><title>第 ${i + 1} 笔</title></path>`,
-			)
-			.join("");
-		return `<figure>
-			<figcaption>${阶段}</figcaption>
-			<svg viewBox="-10 -10 120 120" aria-hidden="true">${路径}</svg>
-			<code>${结构描述(形)}</code>
-			<span class="note">笔顺 ${形.标准笔顺}</span>
-		</figure>`;
-	};
-	const 对照 = (
-		阶段一: string,
-		阶段二: string,
-		前: 字形 | undefined,
-		后: 字形,
-	) =>
-		`<div class="compare">${字形卡片(阶段一, 前)}${字形卡片(阶段二, 后)}</div>`;
-
-	const 覆盖条目 = 覆盖配置.map((配置) => {
-		const { id } = 配置;
-		const 前 = 覆盖前.获取字形(id);
-		const 后 = 确保存在(前阶段.获取字形(id), `覆盖后缺少字形 ${码(id)}`);
-		return `<article>
-			<h3>${标题(id)} <small>${前 ? "覆盖" : "新增"}</small></h3>
-			${对照("共享字库", "加载字形配置后", 前, 后)}
-		</article>`;
-	});
-
-	const 运算条目 = 运算配置.map((运算, i) => {
-		const 后阶段 = new 字形库(范围, 运算配置.slice(0, i + 1));
-		const 变更: string[] = [];
-		for (const { id } of 范围) {
-			const 前 = 确保存在(前阶段.获取字形(id), `运算前缺少字形 ${码(id)}`);
-			const 后 = 确保存在(后阶段.获取字形(id), `运算后缺少字形 ${码(id)}`);
-			if (结构描述(前) === 结构描述(后)) continue;
-			变更.push(`<div class="example"><h4>${标题(id)}</h4>
-				${对照("应用本条前", "应用本条后", 前, 后)}
-			</div>`);
-		}
-		前阶段 = 后阶段;
-		return `<article>
-			<h3>规则 ${i + 1}</h3>
-			<p class="rule"><code>${转义XML(模式文本(运算.from))}</code> → <code>${转义XML(模式文本(运算.to))}</code></p>
-			${变更.length ? `<p class="note">结构改写 ${变更.length} 个字形</p><div class="entries">${变更.join("")}</div>` : '<p class="note">核查范围内没有字形发生局部结构改写。</p>'}
-		</article>`;
-	});
-
-	const 融合条目 = 融合配置.map((id) => {
-		const 前 = 确保存在(选用字库.获取字形(id), `融合前缺少字形 ${码(id)}`);
-		const 后 = 取分析字形(id);
-		return `<article>
-			<h3>${标题(id)}</h3>
-			${对照("应用字形运算后", "融合分析后", 前, 后)}
-			<p class="note">${是部件(前) ? "原字形已是部件。" : "按整个字形枚举部件拆分。"}</p>
-		</article>`;
-	});
-
-	const 来源计数 = new Map<string, number>();
-	const 选用字符 = new Set(字列表.map(({ 字 }) => 字));
-	let 回退数 = 0;
-	for (const [, 记录] of 选用字库) {
-		if (!选用字符.has(记录.character.获取名称())) continue;
-		const 来源 = new Set(
-			记录.final_extended_glyphs.map(({ source }) => source),
-		);
-		for (const 名 of 来源) {
-			const 键 = 名 ?? "不分来源";
-			来源计数.set(键, (来源计数.get(键) ?? 0) + 1);
-		}
-		if (
-			![...来源].some(
-				(名) => 名 === undefined || 数据.glyph_sources?.includes(名),
-			)
-		)
-			回退数++;
-	}
-	const 字集设置 = `<article><h3>${转义XML(数据.character_set ?? "默认字集")}</h3>
-		<p>纳入 ${选用字符.size.toLocaleString("zh-CN")} 字、${字列表.length.toLocaleString("zh-CN")} 条字形记录。</p></article>`;
-	const 来源设置 = `<article><h3>选定来源 ${转义XML((数据.glyph_sources ?? ["G"]).join("、"))}</h3>
-		<p>${[...来源计数]
-			.sort(([a], [b]) => a.localeCompare(b))
-			.map(([名, 数]) => `${转义XML(名)} ${数.toLocaleString("zh-CN")} 字`)
-			.join(" · ")}</p>
-		<p class="note">${回退数.toLocaleString("zh-CN")} 字使用缺省来源。</p></article>`;
-	return [
-		分区("character_set", "字集", [字集设置]),
-		分区("glyph_sources", "字形来源", [来源设置]),
-		分区(
-			"glyphs",
-			"新增与覆盖",
-			覆盖条目,
-			"左右并排对照共享字库与加载字形配置后的效果。",
-		),
-		分区(
-			"glyph_algebra",
-			"字形运算",
-			运算条目,
-			"按配置顺序对照每条规则应用前后的局部结构，范围包括飞花字集及其依赖、覆盖和融合目标。",
-		),
-		分区(
-			"fusion",
-			"部件融合",
-			融合条目,
-			"颜色区分融合前的各分部。融合后沿用原笔顺，按整个字形分析。",
-		),
-	].join("\n");
 }
 
 function 查子图位置差异(
@@ -2970,8 +2894,10 @@ function 查子图位置差异(
 	return 对照;
 }
 
-function 生成核查页(
+export type 核查数据 = ReturnType<typeof 生成核查数据>;
+function 生成核查数据(
 	输入: 飞花输入,
+	必选分析: ReturnType<typeof 分析小集合必选记忆成本>,
 	展示: 飞花展示数据,
 	报告图形: ReadonlyMap<number, 矢量图形数据>,
 	归并类: 报告归并类[],
@@ -2981,9 +2907,7 @@ function 生成核查页(
 		原因: string[];
 		其他笔顺: Record<string, string>;
 	},
-	手动禁用: ReadonlySet<string>,
-	暂未入拆分: ReadonlySet<string>,
-	额外来源: ReadonlyMap<string, number[]>,
+	形托表: Record<string, string[]>,
 	未收录候选: {
 		签名: string;
 		件: 部件;
@@ -2991,20 +2915,19 @@ function 生成核查页(
 		来源: number[];
 		笔画名称: 笔画名称[];
 	}[],
-	跳取影响: ReturnType<typeof 统计跳取影响>,
+	复合体核查: ReturnType<typeof 汇总复合体>,
 	初始拆分表: ReturnType<typeof 生成初始拆分表>,
 	路径缓存: ReturnType<typeof 创建缓存>["路径"],
 	取签名: (名: string) => string,
-	有效成字首根: readonly {
+	核查取法: ReadonlyMap<string, 正根取法>,
+	成字正根: readonly {
 		id: string;
 		initial: string;
-		requires_disabled?: string;
 	}[],
 	成字拼音: ReadonlyMap<string, string>,
 ) {
 	const 分类器 = 合并分类器();
 	const 默认笔画 = Object.entries(分类器) as [笔画名称, number][];
-	const 冻结部件 = new Map(输入.components.map((件) => [件.id, 件]));
 	const 部件列表 = 展示.部件
 		.map((件) => ({
 			id: 格式化字形ID(件.id),
@@ -3016,34 +2939,12 @@ function 生成核查页(
 		.sort(比较笔画顺序)
 		.map(({ 件, 笔画名称 }) => ({
 			...件,
-			框内拆分: 冻结部件.get(格式化字形ID(件.id))?.enclosed_split,
 			笔顺: 笔画名称.map((名) => 分类器[名]).join(""),
 		}));
-	const 扩展拆分 = 部件列表.flatMap((件) => {
-		const 取法 = new Map<
-			string,
-			{ id: number; 首根: string; 笔画: number[]; 余拆: number[][] }
-		>();
-		for (const 分 of 件.扩展拆法 ?? []) {
-			const 标识 = `${分.首根}/${分.首笔.join(",")}`;
-			const 项 = 取法.get(标识);
-			if (项) 项.余拆.push(分.余);
-			else
-				取法.set(标识, {
-					id: 件.id,
-					首根: 分.首根,
-					笔画: 分.首笔,
-					余拆: [分.余],
-				});
-		}
-		return [...取法.values()];
-	});
-	const 来源部件 = new Map<string, Set<number>>();
-	for (const 件 of 部件列表)
-		for (const h of 件.候选)
-			for (const 名 of h.字根)
-				if (名.startsWith("字形-f"))
-					来源部件.set(名, (来源部件.get(名) ?? new Set()).add(件.id));
+	const 部件顺序 = new Map(部件列表.map((件, i) => [件.id, i]));
+	const 扩展拆分 = [...核查取法.values()].sort(
+		(a, b) => (部件顺序.get(a.id) ?? 0) - (部件顺序.get(b.id) ?? 0),
+	);
 	const 单笔名 = [1, 2, 3, 4, 5].map(
 		(c) =>
 			确保存在(
@@ -3052,23 +2953,7 @@ function 生成核查页(
 			)[0],
 	);
 	const 部件顺位 = new Map(部件列表.map((件, i) => [件.id, i]));
-	const 禁用字根 = [...手动禁用].map((名称) => ({
-		名称,
-		核心: false,
-		备选: true,
-		禁用: true,
-		空间: [],
-		落键: undefined,
-	}));
-	const 待用字根 = [...暂未入拆分].map((名称) => ({
-		名称,
-		核心: false,
-		备选: true,
-		暂未入拆分: true,
-		空间: [],
-		落键: undefined,
-	}));
-	const 字根列表 = [...展示.字根, ...禁用字根, ...待用字根]
+	const 字根列表 = 展示.字根
 		.map((根) => ({
 			id: 根.名称,
 			笔画名称: 根.名称.startsWith("字形-")
@@ -3083,13 +2968,6 @@ function 生成核查页(
 		.map(({ 根, 笔画名称 }) => ({
 			...根,
 			笔顺: 笔画名称.map((名) => 分类器[名]).join(""),
-			来源:
-				根.名称.startsWith("字形-f") && !手动禁用.has(根.名称)
-					? [...(来源部件.get(根.名称) ?? 额外来源.get(根.名称) ?? [])].sort(
-							(a, b) =>
-								(部件顺位.get(a) ?? Infinity) - (部件顺位.get(b) ?? Infinity),
-						)
-					: undefined,
 		}));
 	const 未收录列表 = 未收录候选
 		.map((项) => ({ id: 项.签名, 笔画名称: 项.笔画名称, 项 }))
@@ -3107,7 +2985,7 @@ function 生成核查页(
 	const 字根顺位 = new Map(字根列表.map((根, i) => [根.名称, i]));
 	const 顺位 = (名: string) =>
 		确保存在(字根顺位.get(名), `归并类缺少字根：${名}`);
-	const 必选分析 = 分析小集合必选组数(按声键加载(输入, 默认声键));
+
 	const 边归并表 = new Map<
 		string,
 		{ id: number; 原因: string; 强?: boolean }[]
@@ -3127,8 +3005,9 @@ function 生成核查页(
 		});
 		边归并表.set(签, 列);
 	}
-	const 小集合必选组数 = {
+	const 小集合必选成本 = {
 		...必选分析,
+		补集合摘要: 补集合必选成本摘要(输入),
 		分组: 必选分析.分组
 			.map((组) => {
 				const 视觉点 = 组.视觉点
@@ -3139,29 +3018,33 @@ function 生成核查页(
 						),
 					}))
 					.sort((a, b) => 顺位(a.成员[0]) - 顺位(b.成员[0]));
-				const 超边 = 组.超边
-					.map(({ 原边, 视觉根 }) => {
-						const 归并组 = 原边
-							.flatMap((边) => 边归并表.get([...边].sort().join(",")) ?? [])
-							.sort((a, b) => a.id - b.id);
-						return {
-							归并组,
-							视觉根: [...视觉根].sort((a, b) => 顺位(a) - 顺位(b)),
-						};
-					})
+				const 关联组 = Array.from(边归并表, ([签, 归并组]) => ({
+					归并组,
+					视觉根: 签
+						.split(",")
+						.filter((r) => 组.视觉点.includes(r))
+						.sort((a, b) => 顺位(a) - 顺位(b)),
+				}))
+					.filter((项) => 项.视觉根.length >= 2)
 					.sort(
 						(a, b) =>
 							b.视觉根.length - a.视觉根.length ||
 							(a.归并组[0]?.id ?? Infinity) - (b.归并组[0]?.id ?? Infinity),
 					);
-				return { ...组, 视觉点, 超边 };
+				return { ...组, 视觉点, 关联组 };
 			})
 			.sort((a, b) => {
 				const 档 = (项: typeof a) =>
-					项.组数 > 1 ? 0 : 项.固定单笔 ? 3 : 项.超边.length === 0 ? 1 : 2;
+					项.关联组.length > 1
+						? 0
+						: 项.固定单笔
+							? 3
+							: 项.关联组.length === 0
+								? 1
+								: 2;
 				return (
 					档(a) - 档(b) ||
-					b.组数 - a.组数 ||
+					b.成本 - a.成本 ||
 					(档(a) === 0 ? b.视觉点.length - a.视觉点.length : 0) ||
 					顺位(a.视觉点[0].成员[0]) - 顺位(b.视觉点[0].成员[0])
 				);
@@ -3170,21 +3053,21 @@ function 生成核查页(
 	const 数据 = {
 		部件: 部件列表,
 		扩展拆分,
-		首根读音: Object.fromEntries(
-			有效成字首根.map(({ id, initial, requires_disabled }) => [
+		正根读音: Object.fromEntries(
+			成字正根.map(({ id, initial }) => [
 				id,
 				{
 					拼音: 成字拼音.get(id) ?? "",
 					键: initial === "0" ? "零声母键" : (默认声键[initial] ?? initial),
-					需停用: requires_disabled,
 				},
 			]),
 		),
-		复合体: 展示.复合体,
+		复合体: 复合体核查.核查列表,
 		字: 展示.字,
 		键域,
 		字根: 字根列表,
-		小集合必选组数,
+		小集合必选成本,
+		形托编辑: { 记录: 形托表 },
 		未收录: 未收录列表,
 		子图位置差异: 查子图位置差异(字根列表, 取签名),
 		归并编辑,
@@ -3193,7 +3076,7 @@ function 生成核查页(
 			成员: [...类.成员].sort((a, b) => 顺位(a) - 顺位(b)),
 		})),
 		图形: [...报告图形].map(([id, 笔画]) => {
-			// 额外字根可能重新选笔。只有原笔画对象和次序都没变才复用路径。
+			// 只有原笔画对象和次序都没变才复用路径。
 			const 旧 = 路径缓存.get(id);
 			if (
 				旧 &&
@@ -3205,20 +3088,24 @@ function 生成核查页(
 			路径缓存.set(id, { 笔画, 路径 });
 			return { id, 路径 };
 		}),
-		跳取: 跳取影响.列表,
-		跳取基线: { 字数: 跳取影响.基线字数, 必在小集合: 跳取影响.必在小集合 },
+		跳取: 复合体核查.列表,
+		跳取基线: { 字数: 复合体核查.基线字数, 必在小集合: 复合体核查.必在小集合 },
 		初始拆分表,
 	};
-	return 生成网页报告("inspection", 数据);
+	return { ...数据, 配色: 基本拆分配色 };
 }
 
 function 配置版本(原文: 配置原文) {
 	return createHash("sha256")
+		.update(String(共享数据.length))
+		.update("\0")
 		.update(原文.归并)
 		.update("\0")
-		.update(原文.额外)
+		.update(原文.形托)
 		.update("\0")
 		.update(原文.单元)
+		.update("\0")
+		.update(原文.禁用取法)
 		.digest("hex");
 }
 
@@ -3227,11 +3114,12 @@ function 保存输入(输入: 飞花输入, 原文: 配置原文, 更新: 配置
 	mkdirSync(输出目录, { recursive: true });
 	const 目标 = 默认输入;
 	const 临时 = `${目标}.${process.pid}.tmp`;
-	const 锁 = new URL("./extra.yaml.lock", import.meta.url);
+	const 锁 = new URL("../common/rules.lock", import.meta.url);
 	const 变更 = (
 		[
-			["额外", 额外文件],
 			["归并", 归并文件],
+			["形托", 形托文件],
+			["禁用取法", 禁用取法文件],
 		] as const
 	).filter(([键]) => 更新[键] !== 原文[键]);
 	const 替换 = (文件: URL, 内容: string) => {
@@ -3255,7 +3143,9 @@ function 保存输入(输入: 飞花输入, 原文: 配置原文, 更新: 配置
 		}
 		renameSync(临时, 目标);
 	} catch (错误) {
-		for (const [键, 文件] of 变更.slice(0, 已写)) 替换(文件, 原文[键]);
+		for (const [键, 文件] of 变更.slice(0, 已写)) {
+			替换(文件, 原文[键]);
+		}
 		throw 错误;
 	} finally {
 		rmSync(临时, { force: true });
@@ -3263,35 +3153,17 @@ function 保存输入(输入: 飞花输入, 原文: 配置原文, 更新: 配置
 	}
 }
 
-function 更改禁用(原文: string, id: string, 禁用: boolean) {
-	const 行 = new RegExp(`^("${id}":[ \t]*)(\\{[^}\\n]*\\})`, "m");
-	if (!行.test(原文)) throw Error(`extra.yaml 中 ${id} 不是单行登记`);
-	return 原文.replace(行, (_, 前缀, 文本) => {
-		const 属性 = load(文本) as { 禁用?: boolean };
-		if (禁用) 属性.禁用 = true;
-		else delete 属性.禁用;
-		return (
-			前缀 +
-			dump(属性, {
-				flowLevel: 0,
-				lineWidth: -1,
-				forceQuotes: true,
-				quotingType: '"',
-			})
-				.trim()
-				.replace(/"(部件|笔画|禁用)":/g, "$1:")
-				.replace(/^\{(.*)\}$/, "{ $1 }")
-		);
-	});
-}
-
-function 启动服务(
+async function 启动服务(
 	端口: number,
 	打开: boolean,
-	生成: (原文: 配置原文, 更新: 配置原文) => ReturnType<typeof 准备飞花>,
+	生成: (
+		原文: 配置原文,
+		更新: 配置原文,
+		预演缓存?: ReturnType<typeof 创建缓存>,
+	) => ReturnType<typeof 准备飞花>,
+	重载: (缓存: ReturnType<typeof 创建缓存>) => void,
 ) {
-	const 主机 = `127.0.0.1:${端口}`;
-	const 地址 = `http://${主机}`;
+	const { 启动编辑器 } = await import("../common/editor.ts");
 	let 当前 = 读取配置();
 	function 重建(原文: 配置原文, 更新 = { ...原文 }) {
 		const 结果 = 生成(原文, 更新);
@@ -3299,54 +3171,111 @@ function 启动服务(
 		return 结果;
 	}
 	let 结果 = 重建(当前);
-	createServer(async (请求, 响应) => {
-		响应.setHeader("Cache-Control", "no-store");
-		if (请求.headers.host !== 主机) return 响应.writeHead(403).end();
+	let 收录中 = false;
+	const { 创建后处理接口 } = await import("./export-api.ts");
+	const 后处理 = 创建后处理接口(输出目录);
+	const { 前沿接口 } = await import("./frontier-api.ts");
+	await 启动编辑器("feihua", 端口, 打开, async (请求, 响应, 路径) => {
 		try {
-			const 路径 = 请求.url?.split("?")[0];
-			if (请求.method === "GET" && (路径 === "/" || 路径 === "/config")) {
+			if (请求.method === "GET" && (路径 === "/data" || 路径 === "/config")) {
 				const 原文 = 读取配置();
 				if (!isDeepStrictEqual(原文, 当前)) 结果 = 重建(原文);
-				const 内容 = 路径 === "/" ? 结果.页面 : 结果.配置页();
+				if (路径 === "/config")
+					return 响应
+						.writeHead(200, { "Content-Type": "application/json" })
+						.end(JSON.stringify(结果.配置数据()));
 				return 响应
-					.writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
-					.end(内容);
+					.writeHead(200, { "Content-Type": "application/json" })
+					.end(JSON.stringify(结果.核查数据));
 			}
-			if (请求.method !== "POST" || 路径 !== "/save")
-				return 响应.writeHead(404).end();
 			if (
-				请求.headers.origin !== 地址 ||
-				请求.headers["content-type"] !== "application/json"
+				请求.method === "GET" &&
+				(路径 === "/frontier" || 路径.startsWith("/frontier/"))
 			)
-				return 响应.writeHead(403).end();
+				return await 前沿接口(响应, 路径);
+			if (请求.method === "GET" && 路径.startsWith("/exports/"))
+				return 后处理.下载(路径.slice(9), 响应);
+			if (
+				请求.method !== "POST" ||
+				(路径 !== "/save" && 路径 !== "/postprocess" && 路径 !== "/frontier")
+			)
+				return 响应.writeHead(404).end();
 			let 正文 = "";
 			请求.setEncoding("utf8");
 			for await (const 块 of 请求) {
 				正文 += 块;
-				if (正文.length > 65536) return 响应.writeHead(413).end();
+				if (正文.length > (路径 === "/postprocess" ? 2_000_000 : 65536))
+					return 响应.writeHead(413).end();
 			}
-			const { 版本, id, 禁用, 归并, 添加 } = JSON.parse(正文);
+			const 操作 = JSON.parse(正文);
+			if (路径 === "/frontier")
+				return await 前沿接口(响应, 路径, 操作.版本 ?? "");
+			const { 版本, id, 禁用, 归并, 形托, 添加, 取法 } = 操作;
+			if (后处理.运行中)
+				return 响应.writeHead(409).end("正在生成报告，请稍后重试。");
+			if (收录中) return 响应.writeHead(409).end("正在收录字根，请稍后重试。");
 			if (版本 !== 配置版本(当前) || !isDeepStrictEqual(读取配置(), 当前))
 				return 响应.writeHead(409).end("配置已变更，请刷新核查页后重试。");
+			if (路径 === "/postprocess") {
+				await 后处理.生成(操作);
+				return 响应.writeHead(204).end();
+			}
 			const 更新 = { ...当前 };
 			let 序号 = id;
 			if (typeof 添加 === "string") {
-				const 新增 = 结果.分配额外字根(添加);
-				const 基础 = 当前.额外.trimEnd();
-				更新.额外 = 基础 ? `${基础}\n${新增.行}\n` : `${新增.行}\n`;
-				序号 = 新增.id;
-			} else if (typeof 禁用 === "boolean") {
-				if (
-					typeof id !== "string" ||
-					!/^f[0-9a-f]{4}$/.test(id) ||
-					!(禁用
-						? 结果.展示.字根.some(
-								(根) => 根.备选 && 根.名称 === `字形-${id}`,
-							) || 结果.暂未入拆分.has(`字形-${id}`)
-						: 结果.手动禁用.has(`字形-${id}`))
-				)
-					throw Error("不可编辑的动态字根");
-				更新.额外 = 更改禁用(当前.额外, id, 禁用);
+				const 笔画 = 结果.取待收录笔画(添加);
+				收录中 = true;
+				try {
+					let 预演编号: number | undefined;
+					let 预演缓存: ReturnType<typeof 创建缓存> | undefined;
+					const 部件数据 = await 收录字根(
+						笔画,
+						(形) =>
+							笔形签名(
+								new 部件(形),
+								形.strokes.map((_, i) => i),
+							) === 添加,
+						(形) => {
+							if (共享字形.has(形.id))
+								throw Error("本地已存在该编号，请检查字库及方案覆盖。");
+							预演编号 = 形.id;
+							预演缓存 = 创建缓存([...共享数据, 形]);
+							const 预演 = 生成(当前, 当前, 预演缓存);
+							if (预演.未收录(添加)) throw Error("候选未能匹配新部件");
+							if (!isDeepStrictEqual(读取配置(), 更新))
+								throw Error("配置已变更，请刷新重试。");
+						},
+					);
+					序号 = 格式化字形ID(部件数据.id);
+					共享数据.push(部件数据);
+					共享字形.set(部件数据.id, 部件数据);
+					重载(预演编号 === 部件数据.id && 预演缓存 ? 预演缓存 : 创建缓存());
+					try {
+						结果 = 重建(读取配置());
+					} catch (错误) {
+						throw Error(
+							`字根 ${序号} 已同步，报告重建失败，请重启服务：${错误}`,
+						);
+					}
+					return 响应
+						.writeHead(200, { "Content-Type": "application/json" })
+						.end(JSON.stringify(序号));
+				} finally {
+					收录中 = false;
+				}
+			} else if (取法 !== undefined) {
+				const 项 = 结果.核查取法.get(取法);
+				if (!项 || typeof 禁用 !== "boolean" || 项.禁用 === 禁用)
+					throw Error("无效的正根取法或禁用状态");
+				const 列表 = new Set(结果.禁用取法);
+				if (禁用) 列表.add(取法);
+				else 列表.delete(取法);
+				更新.禁用取法 = dump([...列表].sort());
+				序号 = 格式化字形ID(项.id);
+			} else if (形托 !== undefined) {
+				const 修改 = 修改形托记录(结果.形托表, id, 形托, 结果.编辑笔顺);
+				更新.形托 = 修改.形托;
+				序号 = 修改.id;
 			} else {
 				const 修改 = 修改归并记录(结果.归并组, id, 归并, 结果.编辑笔顺);
 				更新.归并 = 修改.归并;
@@ -3361,21 +3290,6 @@ function 启动服务(
 				.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" })
 				.end(错误 instanceof Error ? 错误.message : String(错误));
 		}
-	}).listen(端口, "127.0.0.1", () => {
-		const 网址 = `${地址}/#roots`;
-		console.log(`飞花核查页 ${网址}`);
-		if (打开)
-			execFile(
-				process.platform === "darwin"
-					? "open"
-					: process.platform === "win32"
-						? "explorer.exe"
-						: "xdg-open",
-				[网址],
-				(错误) => {
-					if (错误) console.warn(`请在浏览器中打开 ${网址}`);
-				},
-			);
 	});
 }
 
@@ -3410,7 +3324,7 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
 			throw Error("无效端口");
 		const 开始 = performance.now();
 		const 下载 = 下载字频();
-		const 缓存 = 创建缓存();
+		let 缓存 = 创建缓存();
 		const 字频 = await 下载;
 		console.log(
 			`初始化耗时 ${((performance.now() - 开始) / 1000).toFixed(2)} 秒`,
@@ -3418,12 +3332,23 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
 		const 参数 = {
 			拆分公理: values.axiom,
 			同根数规则,
-			缓存,
 		} as const;
-		if (values.cli) 准备飞花(字频, true, 参数);
+		if (values.cli) 准备飞花(字频, true, { ...参数, 缓存 });
 		else
-			启动服务(端口, !values["no-open"], (原文, 更新) =>
-				准备飞花(字频, true, { ...参数, 原文, 更新, 服务: true }),
+			await 启动服务(
+				端口,
+				!values["no-open"],
+				(原文, 更新, 预演缓存) =>
+					准备飞花(字频, !预演缓存, {
+						...参数,
+						缓存: 预演缓存 ?? 缓存,
+						原文,
+						更新,
+						服务: true,
+					}),
+				(新缓存) => {
+					缓存 = 新缓存;
+				},
 			);
 	}
 }
