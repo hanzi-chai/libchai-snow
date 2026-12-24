@@ -418,7 +418,7 @@ export function 帕累托前沿() {
 							<b>{数据.扩展.length} 个非支配点</b>
 						</>
 					)}
-					<small>ρ = 3，遍历全部 λ 分界点和区间</small>
+					<small>ρ = 3，λ ≤ 5，遍历全部 λ 分界点和区间</small>
 				</div>
 			)}
 			<output>

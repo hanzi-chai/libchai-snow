@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { 配置数据 } from "../common/glyph-config";
-import { 字形图, 搜索 } from "../common/ui";
-import { use飞花, 根号 } from "./components/model";
+import { 字形图, 搜索, 搜索条件 } from "../common/ui";
+import { use飞花 } from "./components/model";
 export default function 配置页() {
 	const [词, 查询] = useState("");
 	const [分区, 设置] = useState<配置数据>([]);
@@ -18,28 +18,26 @@ export default function 配置页() {
 			})
 			.catch((e) => 提示(String(e)));
 	}, []);
-	const q = 根号(词.trim().toLowerCase());
+	const 检索 = 搜索条件(词);
 	const 区 = 分区
 		.map((x) => ({
 			...x,
-			条目: x.条目.filter((t) =>
-				[
-					x.标题,
-					t.标题,
-					t.说明,
-					...(t.对照?.flatMap((v) => [v.标题, ...v.图.map((g) => g.结构)]) ??
-						[]),
-				]
-					.join(" ")
-					.toLowerCase()
-					.includes(q),
+			条目: x.条目.filter(
+				(t) =>
+					[x.标题, x.字段, t.标题, t.说明].some(检索.文本) ||
+					t.对照?.some(
+						(v) =>
+							检索.编号(v.id) ||
+							检索.文本(v.标题) ||
+							v.图.some((g) => 检索.笔顺(g.笔顺) || 检索.文本(g.结构)),
+					),
 			),
 		}))
 		.filter((x) => x.条目.length);
 	return (
 		<div id="data-panel">
 			<div className="行">
-				<搜索 值={词} 改={查询} 提示="搜索汉字、字形 ID 或规则" />
+				<搜索 条件={检索} 改={查询} 附加="规则" />
 				{区.map((x) => (
 					<a key={x.字段} href={`#${x.字段}`}>
 						{x.标题}

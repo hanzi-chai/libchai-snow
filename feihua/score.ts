@@ -4,33 +4,32 @@ import { join, resolve } from "node:path";
 import type { Solution, SolutionScoreResult } from "libchai-evolve";
 
 const 小集合键 = "aoeiuv;/";
-const 原位声母 = "bpmfdtnlgkhjqxzcsr";
-const 大集合键 = `${原位声母}yw`;
+const 大集合键 = "bpmfdtnlgkhjqxzcsryw";
 export const 键表 = `${小集合键 + 大集合键},.`;
 export const 默认声键 = Object.fromEntries([...大集合键].map((k) => [k, k]));
-export const SMALL_MEMORY_COST_LIMIT = 50;
-export const TOTAL_ROOT_LIMIT = 380;
+export const SMALL_MEMORY_COST_LIMIT = 40;
+export const TOTAL_ROOT_LIMIT = 400;
 const COMPLEMENT_MEMORY_COST_LIMIT = 30;
-export const 关联成本 = 0.25;
 export const 均衡一级简码码长 = 1.5;
 
-export type 英文键域 = "small" | "complement" | "full" | "same_stroke";
+export type 英文键域 = "small" | "complement" | "full";
 export type 求解字根 = {
 	weak?: boolean;
-	written?: boolean;
 	id: string;
 	domain: 英文键域;
 	optional?: boolean;
 	fixed_key?: string;
-	weight?: number;
-	anchors?: string[];
+	small_memory_free?: boolean;
+	initials?: string[];
 	shape_keys?: string[];
-	final_keys?: string[];
-	key_name_initial?: string;
+	finals?: string[];
+	key_name?: boolean;
 };
-export type 求解扩展拆分 =
-	| { root: string; rest: string[] }
-	| { initial: string; rest: string[] };
+type 正根拆分 = ({ root: string } | { initial: string }) & {
+	rest: string[];
+	preferred?: number[];
+};
+export type 求解扩展拆分 = 正根拆分 | { last_first: (number | null)[] };
 export type 求解部件 = {
 	id: string;
 	splits: string[][];
@@ -49,7 +48,7 @@ export type 求解字 = {
 };
 export type 飞花输入 = {
 	roots: 求解字根[];
-	same_stroke_roots: [string, string, string] | null;
+	same_stroke_roots: [string, string, string];
 	same_key_groups: string[][];
 	same_zone_groups: string[][];
 	memory_edges: [string, string][];
@@ -103,7 +102,8 @@ export function loadData(路径: string) {
 	);
 	const { chars, roots, components, words } = 输入;
 	const 根表 = new Map(roots.map((r) => [r.id, r]));
-	const 件表 = new Map(components.map((c) => [c.id, c]));
+	const 成字根 = new Set(chars.flatMap((c) => (c.root ? [c.root] : [])));
+	const 件表 = new Map(components.map((c, 序号) => [c.id, { ...c, 序号 }]));
 	const 邻居: Record<string, string[]> = Object.create(null);
 	for (const r of roots) 邻居[r.id] = [];
 	for (const [a, b] of 输入.memory_edges) {
@@ -127,49 +127,70 @@ export function loadData(路径: string) {
 	});
 	const 词 = [...words].sort((a, b) => b.frequency - a.frequency);
 	const 总词频 = 词.reduce((和, w) => 和 + w.frequency, 0);
-	return { 输入, 根表, 件表, 邻居, 字, 字频, 频序权重, 当量权重, 词, 总词频 };
+	return {
+		输入,
+		根表,
+		成字根,
+		件表,
+		邻居,
+		字,
+		字频,
+		频序权重,
+		当量权重,
+		词,
+		总词频,
+	};
 }
 export type FeihuaData = ReturnType<typeof loadData>;
 
-// 非零声母只能原位或两两互换，每对至少包含 z、y 之一。
-function 生成键表(声键: Record<string, string>) {
-	if (Object.keys(声键).length !== 大集合键.length)
-		throw Error("initial_keys 须完整指定 20 个单字母非零声母");
-	const 换位 = ["z", "y"].filter((声) => 声键[声] === "v");
-	if (换位.length > 1) throw Error("z 与 y 不能同时使用 v");
-	const 实际键表 = [...键表];
-	if (换位.length) {
-		const i = 键表.indexOf(换位[0]);
-		const j = 键表.indexOf("v");
-		[实际键表[i], 实际键表[j]] = [实际键表[j], 实际键表[i]];
-	}
-	const 声母键 = 实际键表.slice(8, 28);
+const 补集合键 = `${大集合键},.`;
+const 键域: Record<英文键域, string> = {
+	small: 小集合键,
+	complement: 补集合键,
+	full: 键表,
+};
+
+function 校验声键(声键: Record<string, string>) {
+	检查(
+		Object.keys(声键).length === 大集合键.length,
+		"initial_keys 须完整指定 20 个单字母非零声母",
+	);
+	检查(
+		(声键.z === "f" && 声键.y === "k") || (声键.z === "k" && 声键.y === "f"),
+		`声母 z、y 须与键位 f、k 一一对应：z→${声键.z}，y→${声键.y}`,
+	);
+	检查(
+		(声键.f === "z" && 声键.k === "y") || (声键.f === "y" && 声键.k === "z"),
+		`声母 f、k 须与键位 z、y 一一对应：f→${声键.f}，k→${声键.k}`,
+	);
 	for (const 声 of 大集合键) {
-		const 键 = 声键[声];
-		if (typeof 键 !== "string" || 键.length !== 1 || !声母键.includes(键))
-			throw Error(`声母 ${声} 须指定大集合键`);
-		if (键 === 声 || 换位.includes(声)) continue;
-		if (声键[键] !== 声 || (!"zy".includes(声) && !"zy".includes(键)))
-			throw Error(`声母 ${声} → ${键} 非法，只允许 z 或 y 与另一声母或 v 互换`);
+		if (!"zyfk".includes(声))
+			检查(声键[声] === 声, `声母 ${声} 须留在原键：${声键[声]}`);
 	}
-	return 实际键表.join("");
+}
+
+export type 记忆方式 = "键名" | "声母" | "形托" | "韵母" | "无理";
+function 主根成本(方式: 记忆方式, 小集合: boolean) {
+	switch (方式) {
+		case "键名":
+		case "声母":
+			return 0;
+		case "形托":
+			return 小集合 ? 0.25 : 0.5;
+		case "韵母":
+			return 0.5;
+		case "无理":
+			return 1;
+	}
 }
 
 function 布局(data: FeihuaData, 解: 解文件) {
 	const { 输入, 根表 } = data;
 	const { initial_keys: 声键, assignments: 安排, key_name_roots: 键名 } = 解;
 	const { "0": 零, ...非零 } = 声键;
-	const 实际键表 = 生成键表(非零);
-	const 小 = 实际键表.slice(0, 8),
-		大 = 实际键表.slice(8, 28);
-	const 键域 = {
-		small: 小,
-		same_stroke: 小.slice(5),
-		complement: `${大},.`,
-		full: 实际键表,
-	};
+	校验声键(非零);
 	检查(
-		typeof 零 === "string" && 零.length === 1 && 大.includes(零),
+		typeof 零 === "string" && 零.length === 1 && 大集合键.includes(零),
 		"零声母须落大集合",
 	);
 	for (const id of Object.keys(安排))
@@ -177,53 +198,107 @@ function 布局(data: FeihuaData, 解: 解文件) {
 	const 键: 映射 = Object.create(null);
 	const 锚点 = new Set<string>(),
 		直取根 = new Set<string>();
-	let 总字根数 = 0;
+	const 记忆分组 = new Map<string, { 方式: 记忆方式; 附形: string[] }>();
+	let 小集合记忆成本 = 0,
+		补集合记忆成本 = 0,
+		总字根数 = 0;
+	// 先登记全部主根。附形只能引用这张表，不能互相引用。
 	for (const r of 输入.roots) {
-		const { id, anchors = [] } = r;
+		const { id } = r;
 		const 值 = r.fixed_key ?? 安排[id];
 		if (值 === undefined && r.optional) continue;
 		检查(typeof 值 === "string", `字根 ${id} 缺少合法安排`);
+		总字根数++;
+		if (值.startsWith("^")) continue;
+
+		let 方式: 记忆方式;
 		if (值.startsWith("@")) {
 			const 声 = 值.slice(1);
-			检查(anchors.includes(声), `字根 ${id} 不能使用 ${值}`);
+			检查(r.initials?.includes(声), `字根 ${id} 不能使用 ${值}`);
 			锚点.add(id);
 			键[id] = 声键[声];
+			方式 = "声母";
 		} else {
-			检查(
-				值.length === 1 && !anchors.some((s) => 声键[s] === 值),
-				`字根 ${id} 直接落键无效`,
-			);
-			键[id] = 值;
-			if (!小.includes(值)) {
-				检查(!r.weak, `弱字根 ${id} 落补集合须使用声母锚点`);
-				直取根.add(id);
-			}
+			const 前缀 = 值[0];
+			const k = 前缀 === "=" || 前缀 === "~" ? 值.slice(1) : 值;
+			检查(k.length === 1 && 键表.includes(k), `字根 ${id} 安排无效：${值}`);
+			键[id] = k;
+			if (前缀 === "=") {
+				检查(r.shape_keys?.includes(k), `字根 ${id} 不能用形托 ${值}`);
+				方式 = "形托";
+			} else if (前缀 === "~") {
+				检查(r.finals?.includes(k), `字根 ${id} 不能用韵母 ${值}`);
+				方式 = "韵母";
+			} else 方式 = "无理";
 		}
+		const 在小集合 = 小集合键.includes(键[id]);
+		if (在小集合 && r.small_memory_free) 方式 = "键名";
+		记忆分组.set(id, { 方式, 附形: [] });
+		if (在小集合) 小集合记忆成本 += 主根成本(方式, true);
+		else 补集合记忆成本 += 主根成本(方式, false);
+	}
+	for (const r of 输入.roots) {
+		const { id } = r;
+		const 值 = r.fixed_key ?? 安排[id];
+		if (值 === undefined) continue;
+		if (值.startsWith("^")) {
+			const 父 = 值.slice(1);
+			const 组 = 记忆分组.get(父);
+			检查(组, `附形 ${id} 必须引用已启用的独立主根：${父}`);
+			检查(data.邻居[id].includes(父), `附形 ${id} 与主根 ${父} 缺少关联边`);
+			键[id] = 键[父];
+			检查(
+				!(小集合键.includes(键[id]) && r.small_memory_free),
+				`字根 ${id} 须独立记忆`,
+			);
+			// 非成字根也可能有声母读音，限小集合的成字根只提供韵母。
+			if (组.方式 === "声母" && data.成字根.has(id)) {
+				检查(
+					r.initials?.includes(安排[父].slice(1)),
+					`附形 ${id} 的声母与主根 ${父} 的音托 ${安排[父]} 不符`,
+				);
+			} else if (组.方式 === "韵母" && r.finals?.length) {
+				检查(
+					r.finals.includes(键[父]),
+					`附形 ${id} 的韵母与主根 ${父} 的音托 ${安排[父]} 不符`,
+				);
+			}
+			组.附形.push(id);
+		}
+		const k = 键[id];
 		检查(
-			键域[r.domain].includes(键[id]) && (!r.optional || 小.includes(键[id])),
+			键域[r.domain].includes(k) && (!r.optional || 小集合键.includes(k)),
 			`字根 ${id} 超出键域`,
 		);
-		总字根数 += r.weight ?? 1;
+		if (!锚点.has(id) && !小集合键.includes(k)) {
+			检查(
+				!r.weak || 值.startsWith("^"),
+				`弱字根 ${id} 落补集合须使用声母锚点或作为一级附形`,
+			);
+			// 附形落在自身声母键时仍按拆分取码，不产生额外的键名字。
+			if (r.initials?.some((s) => 声键[s] === k))
+				检查(值.startsWith("^"), `字根 ${id} 须使用声母锚点`);
+			else 直取根.add(id);
+		}
 	}
 	for (const [k, id] of Object.entries(键名)) {
 		const r = 根表.get(id);
 		检查(
-			r?.key_name_initial &&
+			r?.key_name &&
 				!r.weak &&
-				声键[r.key_name_initial] === k &&
+				r.initials?.length === 1 &&
+				声键[r.initials[0]] === k &&
 				键[id] === k &&
 				锚点.has(id),
 			`无效键名字根 ${k} → ${id}`,
 		);
 		直取根.add(id);
 	}
-	const 同笔 = 输入.same_stroke_roots;
-	if (同笔)
-		检查(
-			new Set(同笔.map((r) => 键[r])).size === 3 &&
-				同笔.every((r) => 键域.same_stroke.includes(键[r])),
-			"同笔三根须各占一个同笔键",
-		);
+	const 同笔键 = new Set(输入.same_stroke_roots.map((id) => 键[id]));
+	检查(
+		[..."v;/"].every((k) => 同笔键.has(k)),
+		"同笔三根须各占一个同笔键",
+	);
 	const 同键 = (组: string[]) =>
 		检查(
 			new Set(组.map((r) => 键[r]).filter(Boolean)).size <= 1,
@@ -231,83 +306,28 @@ function 布局(data: FeihuaData, 解: 解文件) {
 		);
 	输入.same_key_groups.forEach(同键);
 	for (const 组 of 输入.same_zone_groups) {
-		同键(组.filter((r) => 小.includes(键[r])));
-		同键(组.filter((r) => !小.includes(键[r])));
+		同键(组.filter((r) => 小集合键.includes(键[r])));
+		同键(组.filter((r) => !小集合键.includes(键[r])));
 	}
-	return { 键, 锚点, 直取根, 总字根数, 声键, 实际键表 };
+	return {
+		键,
+		锚点,
+		直取根,
+		总字根数,
+		声键,
+		记忆分组,
+		小集合记忆成本,
+		补集合记忆成本,
+	};
 }
 type 布局结果 = ReturnType<typeof 布局>;
 
-export type 记忆方式 = "声母" | "形托" | "韵母" | "无理";
-export function 独立线索(
-	r: 求解字根,
-	槽: string,
-	锚点 = false,
-): { 类型: 记忆方式; 成本: number } {
-	if (锚点) return { 类型: "声母", 成本: 0 };
-	if (r.shape_keys?.includes(槽))
-		return { 类型: "形托", 成本: 小集合键.includes(槽) ? 0.25 : 0.5 };
-	if (r.final_keys?.includes(槽)) return { 类型: "韵母", 成本: 0.5 };
-	return { 类型: "无理", 成本: 1 };
-}
-
-// 各同键连通分量独立计费。保留主根和成员，供字根图使用。
-function 记忆成本(
-	{ 输入, 邻居 }: FeihuaData,
-	{ 键, 锚点, 实际键表 }: 布局结果,
-) {
-	let 小集合记忆成本 = 0,
-		补集合记忆成本 = 0;
-	const 记忆分量: {
-		键: string;
-		成员: string[];
-		主根列: { 主根: string; 方式: 记忆方式 }[];
-	}[] = [];
-	for (const [i, k] of [...实际键表].entries()) {
-		const 同键 = 输入.roots.filter((r) => 键[r.id] === k);
-		const 线索 = Object.fromEntries(
-			同键.map((r) => [r.id, 独立线索(r, 键表[i], 锚点.has(r.id))]),
-		);
-		const 必选 = new Set(
-			同键
-				.filter((r) => 锚点.has(r.id) || (i >= 8 && i < 28 && r.written))
-				.map((r) => r.id),
-		);
-		const 剩余 = new Set(
-			同键
-				.map((r) => r.id)
-				.sort((a, b) => Number(锚点.has(a)) - Number(锚点.has(b))),
-		);
-		let 成本 = 0;
-		for (const 起点 of 剩余) {
-			const 块 = [起点];
-			剩余.delete(起点);
-			for (const r of 块)
-				for (const v of 邻居[r]) if (剩余.delete(v)) 块.push(v);
-			const 主根列 = 块.filter((r) => 必选.has(r));
-			const 单价 = (r: string) => 线索[r].成本;
-			if (!主根列.length)
-				主根列.push(块.reduce((a, b) => (单价(a) <= 单价(b) ? a : b)));
-			成本 += (块.length - 主根列.length) * 关联成本;
-			for (const r of 主根列) 成本 += 单价(r);
-			记忆分量.push({
-				键: k,
-				成员: 块,
-				主根列: 主根列.map((主根) => ({ 主根, 方式: 线索[主根].类型 })),
-			});
-		}
-		if (i < 8) 小集合记忆成本 += 成本;
-		else 补集合记忆成本 += 成本;
-	}
-	return { 小集合记忆成本, 补集合记忆成本, 记忆分量 };
-}
-
 function 编码(
 	{ 输入, 件表, 字 }: FeihuaData,
-	{ 键, 直取根, 声键, 实际键表 }: 布局结果,
+	{ 键, 直取根, 声键 }: 布局结果,
 	解: 解文件,
 ) {
-	const 小根 = (r: string) => 实际键表.slice(0, 8).includes(键[r]);
+	const 小根 = (r: string) => 小集合键.includes(键[r]);
 	const 根键 = (r: string) => 键[r];
 	const 基本: 映射 = Object.create(null),
 		扩展: 映射 = Object.create(null);
@@ -323,13 +343,26 @@ function 编码(
 			.map((c) => c.whole),
 	);
 	for (const [id, i] of Object.entries(解.extended_splits)) {
-		const 分 = 件表.get(id)?.extended_splits?.[i];
+		const 件 = 件表.get(id);
+		检查(件 && Number.isInteger(i) && 需拆.has(id), `无效扩展拆分 ${id}`);
+		const 各项 = 件.extended_splits ?? [];
+		const 分 = 各项[i];
+		检查(分, `无效扩展拆分 ${id}`);
+		if ("last_first" in 分) {
+			const 选号 = 基本拆分[件.序号];
+			const 根 = 件.splits[选号];
+			const 末 = 分.last_first[选号];
+			检查(末 != null && 根[末] && 根[末] !== 根[0], `部件 ${id} 不能取末首`);
+			扩展[id] = 根键(根[末]) + 根键(根[0]);
+			continue;
+		}
+		检查(分.rest.every(小根), `部件 ${id} 的余根须落小集合`);
 		检查(
-			分 && Number.isInteger(i) && 需拆.has(id) && 分.rest.every(小根),
-			`无效扩展拆分 ${id}`,
+			!分.preferred?.some((j) => "rest" in 各项[j] && 各项[j].rest.every(小根)),
+			`部件 ${id} 同一正根取法有更优先的可行余拆`,
 		);
 		const 首 = "root" in 分 ? 键[分.root] : 声键[分.initial];
-		检查(首 && 实际键表.slice(8).includes(首), `部件 ${id} 的正根须落补集合`);
+		检查(首 && 补集合键.includes(首), `部件 ${id} 的正根须落补集合`);
 		扩展[id] = 首 + 分.rest.slice(0, 2).map(根键).join("");
 	}
 	for (const 组 of 输入.extended_constraints) {
@@ -341,7 +374,7 @@ function 编码(
 			const k = 键[root];
 			检查(
 				解.key_name_roots[k] === root || !initials.some((s) => 声键[s] === k),
-				`无理字根与「${char}」声母同键`,
+				`补集合直取根与「${char}」声母同键`,
 			);
 			return k;
 		}
@@ -596,7 +629,6 @@ function 统计器({ 线性, 陈 }: ReturnType<typeof 读取表>) {
 export function 准备分析(解: unknown, data: FeihuaData) {
 	校验结构(解);
 	const 方案 = 布局(data, 解);
-	const 记忆 = 记忆成本(data, 方案);
 	const { 基本拆分, 全码, 词码 } = 编码(data, 方案, 解);
 
 	const { 字频, 频序权重, 当量权重, 字, 输入 } = data;
@@ -662,7 +694,6 @@ export function 准备分析(解: unknown, data: FeihuaData) {
 			const 当量惩罚 = 0.18 * 单字.线性 + 0.02 * 词.线性;
 			return {
 				...方案,
-				...记忆,
 				解,
 				基本拆分,
 				码表行,
@@ -683,7 +714,6 @@ export function 准备分析(解: unknown, data: FeihuaData) {
 				按键分布,
 				按键分布偏离,
 				按键分布惩罚,
-				声母移位数: [...原位声母].filter((s) => 方案.声键[s] !== s).length,
 				平均码长: 单字.码长,
 				原均衡平均码长,
 				扩展拆分部件数,
@@ -740,7 +770,6 @@ export function 汇总评分(analysis: FeihuaAnalysis) {
 		key_distribution: analysis.按键分布,
 		key_distribution_loss: analysis.按键分布偏离,
 		key_distribution_penalty: analysis.按键分布惩罚,
-		moved_initial_count: analysis.声母移位数,
 		base_balanced_average_code_length: analysis.原均衡平均码长,
 		equivalence_penalty: analysis.当量惩罚,
 		character_chen_equivalence: analysis.单字陈当量,

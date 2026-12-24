@@ -9,7 +9,7 @@ import {
 import type { ServerResponse } from "node:http";
 import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
-import type { 分配点, 扩展结果 } from "./expand-frontier";
+import { type 分配点, type 扩展结果, 默认最大权重 } from "./expand-frontier";
 
 const 演化目录 = resolve(import.meta.dirname, "../output/evolve");
 function 最新运行() {
@@ -70,6 +70,7 @@ function 读取记录(轮: NonNullable<ReturnType<typeof 最新运行>>) {
 		结果?.samples &&
 		结果.rhos.length === 1 &&
 		结果.rhos[0] === 3 &&
+		结果.maxLambda === 默认最大权重 &&
 		结果.input === 输入 &&
 		结果.layouts === 原始.length;
 	return { 原始, 结果: 可用 ? 结果 : undefined };

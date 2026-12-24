@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { 搜索, 筛选 } from "../common/ui";
-import { use飞花, 根, 根号 } from "./components/model";
+import { use飞花, 根 } from "./components/model";
 
 const 名 = ["1 声母", "2 首根", "3 次根", "4 第三根"];
 export default function 统计页() {
@@ -10,7 +10,8 @@ export default function 统计页() {
 	const [域, 选] = useState("");
 	const [位置, 改] = useState([1]);
 	const [页, 翻页] = useState(1);
-	const q = 根号(词.trim().toLowerCase());
+	const 检索 = 索引.搜索(词);
+	const { 命中 } = 检索;
 	const 表 = (范围 ? 数据.初始拆分表.slice(0, 620) : 数据.初始拆分表).filter(
 		(x) => 位置.includes(1) || !域 || 域 === x.首根键域,
 	);
@@ -29,18 +30,14 @@ export default function 统计页() {
 	const 项 = [...组.values()]
 		.filter(
 			(g) =>
-				!q ||
-				g.字.has(q) ||
-				[...g.字.values()].some((id) => id.includes(q)) ||
+				检索.空 ||
+				[...g.字.values()].some(命中) ||
 				g.组合.some((v, i) =>
-					(位置[i] === 0
-						? v === "0"
-							? "零声母"
-							: v
+					位置[i] === 0
+						? 检索.文本(v === "0" ? "零声母" : v)
 						: v
-							? 索引.根标题(v)
-							: "空"
-					).includes(q),
+							? 命中(v)
+							: 检索.文本("空"),
 				),
 		)
 		.sort((a, b) => b.条目 - a.条目);
@@ -49,12 +46,12 @@ export default function 统计页() {
 		<>
 			<div className="行">
 				<搜索
-					值={词}
+					条件={检索}
 					改={(v) => {
 						查询(v);
 						翻页(1);
 					}}
-					提示="筛选例字、字形 ID、声母或字根"
+					附加="声母"
 				/>
 				<筛选
 					名="范围"

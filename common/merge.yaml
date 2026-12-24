@@ -1,4 +1,4 @@
-- {type: 同笔重复, group: ["00100", "00125", "00140", "00141", "00173", "00174", 001a6, 001aa], strong: true}
+- {type: 同笔重复, group: ["00100", "00125", "00126", "00140", "00141", "00173", "00174", 001a6, 001aa], strong: true}
 - {type: 同笔重复, group: ["00200", 0024d, 0027f, 002b2, 002f4], strong: true}
 - {type: 同笔重复, group: [d89fc, 0035e, "003e0"], strong: true}
 - {type: 认同, group: ["00105", "00122"], strong: true, fold: true}
@@ -21,7 +21,7 @@
 - {type: 字源, group: [0037c, 002ae], strong: true}
 - {type: 字源, group: ["003e9", 002af, "00366"], strong: true}
 - {type: 字源, group: ["34204", 002f0], strong: true}
-- {type: 字源, group: ["00340", "00342", 1850e], strong: true}
+- {type: 字源, group: ["00340", "00342", 1850e, 0060e], strong: true}
 - {type: 字源, group: ["00386", "00395", "00399"], strong: true}
 - {type: 字源, group: ["00409", "003e6"], strong: true}
 - {type: 字源, group: ["00436", 0070e], strong: true}
@@ -101,7 +101,6 @@
 - {type: 笔画按类一致, group: [003bd, 003be]}
 - {type: 笔画按类一致, group: [003d4, 003d5, 003d6]}
 - {type: 笔画按类一致, group: [003ec, 003ed, 003ee, 003ef]}
-- {type: 笔画按类一致, group: [003f6, 003f7]}
 - {type: 笔画按类一致, group: ["00401", "00402"]}
 - {type: 笔画按类一致, group: ["00407", "00408"]}
 - {type: 笔画按类一致, group: ["00409", 0040a, 0040b]}
@@ -223,7 +222,7 @@
 - {type: 整体轮廓一致, group: [0017e, "00130", "00178", "00112"]}
 - {type: 整体轮廓一致, group: [0018e, "00158"]}
 - {type: 整体轮廓一致, group: [0020e, "00202"]}
-- {type: 整体轮廓一致, group: ["00214", "00112", "00113"]}
+- {type: 整体轮廓一致, group: ["00214", "00112", "00113", d8a03]}
 - {type: 整体轮廓一致, group: ["00217", "00225"]}
 - {type: 整体轮廓一致, group: [0021d, "00219"]}
 - {type: 整体轮廓一致, group: ["00237", 0031d]}

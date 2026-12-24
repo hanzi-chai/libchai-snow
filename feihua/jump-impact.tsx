@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { 搜索, 筛选 } from "../common/ui";
-import { use飞花, 根, 根号, 编号 } from "./components/model";
+import { use飞花, 根, 编号 } from "./components/model";
 export default function 跳取页() {
 	const { 数据, 索引 } = use飞花();
 	const [词, 查询] = useState("");
 	const [类别, 选] = useState("");
-	const q = 根号(词.trim().toLowerCase());
+	const 检索 = 索引.搜索(词);
+	const { 命中 } = 检索;
 	const { 必在小集合, 字数 } = 数据.跳取基线;
 	return (
 		<>
 			<div className="行">
-				<搜索 值={词} 改={查询} 提示="搜索字形 ID、字根或例字" />
+				<搜索 条件={检索} 改={查询} />
 				<筛选
 					名="类别"
 					值={类别}
@@ -33,10 +34,9 @@ export default function 跳取页() {
 					const 项 = 数据.跳取[k].filter(
 						(x) =>
 							(!类别 || 类别 === x.类别) &&
-							(!q ||
-								x.字根.includes(q) ||
-								x.同形.some((i) => 索引.标题(i).includes(q)) ||
-								x.例字.some((v) => v.字 === q || 编号(v.字形).includes(q))),
+							(命中(x.id) ||
+								x.同形.some(命中) ||
+								x.例字.some((v) => 命中(v.字形))),
 					);
 					return (
 						<section key={k} className="表">

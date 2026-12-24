@@ -16,41 +16,84 @@ solver --problem-dir DIR --time-budget SECONDS --seed SEED --threads 1
        --output SOLUTION --meta META [--init INITIAL_SOLUTION]
 ```
 
-读取 `DIR/output/input.json`。ID 是保留前导零的字符串，下标从 0 开始。输入类型见 [score.ts](score.ts) 开头。将统计写入 `META`，将 UTF-8 JSON 解写入 `SOLUTION`。热启动解格式相同。解恰含以下四个对象，最后两项可为空。
+读取 `DIR/output/input.json`，将统计写入 `META`，将 UTF-8 JSON 解写入 `SOLUTION`。热启动解格式相同。
 
-| 字段 | 键 → 值 |
-| --- | --- |
-| `initial_keys` | 全部 21 个声母 → 实际键 |
-| `assignments` | 每个启用的非固定字根 ID → 单键或 `@声母` |
-| `key_name_roots` | 设有键名的大集合键 → 字根 ID |
-| `extended_splits` | 使用扩展拆分的部件 ID → 该部件 `extended_splits` 数组下标 |
+### 输入与输出类型
+
+ID 保留前导零，下标从 0 开始。解恰含四个对象，最后两项可为空对象。类型与 [score.ts](score.ts) 对应。
+
+```ts
+type ID = string;
+type 字根 = {
+  id: ID;
+  domain: "small" | "complement" | "full";
+  fixed_key?: string; optional?: boolean;
+  weak?: boolean; small_memory_free?: boolean;
+  initials?: string[]; finals?: string[]; shape_keys?: string[];
+  key_name?: boolean;
+};
+type 扩展拆分 =
+  | (({ root: ID } | { initial: string }) & { rest: ID[]; preferred?: number[] })
+  | { last_first: (number | null)[] };
+type 来源 = { root: ID } | { component: ID; index: number };
+type 飞花输入 = {
+  roots: 字根[];
+  same_stroke_roots: [ID, ID, ID];
+  same_key_groups: ID[][];
+  same_zone_groups: ID[][];
+  memory_edges: [ID, ID][];
+  components: { id: ID; splits: ID[][]; extended_splits?: 扩展拆分[] }[];
+  extended_constraints: ID[][];
+  chars: {
+    char: string; initials: string[]; initial_counts?: number[]; frequency: number;
+    root?: ID; whole?: ID; sources?: 来源[];
+  }[];
+  words: { word: string; initials: string[]; frequency: number }[];
+};
+type 解文件 = {
+  initial_keys: Record<string, string>; // 全部 21 个声母 → 实际键
+  assignments: Record<ID, string>;     // 启用的非固定字根 → 五种记忆方式之一
+  key_name_roots: Record<string, ID>;   // 设有键名的大集合键 → 字根 ID
+  extended_splits: Record<ID, number>; // 部件 ID → 该部件的扩展拆分下标
+};
+```
 
 ## 键位与字根
 
-小集合默认 `aoeiuv;/`，大集合默认 `bpmfdtnlgkhjqxzcsryw`。补集合为大集合加 `,.`，全集为小集合与补集合共 30 键。
+小集合为 `aoeiuv;/`，大集合为 `bpmfdtnlgkhjqxzcsryw`，补集合为大集合加 `,.`，全集为小集合与补集合共 30 键。
 
-- 20 个非零声母默认各占同名字母。允许至多两对不相交的互换，每对必须含 `z` 或 `y`，另一方可为非零声母或 `v`。零声母 `0` 任选换位后的大集合键。
-- 与 `v` 交换时两键互换集合，原 `v` 槽位的同笔、形托、韵母随之转移。例如 `z↔v` 后，`z` 属于小集合，声母 `z` 落在 `v`。`v` 不新增声母。
+- 20 个非零声母与大集合的 20 个键一一对应：声母 `z`、`y` 与键位 `f`、`k` 一一对应，声母 `f`、`k` 与键位 `z`、`y` 一一对应（共 4 种对换方案），其余 16 个非零声母留在同名键。
+- 零声母 `0` 任选大集合中的一键，与该键的非零声母共用。
 - `roots` 中有 `fixed_key` 的根固定且不写入解。只有 `optional` 根可关闭，关闭时省略，启用时只可落小集合。
-- `domain` 限制最终键。`small`、`complement`、`full` 分别限小集合、补集合、全集。`same_stroke` 限原 `v;/` 三个槽位。若有 `same_stroke_roots`，三根须各占其中一键。
-- `@s` 跟随 `initial_keys[s]`，要求 `anchors` 包含 `s`。禁止直接填写任一可用声母锚点所占的键。`weak` 根落补集合时只能用锚点。
+- `domain` 限制最终键。`small`、`complement`、`full` 分别限小集合、补集合、全集。
+- 同笔根的 `domain` 为 `small`。`same_stroke_roots` 指定的三枚主根须各占 `v;/` 三键之一，互不重复。同组字根按 `same_key_groups` 跟随主根。
+- 独立主根落在自身可用声母锚点的键上时，必须使用对应的声母音托。附形可继承该键。
+- `weak` 根落补集合时只能用自身声母音托 `@s` 或作为一级附形 `^id`。预处理只标记可落补集合、恰好在一个字中作正根（`sources[0].root`）且同一强归并组内没有其他正根用字的根。
+- 字根的 `initials` 和 `finals` 分别列出自身可用的声母和韵母，缺省为空。强归并不共享声母。
 - `same_key_groups` 每组启用根须同键。`same_zone_groups` 每组在小集合内须同键，在补集合内也须同键。
 
 ## 硬预算
 
-**总字根数 ≤ 380**。累加全部启用根的 `weight`（缺省 1），含固定根。其余计算每个 ID 只算一次。
+**总字根数 ≤ 400**。`roots` 中每个启用的 ID 计 1，含固定根和附形。视觉折叠组只计主根。
 
-**小集合记忆成本 ≤ 50，补集合记忆成本 ≤ 30**。逐键计算，再按集合求和。每个根的独立成本取可用线索的最小值。
+**小集合记忆成本 ≤ 40，补集合记忆成本 ≤ 30**。按最终键所属集合累加。评分器按 `assignments` 声明的方式计费，不自动选择更便宜的线索或分组。
 
-| 声母锚点 | 命中 `shape_keys` | 命中 `final_keys` | 直接记忆 |
+| 写法 | 记忆方式 | 键位与条件 | 成本 |
 | --- | --- | --- | --- |
-| 0 | 小集合 0.25，补集合 0.5 | 0.5 | 1 |
+| `@s` | 声母音托 | `initials` 含声母 `s`，跟随 `initial_keys[s]` | 0 |
+| `~k` | 韵母音托 | `k` 在 `finals` 中 | 0.5 |
+| `=k` | 形托 | `k` 在 `shape_keys` 中 | 小集合 0.25，补集合 0.5 |
+| `k` | 无理记忆 | 实际单键，不使用线索 | 1 |
+| `^id` | 一级附形 | 继承主根 `id` 的实际键，二者须有 `memory_edges` 无向边 | 0 |
 
-用 `memory_edges` 中同键且两端启用的无向边求连通分量，含孤立根。每个分量的最小生成树成本可直接求得。
+前四种方式和固定根均为独立主根。每个主根可以带多个附形。附形只能引用已启用的主根，不能再带附形，也不继承声母锚点身份。所有键域、锚点及同键约束均按继承后的键检查。
 
-1. 标记所有声母锚点根，以及落在大集合的 `written` 根。
-2. 若无标记，标记一个独立成本最低的根。
-3. 标记根各计独立成本，其余每根计 0.25。乘 4 可用整数计算。
+小集合中 `small_memory_free` 为真的根必须独立，成本为 0，非固定根可直接写单键，也可带附形。
+
+只有主根使用音托时才检查附形读音。多音字任一读音匹配即可。
+
+- 声母音托 `@s` 下，若附形 ID 出现在 `chars[].root` 中，其自身的 `initials` 必须包含声母 `s`，仅键位相同不算匹配。
+- 韵母音托 `~k` 要求附形的 `finals` 在非空时包含 `k`。此项也适用于仅限小集合的字根。
 
 ## 全码
 
@@ -58,13 +101,28 @@ solver --problem-dir DIR --time-budget SECONDS --seed SEED --threads 1
 
 每个 `chars` 字的每个 `initials` 声母独立成条，即使同键也分别计分。全码为声母键加 1–3 个形键，按下列顺序确定形键。
 
-1. **直取**。若 `root` 是键名字根或补集合直接落键的根，只追加根键。键名字根须非弱、用锚点且根键和 `key_name_initial` 的声母键均等于指定键。补集合直接落键的根须避开该字所有声母键。
-2. **部件字**。`whole` 指定部件，默认取基本拆分前三根的键，只有一根时叠写两次。可改用扩展拆分，取正根和 `rest` 前两根。正根 `root` 须启用且落补集合，或用 `initial` 直接取声母键。所有余根须启用且落小集合。
+1. **直取**。若 `root` 是键名字根或落在补集合且避开自身全部声母键，只追加根键。只有 `key_name` 为 `true` 的非弱字根可在 `key_name_roots` 中指定为键名。该根须用唯一声母 `initials[0]` 的声母音托，且声母键须为指定键。附形落在自身声母键时按下面的拆分规则取码。
+2. **部件字**。`whole` 指定部件，默认取基本拆分前三根的键，只有一根时叠写两次。扩展拆分可按正根与余根取码，或按末笔、首笔所在的根取两键。
 3. **复合字**。按 `sources` 顺序取键。`{root}` 取根键，`{component,index}` 取指定部件基本拆分中对应根的键。缺项跳过。
 
-仅存在未直取部件字的 `whole` 可写入 `extended_splits`。每个 `extended_constraints` 组内符合此条件的部件须全用扩展拆分或全不用。
-
 `words` 的四键词码使用词内 `initials` 的声母键 s 和单字全码第二键 b。二字取 `s₁b₁s₂b₂`，三字取 `s₁s₂s₃b₃`，更长取 `s₁s₂s₃s₄`。
+
+### 扩展拆分
+
+`input.json` 的 `components[].extended_splits[]` 允许以下两种取法。两者都只影响部件独立成字时的编码，采用时均计入扩展部件数。
+
+**正根取法**含 `root`、`initial` 二者之一，另含余根列表 `rest` 和可选的 `preferred`。先取正根键，再取 `rest` 前至多两根的键。
+
+- `root` 引用 `roots` 中的字根 ID。该根须启用且落补集合，按其布局取键，重复引用只计一次。
+- `initial` 表示借用成字部件或成字复合体的声母，直接取 `initial_keys[initial]`。借音不新增 `roots` 或 `assignments` 条目，不占字根数和记忆成本。
+
+仅当正根未认同为已有字根且在 `minimal` 中成字时才借音。预处理按完整拼音累计单字词典频数，取最高频读音，同频取拼音升序第一项。正根只写该读音的声母，零声母写 `"0"`，不附字形 ID、汉字或拼音。声母换键时随 `initial_keys` 变化。采用借音的宿主仍计入目标中的扩展部件数。
+
+所有余根须启用且落小集合。同一正根取相同笔位时，余拆按基本拆分规则只取首条可行项。`preferred` 列出同一部件 `extended_splits` 中该取法更优先的下标（缺省为空）。只要其中任一项的 `rest` 全部启用且落小集合，就不能选当前项。
+
+**末首取法**仅含 `last_first` 数组，与该部件的 `splits` 逐项对应。令 `i` 为当前布局下首条可行基本拆分的下标，`k = last_first[i]` 为其中覆盖末笔的根的下标（从 0 起）。首末同根或该条拆分未启用末首取法时，`k` 为 `null`，禁止选择此项，也不得跳到其他基本拆分。否则依次取 `splits[i][k]` 和 `splits[i][0]` 的键，后者为首笔所在根。两根均依基本拆分落小集合。
+
+解的 `extended_splits` 只能为未直取部件字的 `whole` 指定下标。`extended_constraints` 列出唯一可选正根相同的部件组，组内符合此条件的部件须全用扩展拆分或全不用。已提供末首取法的部件不参与分组。预处理按原正根标识分组，求解器直接使用给定分组。同声母的不同正根可以独立选择，不能从 `initial` 或折叠后的 `root` 推断分组。
 
 ## 简码与评分
 

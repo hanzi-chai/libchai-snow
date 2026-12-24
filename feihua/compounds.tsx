@@ -1,36 +1,28 @@
 import { useState } from "react";
 import { 列表, 搜索, 筛选 } from "../common/ui";
-import { use飞花, 图, 根, 根号, 编号 } from "./components/model";
+import { use飞花, 图, 根, 编号 } from "./components/model";
 export default function 复合体页() {
 	const { 数据, 索引 } = use飞花();
 	const [词, 查询] = useState("");
 	const [位置, 改] = useState("");
 	const [余拆, 选] = useState("");
-	const q = 根号(词.toLowerCase().trim());
+	const 检索 = 索引.搜索(词);
+	const { 命中 } = 检索;
 	const 项 = 数据.复合体.filter(
 		(x) =>
 			(!位置 || 位置 === x.正根位置) &&
 			(!余拆 || 余拆 === x.余部拆分) &&
-			(!q ||
-				[
-					x.id,
-					x.正部,
-					...x.余部,
-					"部件" in x.正根 ? x.正根.部件 : undefined,
-					...x.余根.map((r) => r.部件),
-				].some((i) => i !== undefined && 索引.标题(i).includes(q)) ||
-				("字根" in x.正根 && 索引.根标题(x.正根.字根).includes(q))),
+			(命中(x.id) ||
+				命中(x.正部) ||
+				x.余部.some(命中) ||
+				命中("部件" in x.正根 ? x.正根.部件 : x.正根.字根) ||
+				x.余根.some((r) => 命中(r.部件))),
 	);
-	if (q)
-		项.sort(
-			(a, b) =>
-				Number(索引.标题(b.id).includes(q)) -
-				Number(索引.标题(a.id).includes(q)),
-		);
+	if (!检索.空) 项.sort((a, b) => Number(命中(b.id)) - Number(命中(a.id)));
 	return (
 		<>
 			<div className="行">
-				<搜索 值={词} 改={查询} 提示="搜索整字、正部、余部或字根 ID" />
+				<搜索 条件={检索} 改={查询} />
 				<筛选
 					名="正根位置"
 					值={位置}

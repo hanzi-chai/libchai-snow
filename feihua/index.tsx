@@ -3,17 +3,17 @@ import { 列表, 搜索, 筛选 } from "../common/ui";
 import { type 编辑, 编辑器 } from "./components/editors";
 import { use飞花, 图, 根, 根号 } from "./components/model";
 export default function 字根页() {
-	const { 数据, 索引 } = use飞花();
+	const { 数据, 索引, 保存, 忙 } = use飞花();
 	const [当前, 打开] = useState<编辑>();
 	const [词, 查询] = useState("");
 	const [条件, 改] = useState<Record<string, string>>({});
-	const [分组, 选] = useState("");
-	const 命中 = 索引.匹配(词);
-	const 值 = 数据.小集合必选成本;
+	const 检索 = 索引.搜索(词);
+	const { 命中 } = 检索;
+	const 统计 = 数据.字根统计;
 	const 域 = Object.entries(数据.键域);
 	const 键 = [...数据.键域.全集合];
 	const 选项 = {
-		类别: ["核心", "准核心", "动态候选", "弱字根", "其他"],
+		类别: ["核心", "准核心", "动态候选", "已禁用", "弱字根", "其他"],
 		落键: [...new Set(数据.字根.map((x) => x.落键))],
 		覆盖: [...Object.keys(数据.键域), "部分", "无"],
 		键位: 键,
@@ -22,7 +22,7 @@ export default function 字根页() {
 		子图位置: ["有差异"],
 	};
 	const 项 = 数据.字根
-		.filter((x) => 命中(x.名称, x.笔顺))
+		.filter((x) => 命中(x.名称))
 		.map((x) => {
 			const id = 根号(x.名称);
 			const 形托 = 数据.形托编辑.记录[id] ?? [];
@@ -49,7 +49,7 @@ export default function 字根页() {
 				]),
 			];
 			const 匹配: Record<string, string[]> = {
-				类别: [类别],
+				类别: x.禁用 ? [类别, "已禁用"] : [类别],
 				落键: [x.落键],
 				覆盖: 完整.length
 					? 完整.map(([k]) => k)
@@ -78,7 +78,7 @@ export default function 字根页() {
 	return (
 		<>
 			<div className="行">
-				<搜索 值={词} 改={查询} />
+				<搜索 条件={检索} 改={查询} />
 				<button
 					className="主"
 					type="button"
@@ -93,75 +93,10 @@ export default function 字根页() {
 					未收录字根 · {数据.未收录.length}
 				</button>
 			</div>
-			<details className="card card-body">
-				<summary>
-					小集合必选记忆成本{" "}
-					<b>
-						{值.总成本} / {值.上限}
-					</b>
-					{" · "}视觉根 {值.视觉根数} · 必选根 {值.总必选根数} / {值.根数上限}
-					{" · "}
-					{值.补集合摘要}
-				</summary>
-				<p className="muted">
-					仅计算必在小集合的字根。下列键位是一种最优安排，每棵树的首根按形托、韵母、无提示分别计
-					0.25、0.5、1，其余每根计 0.25。完整方案可能改变分组及成本。
-				</p>
-				<筛选
-					名="关联"
-					值={分组}
-					改={选}
-					选项={["多边", "孤立", "单边", "单笔"]}
-				/>
-				<div className="grid">
-					{值.分组
-						.filter(
-							(g) =>
-								!分组 ||
-								分组 ===
-									(g.关联组.length > 1
-										? "多边"
-										: g.固定单笔
-											? "单笔"
-											: g.关联组.length
-												? "单边"
-												: "孤立"),
-						)
-						.map((g) => (
-							<div key={g.视觉点[0].名称} className="card card-body">
-								<b>
-									{g.键} · 成本 {g.成本}
-								</b>{" "}
-								{g.有形托 && "形托"} {g.固定单笔 && "单笔"}
-								<div className="行">
-									{g.视觉点.flatMap((v) =>
-										v.成员.map((n) => (
-											<button
-												key={n}
-												type="button"
-												onClick={() => 打开({ 页: "归并", 目标: 根号(n) })}
-											>
-												<根 名={n} />
-											</button>
-										)),
-									)}
-								</div>
-								{g.关联组.flatMap((a) =>
-									a.归并组.map((v) => (
-										<button
-											title={a.视觉根.map(索引.根标题).join("、")}
-											type="button"
-											key={v.id}
-											onClick={() => 打开({ 页: "归并", id: v.id })}
-										>
-											#{v.id} {v.原因}
-										</button>
-									)),
-								)}
-							</div>
-						))}
-				</div>
-			</details>
+			<div className="muted">
+				小集合必选视觉根 {统计.视觉根数} · 必选根 {统计.总必选根数} /{" "}
+				{统计.根数上限} · {统计.补集合摘要}
+			</div>
 			<div className="行">
 				{Object.entries(选项).map(([k, vs]) => (
 					<筛选
@@ -185,7 +120,7 @@ export default function 字根页() {
 			</div>
 			<列表 样式="grid 根表" 项={项}>
 				{({ x, id, 形托, 组, 直落, 跟随, 类别, 差异, 域名 }) => (
-					<article className="card" key={id}>
+					<article className="card" key={id} data-disabled={x.禁用}>
 						<header className="card-head">
 							{id.length === 5 && <图 id={Number.parseInt(id, 16)} 大 />}
 							<div>
@@ -207,8 +142,28 @@ export default function 字根页() {
 							</div>
 						</header>
 						<div className="card-body">
-							<p title={直落.join(" ")}>
-								直落　{域名 || 直落.join(" ") || "无"}
+							<p className="字根安排">
+								{x.禁用 ? (
+									<strong>已禁用</strong>
+								) : (
+									<span title={直落.join(" ")}>
+										直落　{域名 || 直落.join(" ") || "无"}
+									</span>
+								)}
+								{x.备选 && (
+									<button
+										type="button"
+										disabled={忙}
+										title={
+											x.禁用
+												? "恢复候选及相关拆分"
+												: "从求解输入中移除此根及相关拆分，可随时恢复"
+										}
+										onClick={() => 保存({ 候选根: id, 禁用: !x.禁用 })}
+									>
+										{x.禁用 ? "恢复这个动态候选字根" : "禁用这个动态候选字根"}
+									</button>
+								)}
 							</p>
 							{x.弱字根用字 && <p>正根仅用于「{x.弱字根用字}」</p>}
 							{跟随.length > 0 && (

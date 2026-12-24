@@ -46,9 +46,16 @@ export function 加权选项(
 	};
 }
 
+export const 默认最大权重 = 5;
+
 // 每种分配的收益是一条直线 A + λB。在两条最优线的交点再求一次最优解，
 // 若没有中间斜率的更优线，则二者相邻。各首键独立，合并分界点即可。
-function* 枚举分配(data: FeihuaData, 全码: string[], 选项: 简码选项) {
+function* 枚举分配(
+	data: FeihuaData,
+	全码: string[],
+	选项: 简码选项,
+	上限 = 默认最大权重,
+) {
 	const 简长 = new Uint8Array(全码.length);
 	const 首键组 = 按首键分组(全码);
 	const 分界 = new Map<number, number[][]>();
@@ -60,7 +67,7 @@ function* 枚举分配(data: FeihuaData, 全码: string[], 选项: 简码选项)
 	function 细分(组: number[], 左: 直线, 右: 直线) {
 		if (左.减重 >= 右.减重) return;
 		const λ = (左.省键 - 右.省键) / (右.减重 - 左.减重);
-		if (!(λ > 0)) return;
+		if (!(λ > 0) || λ > 上限) return;
 		const 中 = 求解(组, λ);
 		if (左.减重 < 中.减重 && 中.减重 < 右.减重) {
 			细分(组, 左, 中);
@@ -71,8 +78,8 @@ function* 枚举分配(data: FeihuaData, 全码: string[], 选项: 简码选项)
 			分界.set(λ, 组列);
 		}
 	}
-	for (const 组 of 首键组) 细分(组, 求解(组, 0), 求解(组, Infinity));
-	const 界 = [...分界.keys()].sort((a, b) => a - b);
+	for (const 组 of 首键组) 细分(组, 求解(组, 0), 求解(组, 上限));
+	const 界 = [...分界.keys()].filter((x) => x < 上限).sort((a, b) => a - b);
 	// 也检查交点本身，同一 λ 有多个首键同时切换时，并列规则可能给出独立方案。
 	for (const [i, 左] of [0, ...界].entries()) {
 		const 变化 = 分界.get(左) ?? 首键组;
@@ -81,11 +88,15 @@ function* 枚举分配(data: FeihuaData, 全码: string[], 选项: 简码选项)
 			for (const 组 of 变化) 求解(组, 左);
 			交点 = 简长.slice();
 		}
-		const 右 = 界[i] ?? Infinity;
+		const 右 = 界[i] ?? 上限;
 		const λ = 右 === Infinity ? Math.max(1, 左 * 2) : (左 + 右) / 2;
 		for (const 组 of 变化) 求解(组, λ);
 		yield { λ, 简长, 左, 右 };
 		if (交点) yield { λ: 左, 简长: 交点, 左, 右: 左 };
+	}
+	if (Number.isFinite(上限)) {
+		for (const 组 of 首键组) 求解(组, 上限);
+		yield { λ: 上限, 简长, 左: 上限, 右: 上限 };
 	}
 }
 
@@ -123,6 +134,7 @@ export type 分配点 = Pick<点, "weight" | "objectives" | "rho" | "interval"> 
 };
 export type 扩展结果 = {
 	rhos: (number | null)[];
+	maxLambda: number | null;
 	samples: Record<string, 分配点[]>;
 	input: string;
 	layouts: number;
@@ -139,6 +151,7 @@ function 主程序() {
 		allowPositionals: true,
 		options: {
 			rhos: { type: "string", default: "3" },
+			"max-lambda": { type: "string", default: String(默认最大权重) },
 			"include-pool": { type: "boolean" },
 			input: { type: "string" },
 			out: { type: "string" },
@@ -147,10 +160,12 @@ function 主程序() {
 	});
 	if (values.help || positionals.length !== 1) {
 		console.log(
-			"用法：bun feihua/expand-frontier.ts <运行目录|pool.json|解.json> [--rhos 3] [--include-pool] [--input input.json] [--out 目录]",
+			"用法：bun feihua/expand-frontier.ts <运行目录|pool.json|解.json> [--rhos 3] [--max-lambda 5] [--include-pool] [--input input.json] [--out 目录]",
 		);
 		process.exit(values.help ? 0 : 2);
 	}
+	const 上限 = Number(values["max-lambda"]);
+	if (!(上限 > 0)) throw Error("max-lambda 须大于 0");
 	const 路径 = resolve(positionals[0]);
 	const 文件列表 = 读取解路径(路径, !values["include-pool"]);
 	const 目录 = resolve(
@@ -228,7 +243,7 @@ function 主程序() {
 		评价(纯码长, 0, Infinity, 起点);
 		for (const ρ of 比率) {
 			const 选项 = 加权选项(数据, 全码, 纯码长, ρ);
-			for (const { λ, 简长, 左, 右 } of 枚举分配(数据, 全码, 选项)) {
+			for (const { λ, 简长, 左, 右 } of 枚举分配(数据, 全码, 选项, 上限)) {
 				const 终点 = 右 === Infinity ? null : 右;
 				if (
 					左 === 0 &&
@@ -253,6 +268,7 @@ function 主程序() {
 	const 文件 = join(目录, "frontier.json");
 	const 结果: 扩展结果 = {
 		rhos: 比率.map((x) => (Number.isFinite(x) ? x : null)),
+		maxLambda: Number.isFinite(上限) ? 上限 : null,
 		samples,
 		input,
 		layouts: 文件列表.length,

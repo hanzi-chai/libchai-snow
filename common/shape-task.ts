@@ -65,7 +65,7 @@ function 生成() {
 			: new Map();
 	const 全部 = 输入.roots
 		.flatMap((根) => {
-			if (根.domain === "same_stroke") return [];
+			if (结果.同笔根号.has(根.id)) return [];
 			const 小 = 根.domain === "small";
 			if (values.remaining && (小 || 已看.has(根.id))) return [];
 			if ((values.small || values["required-small"]) && !小) return [];

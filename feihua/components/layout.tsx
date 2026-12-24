@@ -8,6 +8,7 @@ const 页面 = [
 	["components", "部件"],
 	["extended-splits", "扩展拆分"],
 	["compounds", "复合体"],
+	["fusion", "复合体融合候选"],
 	["jump-impact", "跳取影响"],
 	["statistics", "统计"],
 	["config", "配置"],
@@ -64,8 +65,9 @@ export default function 飞花页面() {
 					飞花 <small>方案编辑</small>
 				</h1>
 				<div className="summary">
-					{数据.字.length} 字形 · {数据.部件.length} 部件 · {数据.字根.length}{" "}
-					字根 · {数据.归并编辑.记录.length} 归并组
+					{数据.字.length} 字形 · {数据.部件.length} 部件 ·{" "}
+					{数据.字根.filter((x) => !x.禁用).length} 字根 ·{" "}
+					{数据.归并编辑.记录.length} 归并组
 				</div>
 			</header>
 			<nav className="toolbar modes">

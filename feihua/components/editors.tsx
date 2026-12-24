@@ -31,7 +31,8 @@ export function 编辑器({
 	const id = 当前.页 === "形托" ? 当前.id : undefined;
 	const 形托 = 数据.形托编辑.记录;
 	const [键列, 换键] = useState(id ? (形托[id] ?? []) : []);
-	const 命中 = 索引.匹配(词);
+	const 检索 = 索引.搜索(词);
+	const { 命中 } = 检索;
 	const 字根 = [
 		...数据.字根.map((x) => 根号(x.名称)),
 		...Object.keys(数据.归并编辑.其他笔顺),
@@ -49,7 +50,7 @@ export function 编辑器({
 		同类.set(x.笔顺, [...(同类.get(x.笔顺) ?? []), 名]);
 	}
 	const 收录 = 数据.未收录.filter(
-		(x) => 命中("", x.笔顺) || x.来源.some((i) => 索引.标题(i).includes(词)),
+		(x) => 检索.笔顺(x.笔顺) || x.来源.some(命中),
 	);
 	if (排序) 收录.sort((a, b) => b.来源.length - a.来源.length);
 	function 成员(x: string) {
@@ -71,7 +72,7 @@ export function 编辑器({
 	return (
 		<弹窗 标题={当前.页} 关闭={() => 打开()}>
 			<div className="行">
-				{!id && <搜索 值={词} 改={查询} />}
+				{!id && <搜索 条件={检索} 改={查询} />}
 				{选择 && (
 					<button type="button" onClick={返回}>
 						返回列表
@@ -171,7 +172,7 @@ export function 编辑器({
 							样式="行"
 							项={字根.filter(
 								(x) =>
-									(命中(x) || 形托[x]?.includes(词)) &&
+									(命中(x) || 形托[x]?.includes(检索.关键词)) &&
 									(!类型 ||
 										(类型 === "有形托"
 											? 形托[x]
@@ -245,7 +246,7 @@ export function 编辑器({
 							.filter(
 								(g) =>
 									(!类型 || g.type === 类型) &&
-									(词 === `#${g.i}` || g.group.some((x) => 命中(x))),
+									(检索.关键词 === `#${g.i}` || g.group.some((x) => 命中(x))),
 							)}
 					>
 						{(g) => (

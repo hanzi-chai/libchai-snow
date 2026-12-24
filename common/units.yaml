@@ -98,25 +98,20 @@
 - { id: "00308", units: [{type: 平行笔画, strokes: [1, 2]}] }
 - { id: "0030c", units: [{type: 左右对称, strokes: [3, 4]}, {type: 平行笔画, strokes: [1, 2]}] }
 - { id: "0030d", units: [{type: 左右对称, strokes: [3, 4]}] }
-- { id: "0030e", units: [{type: 左右对称, strokes: [3, 4]}, {type: 平行笔画, strokes: [1, 2]}] }
 - { id: "0030f", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "00310", units: [{type: 左右对称, strokes: [3, 4]}, {type: 平行笔画, strokes: [1, 2]}] }
-- { id: "00312", units: [{type: 平行笔画, strokes: [1, 2]}, {type: 左右对称, strokes: [3, 4]}] }
 - { id: "00316", units: [{type: 平行笔画, strokes: [1, 2]}] }
-- { id: "00317", units: [{type: 平行笔画, strokes: [1, 2]}, {type: 左右对称, strokes: [3, 4]}] }
 - { id: "00319", units: [{type: 平行笔画, strokes: [1, 2]}] }
 - { id: "00325", units: [{type: 左右对称, strokes: [2, 3]}] }
 - { id: "00326", units: [{type: 左右对称, strokes: [2, 3]}] }
 - { id: "00327", units: [{type: 超对称, strokes: [2, 3, 4], relations: [{strokes: [2, 3], type: 平行}, {strokes: [3, 4], type: 平行}, {strokes: [2, 4], type: 对称}]}] }
 - { id: "0032b", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "0032d", units: [{type: 左右对称, strokes: [3, 4]}] }
-- { id: "0032f", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "00332", units: [{type: 左右对称, strokes: [2, 3]}] }
 - { id: "00333", units: [{type: 左右对称, strokes: [2, 3]}] }
 - { id: "00336", units: [{type: 超对称, strokes: [2, 3, 4], relations: [{type: 平行, strokes: [2, 3]}, {type: 对称, strokes: [2, 4]}]}] }
 - { id: "00339", units: [{type: 左右对称, strokes: [2, 3]}] }
 - { id: "0033a", units: [{type: 左右对称, strokes: [2, 3]}] }
-- { id: "00341", units: [{type: 开口框, strokes: [1, 4]}, {type: 开口框, strokes: [2, 3]}] }
 - { id: "00345", units: [{type: 左右对称, strokes: [2, 3]}] }
 - { id: "00352", units: [{type: 平行笔画, strokes: [2, 3, 4]}] }
 - { id: "00353", units: [{type: 平行笔画, strokes: [2, 3, 4]}] }
@@ -127,6 +122,7 @@
 - { id: "0036b", units: [{type: 封闭框, strokes: [1, 2, 4]}] }
 - { id: "0036e", units: [{type: 封闭框, strokes: [1, 2, 4]}] }
 - { id: "00371", units: [{type: 左右对称, strokes: [1, 2]}, {type: 平行笔画, strokes: [3, 4]}] }
+- { id: "00372", units: [{type: 开口框, strokes: [2, 3]}] }
 - { id: "00373", units: [{type: 封闭框, strokes: [1, 2, 3]}] }
 - { id: "00376", units: [{type: 封闭框, strokes: [1, 2, 4]}] }
 - { id: "00379", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [3, 4]}] }
@@ -151,11 +147,8 @@
 - { id: "003c3", units: [{type: 开口框, strokes: [1, 2], opening: 右}] }
 - { id: "003c4", units: [{type: 平行笔画, strokes: [3, 4]}] }
 - { id: "003c5", units: [{type: 左右对称, strokes: [2, 4]}] }
-- { id: "003d1", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "003d2", units: [{type: 左右对称, strokes: [1, 2, 3, 4]}] }
-- { id: "003d4", units: [{type: 左右对称, strokes: [1, 2]}] }
 - { id: "003d5", units: [{type: 左右对称, strokes: [1, 2]}] }
-- { id: "003d8", units: [{type: 左右对称, strokes: [1, 2]}] }
 - { id: "003d9", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [3, 4]}] }
 - { id: "003dd", units: [{type: 平行笔画, strokes: [1, 2]}] }
 - { id: "003de", units: [{type: 超对称, strokes: [1, 2, 3], relations: [{strokes: [1, 2], type: 平行}, {strokes: [1, 3], type: 对称}]}] }
@@ -173,7 +166,6 @@
 - { id: "00401", units: [{type: 左右对称, strokes: [4, 5]}, {type: 平行笔画, strokes: [1, 2, 3]}] }
 - { id: "00403", units: [{type: 平行笔画, strokes: [2, 3]}] }
 - { id: "00407", units: [{type: 左右对称, strokes: [3, 4]}, {type: 平行笔画, strokes: [1, 2]}] }
-- { id: "00409", units: [{type: 左右对称, strokes: [4, 5]}, {type: 平行笔画, strokes: [1, 2]}] }
 - { id: "0040a", units: [{type: 左右对称, strokes: [4, 5]}, {type: 平行笔画, strokes: [1, 2]}] }
 - { id: "0040b", units: [{type: 左右对称, strokes: [4, 5]}] }
 - { id: "0040c", units: [{type: 左右对称, strokes: [4, 5]}, {type: 平行笔画, strokes: [1, 2]}] }
@@ -191,8 +183,8 @@
 - { id: "0043d", units: [{type: 左右对称, strokes: [4, 5]}] }
 - { id: "00440", units: [{type: 左右对称, strokes: [4, 5]}] }
 - { id: "00445", units: [{type: 封闭框, strokes: [1, 2, 3, 4, 5]}] }
-- { id: "00446", units: [{type: 开口框, strokes: [3, 4], opening: 左}] }
 - { id: "00448", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [3, 4]}] }
+- { id: "00449", units: [{type: 封闭框, strokes: [2, 3, 4]}] }
 - { id: "0044d", units: [{type: 左右对称, strokes: [2, 3, 4, 5]}] }
 - { id: "0044e", units: [{type: 左右对称, strokes: [2, 3, 4, 5]}] }
 - { id: "0044f", units: [{type: 左右对称, strokes: [2, 3, 4, 5]}] }
@@ -218,11 +210,9 @@
 - { id: "00478", units: [{type: 封闭框, strokes: [1, 2, 5]}, {type: 左右对称, strokes: [3, 4]}] }
 - { id: "00479", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [3, 4]}] }
 - { id: "0047c", units: [{type: 封闭框, strokes: [1, 2, 3, 4, 5]}] }
-- { id: "00480", units: [{type: 封闭框, strokes: [1, 2, 5]}, {type: 开口框, strokes: [3, 4], opening: 左}] }
 - { id: "00483", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [4, 5]}] }
 - { id: "00487", units: [{type: 平行笔画, strokes: [2, 3]}] }
 - { id: "00489", units: [{type: 左右对称, strokes: [4, 5]}, {type: 平行笔画, strokes: [2, 3]}] }
-- { id: "0048b", units: [{type: 平行笔画, strokes: [4, 5]}] }
 - { id: "0048d", units: [{type: 左右对称, strokes: [4, 5]}] }
 - { id: "0048e", units: [{type: 左右对称, strokes: [4, 5]}] }
 - { id: "0048f", units: [{type: 平行笔画, strokes: [3, 4]}] }
@@ -233,7 +223,6 @@
 - { id: "004a5", units: [{type: 左右对称, strokes: [4, 5]}] }
 - { id: "004a7", units: [{type: 平行笔画, strokes: [3, 4]}] }
 - { id: "004a9", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [3, 4]}] }
-- { id: "004ad", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "004b0", units: [{type: 左右对称, strokes: [1, 2]}, {type: 平行笔画, strokes: [3, 4]}] }
 - { id: "004b1", units: [{type: 左右对称, strokes: [1, 2]}, {type: 平行笔画, strokes: [3, 4]}] }
 - { id: "004b7", units: [{type: 平行笔画, strokes: [1, 2]}] }
@@ -248,12 +237,10 @@
 - { id: "004ca", units: [{type: 左右对称, strokes: [3, 4, 5]}] }
 - { id: "004cf", units: [{type: 封闭框, strokes: [1, 2]}] }
 - { id: "00500", units: [{type: 左右对称, strokes: [5, 6]}, {type: 平行笔画, strokes: [1, 2, 3]}] }
-- { id: "00505", units: [{type: 平行笔画, strokes: [1, 2]}] }
 - { id: "00507", units: [{type: 左右对称, strokes: [4, 5]}] }
 - { id: "0050b", units: [{type: 左右对称, strokes: [2, 3]}, {type: 平行笔画, strokes: [4, 5]}] }
 - { id: "0050f", units: [{type: 左右对称, strokes: [2, 3]}, {type: 左右对称, strokes: [4, 5]}] }
 - { id: "00512", units: [{type: 封闭框, strokes: [2, 3, 6]}] }
-- { id: "00514", units: [{type: 开口框, strokes: [1, 6]}, {type: 开口框, strokes: [3, 4]}] }
 - { id: "00515", units: [{type: 封闭框, strokes: [2, 3, 4]}] }
 - { id: "00517", units: [{type: 左右对称, strokes: [2, 3]}] }
 - { id: "00519", units: [{type: 封闭框, strokes: [2, 3, 6]}, {type: 左右对称, strokes: [4, 5]}] }
@@ -293,25 +280,19 @@
 - { id: "00577", units: [{type: 开口框, strokes: [1, 2, 3], opening: 左}, {type: 平行笔画, strokes: [4, 5]}] }
 - { id: "0057c", units: [{type: 开口框, strokes: [1, 2, 3], opening: 左}] }
 - { id: "00580", units: [{type: 左右对称, strokes: [3, 4, 5, 6]}] }
-- { id: "00602", units: [{type: 左右对称, strokes: [3, 4]}, {type: 左右对称, strokes: [6, 7]}, {type: 平行笔画, strokes: [1, 2]}] }
-- { id: "00606", units: [{type: 左右对称, strokes: [2, 3]}] }
 - { id: "00608", units: [{type: 左右对称, strokes: [2, 3]}, {type: 左右对称, strokes: [4, 5]}] }
-- { id: "00609", units: [{type: 封闭框, strokes: [3, 4, 5]}, {type: 开口框, strokes: [1, 7]}] }
 - { id: "0060d", units: [{type: 左右对称, strokes: [3, 4, 5, 6]}] }
 - { id: "00610", units: [{type: 左右对称, strokes: [2, 3]}, {type: 平行笔画, strokes: [4, 5]}] }
 - { id: "00611", units: [{type: 封闭框, strokes: [2, 3, 4, 5]}] }
 - { id: "00615", units: [{type: 封闭框, strokes: [2, 3, 7]}, {type: 左右对称, strokes: [5, 6]}] }
 - { id: "00617", units: [{type: 封闭框, strokes: [2, 3, 4]}, {type: 左右对称, strokes: [6, 7]}] }
-- { id: "00619", units: [{type: 封闭框, strokes: [2, 3, 4]}, {type: 左右对称, strokes: [6, 7]}] }
 - { id: "0061b", units: [{type: 左右对称, strokes: [2, 3]}, {type: 左右对称, strokes: [4, 5]}, {type: 左右对称, strokes: [6, 7]}] }
 - { id: "0061c", units: [{type: 封闭框, strokes: [2, 3, 7]}, {type: 左右对称, strokes: [4, 5]}] }
-- { id: "00620", units: [{type: 左右对称, strokes: [3, 4]}, {type: 平行笔画, strokes: [5, 6]}] }
 - { id: "00622", units: [{type: 平行笔画, strokes: [4, 5]}] }
 - { id: "00627", units: [{type: 左右对称, strokes: [2, 3]}, {type: 左右对称, strokes: [6, 7]}] }
 - { id: "0062d", units: [{type: 封闭框, strokes: [1, 2, 3]}, {type: 平行笔画, strokes: [4, 5]}] }
 - { id: "00631", units: [{type: 封闭框, strokes: [1, 2, 3, 4]}] }
 - { id: "00632", units: [{type: 封闭框, strokes: [1, 2, 3]}, {type: 封闭框, strokes: [4, 5, 6]}] }
-- { id: "00635", units: [{type: 封闭框, strokes: [1, 2, 3, 4, 5]}, {type: 左右对称, strokes: [6, 7]}] }
 - { id: "0063a", units: [{type: 左右对称, strokes: [1, 2, 3, 4, 5]}] }
 - { id: "0063c", units: [{type: 左右对称, strokes: [2, 3]}, {type: 平行笔画, strokes: [4, 5]}] }
 - { id: "00641", units: [{type: 封闭框, strokes: [2, 3, 5]}] }
@@ -326,7 +307,6 @@
 - { id: "00653", units: [{type: 开口框, strokes: [1, 2, 3], opening: 左}, {type: 左右对称, strokes: [4, 5]}, {type: 左右对称, strokes: [6, 7]}] }
 - { id: "00654", units: [{type: 左右对称, strokes: [3, 4]}, {type: 平行笔画, strokes: [5, 6]}] }
 - { id: "00701", units: [{type: 平行笔画, strokes: [1, 2]}, {type: 平行笔画, strokes: [5, 6]}] }
-- { id: "00705", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "00707", units: [{type: 封闭框, strokes: [2, 3, 4, 5]}, {type: 左右对称, strokes: [6, 7, 8]}] }
 - { id: "0070a", units: [{type: 封闭框, strokes: [2, 3, 4]}, {type: 开口框, strokes: [5, 6, 7], opening: 左}] }
 - { id: "0070c", units: [{type: 左右对称, strokes: [2, 3]}, {type: 平行笔画, strokes: [5, 6, 7, 8]}] }
@@ -334,15 +314,12 @@
 - { id: "00711", units: [{type: 左右对称, strokes: [2, 3]}, {type: 左右对称, strokes: [5, 6, 7, 8]}] }
 - { id: "00712", units: [{type: 开口框, strokes: [2, 3, 4], opening: 左}] }
 - { id: "00714", units: [{type: 封闭框, strokes: [1, 2, 3, 4]}, {type: 左右对称, strokes: [7, 8]}] }
-- { id: "00716", units: [{type: 封闭框, strokes: [1, 2, 5]}, {type: 左右对称, strokes: [7, 8]}] }
 - { id: "00718", units: [{type: 封闭框, strokes: [1, 2, 5]}, {type: 左右对称, strokes: [3, 4]}] }
 - { id: "00719", units: [{type: 超对称, strokes: [4, 5, 6, 7], relations: [{strokes: [4, 5], type: 平行}, {strokes: [5, 6], type: 平行}, {strokes: [6, 7], type: 平行}, {strokes: [4, 7], type: 对称}, {strokes: [5, 6], type: 对称}]}] }
 - { id: "0071a", units: [{type: 左右对称, strokes: [5, 6]}] }
 - { id: "0071b", units: [{type: 左右对称, strokes: [4, 5]}] }
 - { id: "0071c", units: [{type: 开口框, strokes: [3, 4, 5], opening: 左}, {type: 左右对称, strokes: [7, 8]}] }
 - { id: "0071e", units: [{type: 左右对称, strokes: [1, 2, 3, 4, 5]}, {type: 左右对称, strokes: [7, 8]}] }
-- { id: "00721", units: [{type: 平行笔画, strokes: [5, 6]}] }
-- { id: "00725", units: [{type: 封闭框, strokes: [3, 4, 8]}, {type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [6, 7]}] }
 - { id: "00727", units: [{type: 开口框, strokes: [1, 2, 3], opening: 左}, {type: 左右对称, strokes: [5, 6]}, {type: 左右对称, strokes: [7, 8]}] }
 - { id: "00728", units: [{type: 开口框, strokes: [1, 2, 3], opening: 左}, {type: 左右对称, strokes: [5, 6, 7, 8]}] }
 - { id: "00729", units: [{type: 开口框, strokes: [1, 2, 3], opening: 左}, {type: 左右对称, strokes: [4, 5]}, {type: 平行笔画, strokes: [6, 7]}] }
@@ -355,10 +332,7 @@
 - { id: "0080d", units: [{type: 左右对称, strokes: [4, 5, 6, 7, 8]}] }
 - { id: "0080e", units: [{type: 封闭框, strokes: [3, 4, 5, 6]}] }
 - { id: "00812", units: [{type: 封闭框, strokes: [2, 3, 4]}, {type: 左右对称, strokes: [5, 6]}, {type: 左右对称, strokes: [7, 8, 9]}] }
-- { id: "00814", units: [{type: 左右对称, strokes: [1, 2]}, {type: 平行笔画, strokes: [6, 7]}] }
 - { id: "00905", units: [{type: 封闭框, strokes: [3, 4, 7]}, {type: 左右对称, strokes: [5, 6]}] }
-- { id: "00907", units: [{type: 开口框, strokes: [4, 5, 6], opening: 左}, {type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [7, 8]}, {type: 左右对称, strokes: [9, 10]}] }
-- { id: "00909", units: [{type: 平行笔画, strokes: [7, 8]}] }
 - { id: "0121e", units: [{type: 封闭框, strokes: [2, 3, 4]}] }
 - { id: "0142f", units: [{type: 左右对称, strokes: [2, 3]}, {type: 左右对称, strokes: [5, 6]}] }
 - { id: "0163a", units: [{type: 左右对称, strokes: [2, 3]}, {type: 左右对称, strokes: [7, 8]}, {type: 平行笔画, strokes: [4, 5]}] }
@@ -374,10 +348,8 @@
 - { id: "03522", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [6, 7]}, {type: 平行笔画, strokes: [4, 5]}] }
 - { id: "03525", units: [{type: 左右对称, strokes: [1, 2]}, {type: 平行笔画, strokes: [4, 5]}] }
 - { id: "03626", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [4, 5]}, {type: 左右对称, strokes: [6, 7]}] }
-- { id: "04202", units: [{type: 左右对称, strokes: [2, 3]}] }
 - { id: "04208", units: [{type: 左右对称, strokes: [3, 4]}] }
-- { id: "0422b", units: [{type: 左右对称, strokes: [3, 4]}, {type: 左右对称, strokes: [1, 2]}] }
-- { id: "0445b", units: [{type: 左右对称, strokes: [1, 2]}, {type: 平行笔画, strokes: [3, 4]}, {type: 左右对称, strokes: [5, 6]}] }
+- { id: "04349", units: [{type: 左右对称, strokes: [1, 2]}] }
 - { id: "04476", units: [{type: 平行笔画, strokes: [3, 4]}] }
 - { id: "0451f", units: [{type: 左右对称, strokes: [1, 2, 3, 4, 5, 6, 7]}] }
 - { id: "04521", units: [{type: 左右对称, strokes: [6, 7]}] }
@@ -392,21 +364,15 @@
 - { id: "0820a", units: [{type: 封闭框, strokes: [3, 4, 5]}] }
 - { id: "08217", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "08313", units: [{type: 左右对称, strokes: [3, 4]}, {type: 左右对称, strokes: [5, 6]}] }
+- { id: "0831f", units: [{type: 左右对称, strokes: [3, 4]}, {type: 左右对称, strokes: [5, 6]}] }
 - { id: "08329", units: [{type: 左右对称, strokes: [3, 4]}] }
-- { id: "08421", units: [{type: 左右对称, strokes: [3, 4]}] }
-- { id: "08422", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "0930e", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [3, 4]}, {type: 左右对称, strokes: [5, 6]}] }
-- { id: "0a601", units: [{type: 左右对称, strokes: [2, 3]}, {type: 左右对称, strokes: [7, 8]}, {type: 平行笔画, strokes: [4, 5]}] }
 - { id: "0c221", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [4, 5]}] }
-- { id: "18111", units: [{type: 左右对称, strokes: [3, 4]}] }
-- { id: "18207", units: [{type: 封闭框, strokes: [3, 4, 5]}] }
+- { id: "1253c", units: [{type: 封闭框, strokes: [3, 4, 5]}] }
 - { id: "1840b", units: [{type: 封闭框, strokes: [3, 4, 5]}, {type: 左右对称, strokes: [6, 7]}] }
 - { id: "1850c", units: [{type: 左右对称, strokes: [3, 4]}, {type: 平行笔画, strokes: [5, 6, 7]}] }
 - { id: "1870e", units: [{type: 左右对称, strokes: [3, 4]}, {type: 左右对称, strokes: [9, 10]}, {type: 平行笔画, strokes: [5, 6, 7]}] }
-- { id: "1910a", units: [{type: 左右对称, strokes: [3, 4]}] }
-- { id: "19201", units: [{type: 封闭框, strokes: [3, 4, 5]}] }
 - { id: "1b117", units: [{type: 左右对称, strokes: [3, 4]}] }
-- { id: "1c108", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [3, 4]}] }
 - { id: "1c400", units: [{type: 平行笔画, strokes: [3, 4]}, {type: 左右对称, strokes: [6, 7]}] }
 - { id: "1c405", units: [{type: 左右对称, strokes: [1, 2]}, {type: 平行笔画, strokes: [3, 4]}, {type: 左右对称, strokes: [6, 7]}] }
 - { id: "1c60c", units: [{type: 封闭框, strokes: [2, 3, 4, 5]}, {type: 左右对称, strokes: [8, 9]}] }
@@ -416,23 +382,17 @@
 - { id: "1d217", units: [{type: 左右对称, strokes: [4, 5]}] }
 - { id: "1d218", units: [{type: 左右对称, strokes: [3, 4]}] }
 - { id: "1e103", units: [{type: 封闭框, strokes: [3, 4, 5]}] }
-- { id: "1e11f", units: [{type: 封闭框, strokes: [1, 2, 3]}, {type: 左右对称, strokes: [4, 5]}] }
-- { id: "1e125", units: [{type: 封闭框, strokes: [1, 2, 3]}, {type: 左右对称, strokes: [4, 5]}] }
 - { id: "1e263", units: [{type: 封闭框, strokes: [4, 5, 6]}] }
-- { id: "2011e", units: [{type: 左右对称, strokes: [4, 5]}] }
+- { id: "1e57f", units: [{type: 封闭框, strokes: [1, 2, 3]}, {type: 封闭框, strokes: [4, 5, 6]}, {type: 左右对称, strokes: [7, 8, 9]}] }
 - { id: "25116", units: [{type: 左右对称, strokes: [4, 5]}] }
 - { id: "2a009", units: [{type: 超对称, strokes: [2, 3, 4], relations: [{strokes: [2, 3], type: 平行}, {strokes: [2, 4], type: 对称}]}] }
 - { id: "2a210", units: [{type: 左右对称, strokes: [2, 3]}, {type: 左右对称, strokes: [5, 6]}] }
-- { id: "2d203", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [4, 5]}] }
 - { id: "3310c", units: [{type: 左右对称, strokes: [1, 2]}] }
 - { id: "34204", units: [{type: 平行笔画, strokes: [1, 2]}, {type: 左右对称, strokes: [5, 6]}] }
-- { id: "5d104", units: [{type: 左右对称, strokes: [5, 6]}] }
+- { id: "48101", units: [{type: 封闭框, strokes: [3, 4, 5, 6]}] }
 - { id: "60116", units: [{type: 左右对称, strokes: [1, 2]}] }
 - { id: "60118", units: [{type: 左右对称, strokes: [1, 2]}] }
 - { id: "6a10b", units: [{type: 封闭框, strokes: [2, 3, 4, 5]}, {type: 左右对称, strokes: [6, 7]}] }
-- { id: "71108", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [6, 7]}, {type: 平行笔画, strokes: [3, 4]}] }
-- { id: "7b203", units: [{type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [7, 8]}, {type: 平行笔画, strokes: [4, 5]}] }
-- { id: "86116", units: [{type: 左右对称, strokes: [1, 2, 3, 4, 5]}, {type: 左右对称, strokes: [7, 8]}] }
 - { id: "87106", units: [{type: 封闭框, strokes: [6, 7, 8]}, {type: 左右对称, strokes: [1, 2]}] }
 - { id: "a4106", units: [{type: 封闭框, strokes: [4, 5, 9]}, {type: 左右对称, strokes: [1, 2]}, {type: 左右对称, strokes: [6, 7]}] }
 - { id: "d7002", units: [{type: 开口框, strokes: [1, 3], opening: 左}] }

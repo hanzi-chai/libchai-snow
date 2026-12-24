@@ -13,14 +13,12 @@ import { parseArgs } from "node:util";
 import {
 	合并分类器,
 	合并拼写运算,
-	type 字形,
 	字符,
 	应用拼写运算,
 	是部件,
 	校验配置结构,
 	生成笔画路径,
 	type 笔画名称,
-	type 部件,
 	默认分类器,
 } from "hanzi-chai";
 import { dump } from "js-yaml";
@@ -33,21 +31,17 @@ import {
 	转义XML,
 } from "../common/glyphs.ts";
 import { 基本拆分配色 } from "../common/palette.ts";
-import { 判定正根位置, 显示笔序, 显示配置 } from "./display.ts";
 import { 加权选项 } from "./expand-frontier.ts";
 import { 读取前沿点 } from "./frontier-api.ts";
 import {
-	余根来源,
 	type 余部拆分,
-	创建字库,
-	创建融合,
 	判定余部拆分,
+	判定正根位置,
 	查重排,
 	笔形签名,
 	输出目录,
 	重建飞花输入,
 	重排特征,
-	首部件,
 } from "./preprocess.ts";
 import {
 	loadData,
@@ -57,7 +51,6 @@ import {
 	计算最优简码,
 	计算首键最优简码,
 	type 记忆方式,
-	键表,
 	预算错误,
 } from "./score.ts";
 
@@ -128,7 +121,6 @@ const 导出指标 = {
 	原始混合键均当量: analysis.原始混合键均当量,
 	按键分布偏离: analysis.按键分布偏离,
 	按键分布惩罚: analysis.按键分布惩罚,
-	声母移位数: analysis.声母移位数,
 	单字陈当量: analysis.单字陈当量,
 	词陈当量: analysis.词陈当量,
 	混合陈当量: analysis.混合陈当量,
@@ -167,33 +159,42 @@ const 导出拆分 = 输入.部件.map((件, i) => {
 	const 扩号 =
 		analysis.解.extended_splits[评分数据.输入.components[i].id] ?? -1;
 	const 展示扩 = 扩号 >= 0 ? 件.扩展拆法?.[扩号] : undefined;
-	const 原扩 =
-		扩号 >= 0 ? 评分数据.输入.components[i].extended_splits?.[扩号] : undefined;
-	if (展示扩 && 原扩 && "initial" in 原扩) {
-		导出映射[展示扩.正根] = { element: `声-${原扩.initial}` };
-	}
-	const 字根 = 件.拆分[拆分[i]].map((h) => 件.候选[h].字根[0]);
+	if (展示扩?.借音)
+		导出映射[展示扩.正根] = { element: `声-${展示扩.借音.声母}` };
+	const 基本 = 件.拆分[拆分[i]];
+	const 字根 = 基本.map((h) => 件.候选[h].字根[0]);
+	const 取根 = (h: number) => ({
+		名称: 件.候选[h].字根[0],
+		笔画: 件.候选[h].笔画,
+	});
+	const 选项 = 评分数据.输入.components[i].extended_splits?.[扩号];
+	const 扩展拆分 =
+		选项 && "last_first" in 选项
+			? [
+					取根(
+						基本[
+							确保存在(
+								选项.last_first[拆分[i]] ?? undefined,
+								"末首取法缺少末根",
+							)
+						],
+					),
+					取根(基本[0]),
+				]
+			: 展示扩 && [
+					{
+						名称: 展示扩.借音 ? 展示扩.正根 : 根名(展示扩.正根),
+						笔画: 展示扩.正根笔画,
+					},
+					...展示扩.余根.map(取根),
+				];
 	const 整字根 = 直取字形.get(件.id);
 	return {
 		字形: `字形-${件.id.toString(16).padStart(5, "0")}`,
 		字根,
-		重复: !整字根 && !展示扩 && 字根.length === 1 ? 2 : 1,
+		重复: !整字根 && !扩展拆分 && 字根.length === 1 ? 2 : 1,
 		...(整字根 ? { 整字根 } : {}),
-		...(展示扩
-			? {
-					扩展拆分: [
-						{
-							名称:
-								展示扩.正根.length === 5 ? `字形-${展示扩.正根}` : 展示扩.正根,
-							笔画: 展示扩.正根笔画,
-						},
-						...展示扩.余根.map((h) => ({
-							名称: 件.候选[h].字根[0],
-							笔画: 件.候选[h].笔画,
-						})),
-					],
-				}
-			: {}),
+		...(扩展拆分 ? { 扩展拆分 } : {}),
 	};
 });
 const { 码表行 } = analysis;
@@ -203,32 +204,9 @@ const 简码文本 = 码表行
 	.join("");
 校验配置结构(配置);
 
-const 字库 = 创建字库(配置);
-const 显示字库 = 创建字库(显示配置(配置));
-const { 融合 } = 创建融合(配置);
-// 字形运算生成的临时分部只存在于实际树中，不一定有可按 ID 读取的字库记录。
-const 原形索引 = new Map<number, 字形>();
-function 收集原形(形: 字形) {
-	if (原形索引.has(形.id)) return;
-	原形索引.set(形.id, 形);
-	if (!是部件(形)) for (const 子 of 形.部分列表) 收集原形(子);
-}
-for (const 字 of 输入.字)
-	收集原形(确保存在(字库.获取字形(字.字形), `缺少 minimal 字形 ${字.字}`));
-const 取形 = (id: number) =>
-	融合(
-		确保存在(
-			原形索引.get(id) ?? 字库.获取字形(id),
-			`缺少字形 ${id.toString(16)}`,
-		),
-	);
+const { 字库, 取形, 冻结 } = 输入;
 
-const 键序 = ["aoeiuv;/", "bpmfdtnl", "gkhwjqxy", "zcsr,."].map((行) =>
-	[...行]
-		.map((键) => analysis.实际键表[键表.indexOf(键)])
-		.join("")
-		.toUpperCase(),
-);
+const 键序 = ["AOEIUV;/", "BPMFDTNL", "GKHWJQXY", "ZCSR,."];
 const 全键 = 键序.join("").toLowerCase();
 const 是字形根 = (名: string) =>
 	/^(?:字形-[0-9a-f]{5}|成字-[0-9a-f]{5}-.)$/u.test(名);
@@ -257,7 +235,6 @@ function 取键(名: string): string {
 	return 取归并终点(名).键;
 }
 const 部件表 = new Map(输入.部件.map((件, i) => [件.id, i]));
-const 分部表 = new Map(输入.复合体.map((项) => [项.id, 项]));
 const 分类器 = 合并分类器(配置.analysis?.classifier);
 const 声规则 = 确保存在(合并拼写运算(配置.algebra).get("声"), "缺少声母规则");
 const 权威码 = new Map<string, Map<string, number>>();
@@ -294,44 +271,13 @@ function 部件取根(节点: 节点): 字根出现[] {
 		};
 	});
 }
-const 签名缓存 = new Map<number, string>();
-function 全形签名(件: 部件) {
-	let 值 = 签名缓存.get(件.id);
-	if (值 === undefined) {
-		值 = 笔形签名(
-			件,
-			件.笔画列表.map((_, i) => i),
-		);
-		签名缓存.set(件.id, 值);
-	}
-	return 值;
-}
-function 固定正根(正部: 节点, 名称: string): 字根出现 {
-	const 原形 = 名称.startsWith("字形-")
-		? 取形(Number.parseInt(名称.slice(3), 16))
-		: undefined;
-	let 当前 = 正部;
-	while (true) {
-		const 匹配 =
-			原形 === undefined
-				? 是部件(当前.形) &&
-					当前.形.笔画数() === 1 &&
-					String(分类器[当前.形.笔画列表[0].feature]) === 名称
-				: 当前.形.id === 原形.id ||
-					(是部件(当前.形) &&
-						是部件(原形) &&
-						全形签名(当前.形) === 全形签名(原形));
-		if (匹配) return { 名称, 笔画: 当前.笔画.filter((笔) => 笔 >= 0) };
-		当前 = 确保存在(当前.子项[0], `无法定位完整正根 ${名称}`);
-	}
-}
 const 根图 = new Map<string, string[]>();
 const 笔画名 = ["横", "竖", "撇", "点", "折"];
 function 取显示根图(名称: string) {
 	let paths = 根图.get(名称);
 	if (paths === undefined) {
 		const 形 = 确保存在(
-			显示字库.获取字形(Number.parseInt(名称.slice(3, 8), 16)),
+			字库.获取字形(Number.parseInt(名称.slice(3, 8), 16)),
 			`缺少显示字根：${名称}`,
 		);
 		paths = 生成笔画路径(形.图形盒子.获取笔画列表());
@@ -379,25 +325,8 @@ type 演示 = {
 function 分析字形(id: number) {
 	const 形 = 取形(id);
 	const 笔画 = 形.图形盒子.获取笔画列表();
-	const 树 = 定位(
-		形,
-		笔画.map((_, i) => i),
-	);
-	const 原分析形 = 确保存在(原形索引.get(id), "缺少分析字形");
-	const 显示形 = 字库.获取字形(id)
-		? (显示字库.获取字形(id) ?? 原分析形)
-		: 原分析形;
-	const 显示笔画 = 显示形.图形盒子.获取笔画列表();
-	const 对应 = 显示笔序(
-		定位(
-			原分析形,
-			笔画.map((_, i) => i),
-		),
-		定位(
-			显示形,
-			显示笔画.map((_, i) => i),
-		),
-	);
+	const 分部信息 = 冻结.get(id);
+	const 树 = 是部件(形) ? 定位(形) : 确保存在(分部信息, "缺少分部树").树;
 	let 根: 字根出现[];
 	let 另取正根 = false;
 	let 次数 = 1;
@@ -426,48 +355,36 @@ function 分析字形(id: number) {
 				}))
 			: 基本根.slice(0, 3);
 		次数 = 重复;
-		余部拆分 = 判定余部拆分([树], 根);
+		余部拆分 = 判定余部拆分([树], 根, 树);
 	} else {
-		const 分部 = 确保存在(分部表.get(形.id), "缺少冻结分部");
-		正部位 = 树.子项.findIndex(
-			(子, i) =>
-				子.形.id === 分部.正部 &&
-				JSON.stringify(
-					树.子项.filter((_, j) => i !== j).map((项) => 项.形.id),
-				) === JSON.stringify(分部.余部),
-		);
-		if (正部位 < 0) throw Error("冻结正部不匹配");
-		const 正部 = 树.子项[正部位];
-		if ("字根" in 分部.正根) 根 = [固定正根(正部, 分部.正根.字根)];
-		else {
-			const 件 = 首部件(正部);
-			if (件.形.id !== 分部.正根.部件) throw Error("不完整正根来源不匹配");
-			根 = 部件取根(件).slice(0, 1);
-		}
-		正根位置 = 判定正根位置(树, 正部位, 根[0].笔画);
-		const 余部 = 树.子项.filter((_, i) => i !== 正部位);
-		const 余节点 = 余根来源(余部);
-		if (余节点.length !== 分部.余根.length) throw Error("余根来源数量不匹配");
-		for (const [i, 请求] of 分部.余根.entries()) {
-			if (余节点[i].形.id !== 请求.部件) throw Error("余根来源部件不匹配");
-			根.push(...部件取根(余节点[i]).slice(0, 请求.数量));
-		}
-		const 余形 = 余部.length === 1 ? 余部[0].形 : 形;
-		余部拆分 = 判定余部拆分(
+		const {
+			分部,
+			正部位: 位置,
+			来源,
 			余部,
-			根.slice(1),
-			是部件(余形) ? undefined : 余形.结构描述字符,
-		);
+			余节点,
+		} = 确保存在(分部信息, "缺少冻结分部");
+		正部位 = 位置;
+		根 =
+			"字根" in 分部.正根
+				? [{ 名称: 分部.正根.字根, 笔画: 来源.笔画.filter((笔) => 笔 >= 0) }]
+				: 部件取根(来源).slice(0, 1);
+		正根位置 = 判定正根位置(树, 正部位, 根[0].笔画);
+		for (const [i, 请求] of 分部.余根.entries())
+			根.push(...部件取根(余节点[i]).slice(0, 请求.数量));
+		余部拆分 = 判定余部拆分(余部, 根.slice(1), 树);
 	}
 	const 根角色: 配色角色[] =
 		是部件(形) && !另取正根
 			? ["component1", "component2", "component3"]
 			: ["positive", "remainder1", "remainder2"];
 	const 基础形码 = 根.map((项, i) => 根元素(项, i + 2, 根角色[i]));
-	if (直取) 基础形码[0].label = 键名字根.has(直取) ? "键名字根" : "无理字根";
+	if (直取)
+		基础形码[0].label = 键名字根.has(直取) ? "键名字根" : "补集合直取根";
 	const 形码 = 基础形码.flatMap((项) => Array.from({ length: 次数 }, () => 项));
 	return {
 		形,
+		子项: 树.子项,
 		正部位,
 		正根位置,
 		余部拆分,
@@ -475,10 +392,10 @@ function 分析字形(id: number) {
 		基本根,
 		基础形码,
 		形码,
-		paths: 生成笔画路径(显示笔画),
-		显示笔画,
+		paths: 生成笔画路径(笔画),
+		笔画,
 		roots: 根.map((项, i) => ({
-			strokes: 项.笔画.map((笔) => 对应[笔]),
+			strokes: 项.笔画,
 			name: 项.名称,
 			colorRole: 根角色[i],
 		})),
@@ -487,7 +404,7 @@ function 分析字形(id: number) {
 			return {
 				名称: 项.名称,
 				键: 取键(项.名称),
-				笔画: 项.笔画.map((笔) => 对应[笔]),
+				笔画: 项.笔画,
 			};
 		}),
 	};
@@ -688,10 +605,10 @@ for (const id of [...目标字形].sort(
 	if (是部件字形)
 		部件排序键.push({
 			id: 报告ID,
-			笔画名称: 结果.显示笔画.map((笔) => 笔.feature),
+			笔画名称: 结果.笔画.map((笔) => 笔.feature),
 		});
 	else if (主字.length) {
-		const { 正部, 余部 } = 确保存在(分部表.get(id), "缺少冻结分部");
+		const { 正部, 余部 } = 确保存在(冻结.get(id), "缺少冻结分部").分部;
 		// 三分结构余下的两个操作数保留原排列，横排与竖排分别覆盖。
 		精简候选.push({
 			id: 报告ID,
@@ -701,15 +618,13 @@ for (const id of [...目标字形].sort(
 	}
 	报告字形表.push({
 		id: 报告ID,
-		名称: 原形索引.get(id)?.name ?? "",
+		名称: 字库.获取字形(id)?.name ?? "",
 		别名: 全别名,
 		minimal: 主字,
 		类别: 是部件字形 ? "部件" : "复合体",
 		正根位置: 结果.正根位置,
 		余部拆分: 结果.余部拆分,
-		笔顺: 是部件字形
-			? 结果.显示笔画.map((笔) => 分类器[笔.feature]).join("")
-			: undefined,
+		笔顺: 结果.笔画.map((笔) => 分类器[笔.feature]).join(""),
 		paths: 结果.paths,
 		roots: 结果.roots,
 		作为部件的形码: 是部件字形
@@ -721,8 +636,8 @@ for (const id of [...目标字形].sort(
 		完整拆分: 结果.完整拆分,
 		分部: 是部件字形
 			? []
-			: 形.部分列表.map((子, i) => ({
-					id: 形名(子.id),
+			: 结果.子项.map((子, i) => ({
+					id: 形名(子.形.id),
 					正部: i === 结果.正部位,
 				})),
 		行: 报告行,
@@ -736,7 +651,7 @@ for (const 项 of 报告字形表)
 			throw Error(`递归分部未收录：${子.id}`);
 // 只补报告图标。ID 依次对应横、竖、撇、点、乙。
 const 单笔图 = [0x00000, 0x00002, 0x00004, 0x00006, 0x00015].map((id, i) => {
-	const 形 = 确保存在(显示字库.获取字形(id), `缺少代表笔画 ${形名(id)}`);
+	const 形 = 确保存在(字库.获取字形(id), `缺少代表笔画 ${形名(id)}`);
 	const 笔画 = 形.图形盒子.获取笔画列表();
 	if (笔画.length !== 1) throw Error(`代表笔画不是单笔：${形名(id)}`);
 	return [String(i + 1), 生成笔画路径(笔画)] as const;
@@ -827,7 +742,6 @@ function 生成编码诊断() {
 }
 const {
 	单字指数重码率: 单字实际指数选重率,
-	声母移位数: _声母移位数,
 	按键分布惩罚: _按键分布惩罚,
 	...其余指标
 } = 导出指标;
@@ -997,7 +911,15 @@ function 生成字根图() {
 			const 件 = 取形(Number.parseInt(id.slice(3), 16));
 			if (!是部件(件)) throw Error(`小集合字根应为部件：${id}`);
 			const 笔画名称 = 件.笔画列表.map((笔) => 笔.feature);
-			return { id, 笔画名称, 特征: 重排特征(件), 签名: 全形签名(件) };
+			return {
+				id,
+				笔画名称,
+				特征: 重排特征(件),
+				签名: 笔形签名(
+					件,
+					笔画名称.map((_, i) => i),
+				),
+			};
 		})
 		.sort(比较笔画顺序);
 	const 同类根 = new Map<string, typeof 小集合根>();
@@ -1017,14 +939,14 @@ function 生成字根图() {
 		}
 	}
 
-	const 顺位 = { 声母: 0, 韵母: 0, 形托: 1, 无理: 2 };
+	const 顺位 = { 键名: 0, 声母: 0, 韵母: 0, 形托: 1, 无理: 2 };
 	const 字色 = {
+		键名: 配色.B.字,
 		声母: 配色.A.字,
 		韵母: 配色.B.字,
 		形托: 配色.绿.字,
 		无理: 配色.无理,
 	};
-	const 根方式 = new Map<string, 记忆方式>();
 	const 键笔画 = new Map<string, string[]>();
 	for (const [位, 符号] of 笔画.entries()) {
 		if (!展示字根.has(String(位 + 1))) continue;
@@ -1063,29 +985,13 @@ function 生成字根图() {
 		)
 			for (const 名 of 展开折叠(id)) 展示字根.delete(名);
 	}
-	// 从每个独立记忆根同时向外扩展，确定图上各附形的归属。
-	for (const { 键, 成员: 块, 主根列 } of analysis.记忆分量) {
-		const 待分 = new Set(块);
-		const 归属 = new Map<string, string[]>();
-		for (const { 主根 } of 主根列) {
-			待分.delete(主根);
-			归属.set(主根, [主根]);
-		}
-		for (const [r, 成员] of 归属)
-			for (const v of 评分数据.邻居[r])
-				if (待分.delete(v)) {
-					成员.push(v);
-					归属.set(v, 成员);
-				}
-		for (const { 主根, 方式 } of 主根列) {
-			const 成员 = 确保存在(归属.get(主根), 主根);
-
-			const 终点 = 根名(主根);
-			const 全组 = 成员.flatMap(展开折叠);
-			for (const 名 of 全组) 根方式.set(名, 方式);
-			const 字根 = 全组.filter((名) => !同笔成员集.has(名));
-			if (字根.length) 分组.set(终点, { 终点, 键, 字根, 方式 });
-		}
+	for (const [主根, { 方式, 附形 }] of analysis.记忆分组) {
+		const 终点 = 根名(主根);
+		const 字根 = [主根, ...附形]
+			.flatMap(展开折叠)
+			.filter((名) => !同笔成员集.has(名));
+		if (字根.length)
+			分组.set(终点, { 终点, 键: analysis.键[主根], 字根, 方式 });
 	}
 	if (!分组.size && !同笔组表.size) throw Error("配置中没有启用的字形字根");
 	const 同笔图例 = new Map<string, string[]>();
@@ -1093,15 +999,8 @@ function 生成字根图() {
 		const 符号 = 确保存在(同笔符号.get(终点名), 终点名);
 		同笔图例.set(符号, [终点名, ...成员.filter((名) => 名 !== 终点名)]);
 		键笔画.set(键, [...(键笔画.get(键) ?? []), 符号]);
-		分组.set(终点名, {
-			终点: 终点名,
-			键,
-			字根: [符号],
-			方式: 确保存在(根方式.get(终点名), 终点名),
-		});
 	}
 	for (const [键名, 组] of [...分组.entries()]) {
-		if (同笔符号.has(键名)) continue;
 		组.字根 = 组.字根.filter((名) => 展示字根.has(名));
 		if (!组.字根.length) {
 			分组.delete(键名);
@@ -1212,7 +1111,7 @@ function 生成字根图() {
 				const 如字符 = 字符.从码位创建(码位);
 				if (!如字符.ok) throw 如字符.error;
 				const 形 = 确保存在(
-					显示字库.查询字符的字形(如字符.value)?.[0],
+					字库.查询字符的字形(如字符.value)?.[0],
 					`字库缺少图中文字：${字}`,
 				);
 				路径 = 生成笔画路径(形.图形盒子.获取笔画列表());
@@ -1423,7 +1322,8 @@ function 生成字根图() {
 		const 组 = [...分组.values()].filter(
 			(组) => 键序[0].toLowerCase().includes(组.键) === 基本,
 		);
-		return 组.reduce((和, 项) => 和 + 项.字根.length, 0);
+		// 同笔键名只在图例中显示，每个符号计一次，保留同组的其他附根。
+		return 组.reduce((和, 项) => 和 + 项.字根.length, 基本 ? 同笔图例.size : 0);
 	}
 	const 统计文本 = `基本字根 ${统计根数(true)} 个・扩展字根 ${统计根数(false)} 个`;
 	文本(宽 - 边距, 65, 统计文本, 21, "#617380", 'text-anchor="end"');
@@ -1498,7 +1398,7 @@ type 报告字形 = {
 	类别: "部件" | "复合体";
 	正根位置?: "取前" | "取后" | "其他";
 	余部拆分: 余部拆分 | "整字直取";
-	笔顺?: string;
+	笔顺: string;
 	paths: string[];
 	roots: { strokes: number[]; name: string; colorRole: string }[];
 	作为部件的形码: string;

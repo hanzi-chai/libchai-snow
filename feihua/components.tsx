@@ -21,17 +21,15 @@ export function 拆分({ 件, 分 }: { 件: 部件; 分: number[] }) {
 export default function 部件页() {
 	const { 数据, 索引 } = use飞花();
 	const [词, 查询] = useState("");
-	const 匹配 = 索引.匹配(词);
+	const 检索 = 索引.搜索(词);
+	const { 命中 } = 检索;
 	const 项 = 数据.部件.filter(
-		(x) =>
-			索引.标题(x.id).includes(词) ||
-			x.笔顺.startsWith(词) ||
-			x.候选.some((c) => c.字根.some((n) => 匹配(n))),
+		(x) => 命中(x.id) || x.候选.some((c) => c.字根.some(命中)),
 	);
 	return (
 		<>
 			<div className="行">
-				<搜索 值={词} 改={查询} />
+				<搜索 条件={检索} 改={查询} />
 				{项.length} 个部件
 			</div>
 			<列表 项={项}>

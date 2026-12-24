@@ -1,19 +1,19 @@
 import { Fragment, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { 搜索, 筛选 } from "../../common/ui";
+import { 搜索, 搜索条件, 筛选 } from "../../common/ui";
 import type { 报告 } from "../postprocess";
 import { 根图 } from "./root-icon";
 
 function 建表(数据: 报告) {
 	const 读音 = new Map<
 		string,
-		{ id: string; 行: 报告["字形"][number]["行"] }
+		{ id: string; 笔顺: string; 行: 报告["字形"][number]["行"] }
 	>();
 	for (const x of 数据.字形)
 		for (const v of x.行) {
 			if (!x.minimal.includes(v.字)) continue;
 			const k = v.字 + v.声母;
-			const g = 读音.get(k) ?? { id: x.id, 行: [] };
+			const g = 读音.get(k) ?? { id: x.id, 笔顺: x.笔顺, 行: [] };
 			g.行.push(v);
 			读音.set(k, g);
 		}
@@ -52,18 +52,17 @@ export function 编码表({ 数据 }: { 数据: 报告 }) {
 	const [条件, 改] = useState(初始);
 	const [展开, 开] = useState(0);
 	const { 词, 前, 低, 长, 因, 页 } = 条件;
-	const q = 词.trim().toLowerCase();
+	const 检索 = 搜索条件(词);
 	const 列 = 表.filter(
 		(x) =>
 			(!前 || x.频序 <= Number(前)) &&
 			x.频数 >= Number(低) &&
 			(!长 || (长 === "超过两码" ? x.长 > 2 : x.长 === Number(长))) &&
 			(!因 || x.对照.some((v) => v.原因 === 因)) &&
-			(!q ||
-				x.字 === q ||
-				x.id === q ||
-				x.编码.startsWith(q) ||
-				x.行.some((v) => v.拼音 === q)),
+			(检索.字形(x.id, x.笔顺, x.字) ||
+				(检索.关键词 &&
+					(x.编码.startsWith(检索.关键词) ||
+						x.行.some((v) => v.拼音 === 检索.关键词)))),
 	);
 	const 页数 = Math.max(1, Math.ceil(列.length / 100));
 	const 设 = (k: keyof typeof 初始) => (v: string) =>
@@ -71,7 +70,7 @@ export function 编码表({ 数据 }: { 数据: 报告 }) {
 	return (
 		<>
 			<div className="行" id="entry-controls">
-				<搜索 值={词} 改={设("词")} 提示="字、拼音、编码或字形 ID" />
+				<搜索 条件={检索} 改={设("词")} 附加="拼音或编码" />
 				<label>
 					频序前{" "}
 					<input

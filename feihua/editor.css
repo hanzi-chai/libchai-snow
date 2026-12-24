@@ -63,5 +63,43 @@ th {white-space:nowrap;color:var(--muted)}
 .动作 button {width:100%}
 .根表 {align-items:stretch}
 .根表 .card-head {min-height:7rem}
+.字根安排 {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.35rem}
+.字根安排 button {font-size:.85rem;padding:.22rem .5rem;color:#a33427;border-color:#e5bdb6}
+.根表 article[data-disabled=true] {background:#f1f3f6;color:var(--muted);border-color:#a6afba}
+.根表 article[data-disabled=true] .字根安排 button {color:#075d4d;border-color:#78c4b4;background:#daf4ed}
 .根表 .行 button:has(.chip) {padding:.15rem .4rem;background:var(--tint);color:var(--ink);border-color:var(--line)}
 .根表 .行 button:hover {border-color:var(--accent)}
+
+/* 扩展拆分 */
+.扩展表, .末首表 {--card-width:22rem; gap:.65rem}
+.扩展表 header, .末首表 header {display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.34rem .7rem; background:var(--tint)}
+.扩展表 h2,.末首表 h2 {font-size:.98rem}
+.拆分统计 {font-size:.87rem;color:var(--muted)}
+.拆分统计 span {color:#006453;font-weight:600}
+.取法行 {display:grid;grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.6rem; border-top:1px solid var(--line); padding:.35rem .55rem}
+.取法行 > svg {width:3.2rem;height:3.2rem}
+.取法行 {border-left:4px solid #178572}
+.取法行[data-enabled=false] {background:#f1f3f6;color:#566473;border-left-color:#a6afba}
+.扩展表 .取法行[data-enabled=false] :is(.取法内容,svg) {filter:grayscale(1)}
+.取法根,.余根速览 {display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.末首行 {row-gap:.2rem}
+.末首行>small {grid-column:1/-1;color:var(--muted);font-size:.8rem}
+.末首图 strong {color:var(--split-1)}
+.末首图 .取法根+.取法根 strong {color:var(--split-2)}
+.末首图 .取法根 {min-height:1.9rem}
+.取法根>svg {height:1.7rem;width:1.7rem}
+.取法根 {font-size:.92rem}
+.取法根 small,.取法内容 summary {font-size:.8rem}
+.余根速览 {font-size:.8rem;gap:.2rem;color:var(--muted)}
+.余根速览 svg {width:1.25rem;height:1.25rem}
+.取法内容 details[open]+.余根速览 {display:none}
+.取法开关[aria-pressed] {display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;font-weight:600;padding:.22rem .45rem;border-radius:1rem;white-space:nowrap;color:#515c6b;background:white;border-color:#b9c3cd}
+.取法开关 span {width:1.42rem;border-radius:1rem;background:#77828e;padding:2px}
+.取法开关 span::after{content:"";display:block;width:.6rem;height:.6rem;background:white;border-radius:50%}
+.取法开关[aria-pressed=true] {background:#daf4ed;color:#075d4d;border-color:#78c4b4}
+.取法开关[aria-pressed=true] span {background:#007b65}
+.取法开关[aria-pressed=true] span::after {margin-left:auto}
+.取法开关[aria-pressed]:hover {box-shadow:0 0 0 2px #0a637533}
+.融合表 article{position:relative;overflow:hidden}
+.融合表 svg{width:100%;height:auto;display:block}
+.融合表 button{position:absolute;bottom:3px;right:6px;font-size:.77rem;padding:.1rem .35rem;border:0}

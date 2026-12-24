@@ -28,25 +28,7 @@ export function 字形图({
 		</svg>
 	);
 }
-export function 搜索({
-	值,
-	改,
-	提示 = "搜索汉字、字形 ID 或笔顺",
-}: {
-	值: string;
-	改: (q: string) => void;
-	提示?: string;
-}) {
-	return (
-		<input
-			type="search"
-			aria-label={提示}
-			placeholder={提示}
-			value={值}
-			onChange={(e) => 改(e.target.value)}
-		/>
-	);
-}
+export { 搜索, 搜索条件 } from "./search";
 export function 筛选({
 	名,
 	值,

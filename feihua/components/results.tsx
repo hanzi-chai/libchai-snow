@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { 列表, 字形图, 搜索, 筛选 } from "../../common/ui";
+import { 列表, 字形图, 搜索, 搜索条件, 筛选 } from "../../common/ui";
 import type { 报告 } from "../postprocess";
 import { 编码表 } from "./codes";
 import { 指标页 } from "./metrics";
@@ -20,20 +20,6 @@ const 链接 = (id: string, 基本 = false) =>
 const 差异名 = (s: string) =>
 	s ? `第 ${[...s].join("、")} 位元素不同` : "第 2–4 位元素一样";
 const 色 = (i: number) => `var(--split-${1 + (i % 7)})`;
-function 笔顺匹配(q: string) {
-	if (
-		!q.startsWith("/") &&
-		!/^[1-5]+$/.test(q) &&
-		!/[\\^$.*+?()[\]{}|]/.test(q)
-	)
-		return;
-	if (q.startsWith("/") && (q.length < 2 || !q.endsWith("/"))) return null;
-	try {
-		return new RegExp(q.startsWith("/") ? q.slice(1, -1) : q);
-	} catch {
-		return null;
-	}
-}
 function 基本卡({ 数据, 项 }: { 数据: 报告; 项: 字形 }) {
 	const [突出, 标] = useState<number>();
 	const 分色 = 项.paths.map(() => "#acbac6");
@@ -185,31 +171,24 @@ function 字形列表({
 	const [隐藏, 隐] = useState(!定位);
 	const [差异, 改] = useState("");
 	const 索引 = useMemo(() => new Map(数据.字形.map((x) => [x.id, x])), [数据]);
-	const q = 词
-		.trim()
-		.toLowerCase()
-		.replace(/^字形-/, "");
-	const 正则 =
-		基本 && !数据.部件顺序.includes(q) && !词.startsWith("字形-")
-			? 笔顺匹配(q)
-			: undefined;
+	const 检索 = 搜索条件(词);
 	function 命中(x: 字形) {
 		if (
 			(类型 && x.类别 !== 类型 && x.正根位置 !== 类型) ||
 			(余 && x.余部拆分 !== 余)
 		)
 			return false;
-		if (!q) return true;
-		if (q === 定位) return x.id === 定位;
-		if (正则 !== undefined) return 正则?.test(x.笔顺 ?? "");
-		return [
-			x.id,
-			x.名称,
-			...x.别名,
-			...x.完整拆分.map((r) => r.名称),
-			...x.roots.map((r) => r.name),
-			...x.行.flatMap((v) => [v.字, v.编码, v.简码]),
-		].some((s) => s?.toLowerCase().includes(q));
+		if (检索.空) return true;
+		if (定位 && 词 === 定位) return x.id === 定位;
+		const 查根 = (名: string) =>
+			名.startsWith("字形-") ? 检索.编号(名.slice(3)) : 检索.文本(名);
+		return (
+			检索.字形(x.id, x.笔顺, x.名称) ||
+			x.别名.some(检索.文本) ||
+			x.完整拆分.some((r) => 查根(r.名称)) ||
+			x.roots.some((r) => 查根(r.name)) ||
+			x.行.some((v) => [v.字, v.编码, v.简码, v.拼音].some(检索.文本))
+		);
 	}
 	const 集 = new Set(数据.精简集);
 	const 匹配 = 基本
@@ -235,11 +214,7 @@ function 字形列表({
 	return (
 		<>
 			<div className="行">
-				<搜索
-					值={词}
-					改={查询}
-					提示={基本 ? "字形 ID、笔顺或正则表达式" : "搜索汉字、字形 ID 或编码"}
-				/>
+				<搜索 条件={检索} 改={查询} 附加="拼音或编码" />
 				{基本 ? (
 					<label>
 						<input
@@ -296,13 +271,7 @@ function 字形列表({
 						)}
 					</>
 				)}
-				<small>
-					{正则 === null
-						? "笔顺正则表达式无效"
-						: 重码
-							? `${组.length} 组`
-							: `${匹配.length} 个字形`}
-				</small>
+				<small>{重码 ? `${组.length} 组` : `${匹配.length} 个字形`}</small>
 			</div>
 			{重码 ? (
 				<列表 项={组} 样式="列">

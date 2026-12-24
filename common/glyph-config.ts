@@ -46,7 +46,7 @@ function 模式文本(形: 模式): string {
 	return `$${形.variable}${形.id_set ? ` [${形.id_set.map(码).join("、")}]` : ""}`;
 }
 
-type 对照项 = { 标题: string; 图: ReturnType<typeof 字形图>[] };
+type 对照项 = { id: string; 标题: string; 图: ReturnType<typeof 字形图>[] };
 type 条目 = { 标题: string; 说明: string; 对照?: 对照项[] };
 function 字形图(阶段: string, 形?: 字形, 结构 = "") {
 	if (!形) return { 阶段 };
@@ -122,6 +122,7 @@ export function 生成配置数据(
 		后: 字形,
 	) {
 		return {
+			id: 码(id),
 			标题: 标题(id),
 			图: [字形图(一, 前, 前 && 结构描述(前)), 字形图(二, 后, 结构描述(后))],
 		};
