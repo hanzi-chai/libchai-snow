@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { 列表, 弹窗, 搜索, 筛选 } from "../../common/ui";
 import { use飞花, 图, type 核查数据, 根号 } from "./model";
+import { 列表, 弹窗, 搜索, 筛选 } from "./ui";
 
 export function 状态开关({
 	名,

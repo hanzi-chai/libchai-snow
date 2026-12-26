@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import type { 前沿数据, 图点 } from "../index.ts";
+import type { 前沿数据, 图点 } from "../feihua/index.ts";
 import { use飞花, 请求, 请求后处理 } from "./model";
 
 const 地址 = "/api/feihua/frontier";

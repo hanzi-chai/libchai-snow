@@ -65,12 +65,13 @@ import {
 import {
 	loadData,
 	TOTAL_ROOT_LIMIT,
-	准备分析,
+	准备编码,
 	type 求解字根,
 	type 求解扩展拆分,
 	type 求解来源,
 	type 求解部件,
 	type 英文键域,
+	计算指标,
 	计算最优简码,
 	type 记忆方式,
 	预算错误,
@@ -2502,14 +2503,28 @@ export async function 初始化飞花() {
 // 根据解重建字根映射和码表
 const 编号转根名 = (id: string) => (id.length === 1 ? id : `字形-${id}`);
 
+export function 生成码表行(
+	data: ReturnType<typeof loadData>,
+	全码: string[],
+	简长: Uint8Array,
+) {
+	return data.字.map(({ 字序号, 声母 }, i) => ({
+		字: data.输入.chars[字序号].char,
+		声母,
+		全码: 全码[i],
+		简码: 简长[i] ? 全码[i].slice(0, 简长[i]) : undefined,
+	}));
+}
+
 export function 准备导出(
 	解: unknown,
 	评分数据: ReturnType<typeof loadData>,
 	分配 = 计算最优简码,
 ) {
-	const { 全码, 复算 } = 准备分析(解, 评分数据);
+	const 方案 = 准备编码(解, 评分数据);
+	const { 全码 } = 方案;
 	const 简长 = 分配(评分数据, 全码);
-	const analysis = 复算(简长);
+	const analysis = { ...方案, ...计算指标(评分数据, 方案, 简长) };
 	const 超限 = 预算错误(analysis);
 	if (超限) throw Error(超限);
 	// 从当前方案配置重建展示元数据（字形笔画、分部、词典等），并核对与 input.json 一致。
@@ -2580,7 +2595,7 @@ export function 准备导出(
 			...(扩展拆分 ? { 扩展拆分 } : {}),
 		};
 	});
-	const { 码表行 } = analysis;
+	const 码表行 = 生成码表行(评分数据, 全码, 简长);
 	校验配置结构(配置);
 	const { 字库, 取形, 冻结 } = 输入;
 
@@ -2940,7 +2955,17 @@ function 生成字根图(数据: 导出数据) {
 		)
 			for (const 名 of 展开折叠(id)) 展示字根.delete(名);
 	}
-	for (const [主根, { 方式, 附形 }] of analysis.记忆分组) {
+	const 附形表 = new Map<string, string[]>();
+	for (const { id } of 评分数据.输入.roots) {
+		const 值 = analysis.解.assignments[id];
+		if (!值?.startsWith("^")) continue;
+		const 父 = 值.slice(1);
+		const 列 = 附形表.get(父) ?? [];
+		列.push(id);
+		附形表.set(父, 列);
+	}
+	for (const [主根, 方式] of analysis.主根) {
+		const 附形 = 附形表.get(主根) ?? [];
 		const 终点 = 编号转根名(主根);
 		const 字根 = [主根, ...附形]
 			.flatMap(展开折叠)

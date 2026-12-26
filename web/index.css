@@ -386,3 +386,19 @@ th {white-space:nowrap;color:var(--muted)}
 .basic-root[data-split="5"] { color: var(--split-5); }
 .basic-root[data-split="6"] { color: var(--split-6); }
 .basic-root[data-split="7"] { color: var(--split-7); }
+
+/* 本机优化实验 */
+.monitor { display: grid; gap: 1rem; font-variant-numeric: tabular-nums; }
+.monitor .meter-row { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,max(10rem,22%)),1fr)); gap: .85rem; min-width: 0; }
+.monitor section { border: 1px solid var(--line); border-radius: .65rem; background: white; padding: 1rem; min-width: 0; overflow: auto; }
+.monitor h2 { margin-bottom: .65rem; }
+.monitor small { font-weight: normal; color: var(--muted); margin-left: .6rem; }
+.monitor strong { display: block; font-size: 1.65rem; }
+.monitor progress { width: 100%; height: .6rem; accent-color: var(--accent); }
+.monitor table { width: 100%; white-space: nowrap; font-size: .9rem; border-collapse: collapse; }
+.monitor :is(th,td) { text-align: right; padding: .5rem .75rem; border-bottom: 1px solid var(--line); }
+.monitor :is(th,td):nth-child(-n+2) { text-align: left; }
+.monitor [data-state=running], .monitor b { color: #147566; }
+.monitor [data-state=failed], .monitor [data-state=memory] { color: #a83327; }
+.monitor svg { width: 100%; height: 9rem; }
+.monitor figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; color: var(--muted); font-size: .85rem; }

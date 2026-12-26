@@ -1,5 +1,5 @@
-import { 字形图 } from "../../common/ui";
-import type { 报告 } from "../index.ts";
+import type { 报告 } from "../feihua/index.ts";
+import { 字形图 } from "./ui";
 export function 根图({ 数据, 名 }: { 数据: 报告; 名: string }) {
 	const 路径 = 数据.字根图[名];
 	return 路径 ? (

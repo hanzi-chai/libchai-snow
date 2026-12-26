@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { 列表, 搜索, 筛选 } from "../common/ui";
-import { 拆分 } from "./components";
-import { 末首选择, 状态开关 } from "./components/last-first";
-import { use飞花, 图, type 核查数据, 根号 } from "./components/model";
+import { 末首选择, 状态开关 } from "../components/last-first";
+import { use飞花, 图, type 核查数据, 根号 } from "../components/model";
+import { 拆分 } from "../components/split";
+import { 列表, 搜索, 筛选 } from "../components/ui";
 
 type 取法 = 核查数据["扩展拆分"][number];
 export default function 扩展拆分页() {

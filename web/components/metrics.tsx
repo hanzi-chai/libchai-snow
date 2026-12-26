@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { 报告 } from "../index.ts";
+import type { 报告 } from "../feihua/index.ts";
 
 type 明细 = [string, number | string][];
 function 数值(v: number | string) {
@@ -105,7 +105,7 @@ export function 指标页({ 数据 }: { 数据: 报告 }) {
 						</div>
 					</dl>
 				</section>
-				{分组("五项原始目标与标准化落后度（a→0, r→1）", [
+				{分组("四项原始目标与标准化落后度（a→0, r→1）", [
 					[
 						"单字实际指数选重率（1% .. 2%）",
 						`${比例(m.单字实际指数选重率)}（s = ${落后.character_exponential_collision_rate.toFixed(4)}）`,
@@ -121,10 +121,6 @@ export function 指标页({ 数据 }: { 数据: 报告 }) {
 					[
 						"混合线性当量 9:1（0.20 .. 0.25）",
 						`${m.混合键均当量.toFixed(6)}（s = ${落后.mixed_equivalence.toFixed(4)}）`,
-					],
-					[
-						"按键分布偏离量（10% .. 20%）",
-						`${比例(m.按键分布偏离)}（s = ${落后.key_distribution_loss.toFixed(4)}）`,
 					],
 				])}
 				{分组("离散明细", [
@@ -143,7 +139,6 @@ export function 指标页({ 数据 }: { 数据: 报告 }) {
 						["单字键均当量", m.单字键均当量],
 						["词键均当量", m.词键均当量],
 						["混合线性当量（9:1）", m.混合键均当量],
-						["按键分布偏离量", m.按键分布偏离],
 						["单字陈当量", m.单字陈当量],
 						["词陈当量", m.词陈当量],
 						["混合陈当量", m.混合陈当量],
@@ -158,7 +153,7 @@ export function 指标页({ 数据 }: { 数据: 报告 }) {
 			</div>
 			<section className="card key-charts">
 				<div className="key-heading">
-					<h2>按键频率分布</h2>
+					<h2>按键频率分布（仅供参考）</h2>
 					<div className="heat-scale">
 						0%
 						<i />

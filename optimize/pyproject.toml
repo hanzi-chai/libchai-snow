@@ -1,0 +1,11 @@
+[project]
+name = "snow-optimize"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "ortools", "highspy", "pyscipopt", "z3-solver",
+    "numpy", "scipy", "numba", "mlx; sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+
+[project.optional-dependencies]
+gurobi = ["gurobipy"]

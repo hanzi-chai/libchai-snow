@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
-import { 字形图, 拆分色, 搜索条件 } from "../../common/ui";
-import type { 后处理请求, 核查数据 } from "../index.ts";
+import type { 后处理请求, 核查数据 } from "../feihua/index.ts";
+import { 字形图, 拆分色, 搜索条件 } from "./ui";
 
 export async function 请求<T>(
 	路径: string,

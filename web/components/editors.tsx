@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { 列表, 字形图, 弹窗, 搜索, 筛选 } from "../../common/ui";
 import { use飞花, 图, type 归并, 根, 根号 } from "./model";
+import { 列表, 字形图, 弹窗, 搜索, 筛选 } from "./ui";
 
 type 编辑 =
 	| { 页: "形托"; id?: string }

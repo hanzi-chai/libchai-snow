@@ -12,6 +12,7 @@
 			"snow2/**/*.ts",
 			"snow4/**/*.ts",
 			"common/**/*.ts",
+			"optimize/**/*.ts",
 			"web/**/*.ts",
 			"web/**/*.tsx",
 			"vite.config.mts",

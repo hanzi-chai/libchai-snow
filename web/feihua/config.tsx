@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { 字形图, 拆分色, 搜索, 搜索条件 } from "../common/ui";
-import { 请求 } from "./components/model";
+import { 请求 } from "../components/model";
+import { 字形图, 拆分色, 搜索, 搜索条件 } from "../components/ui";
 import type { 配置数据 } from "./index.ts";
 export default function 配置页() {
 	const [词, 查询] = useState("");

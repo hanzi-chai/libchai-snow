@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { 搜索, 筛选 } from "../common/ui";
-import { use飞花, 根, 编号 } from "./components/model";
+import { use飞花, 根, 编号 } from "../components/model";
+import { 搜索, 筛选 } from "../components/ui";
 export default function 跳取页() {
 	const { 数据, 索引 } = use飞花();
 	const [词, 查询] = useState("");

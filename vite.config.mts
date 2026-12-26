@@ -16,7 +16,11 @@ export default defineConfig({
 		{
 			name: "feihua",
 			apply: "serve",
-			async configureServer({ middlewares }) {
+			async configureServer({ middlewares, config }) {
+				const { 监控接口 } = await import("./web/optimize/index.ts");
+				middlewares.use("/api/optimize", 监控接口);
+				if (config.mode === "monitor") return;
+
 				const { 创建飞花接口 } = await import("./web/feihua/index.ts");
 				middlewares.use("/api/feihua", await 创建飞花接口());
 			},
@@ -26,7 +30,7 @@ export default defineConfig({
 			dirs,
 			importMode: "async",
 			extendRoute(route, parent) {
-				if (!parent) return { element: `/${route.path}/components/layout.tsx` };
+				if (!parent) return { element: `/components/${route.path}-layout.tsx` };
 			},
 		}),
 	],
@@ -42,6 +46,8 @@ export default defineConfig({
 				"*.{crt,pem}",
 				"**/.git/**",
 				"**/web/feihua/index.ts",
+				"**/web/optimize/index.ts",
+				"**/optimize/.venv/**",
 				"**/output/**",
 				"**/*.{yaml,txt,lock}",
 			],

@@ -7,7 +7,7 @@
 本仓库维护冰雪系列中文输入方案的优化问题。本地工具用 Bun 运行 TypeScript。内部标识符优先使用中文，JSON 协议使用规定的英文字段。
 
 - `common/` 维护共享的单元、形托、归并和 GF 0011 部首表，以及字形与数据工具。
-- `web/` 存放 TSX 页面与组件、入口 `index.html` 和统一样式。飞花的编辑、核查、前沿和报告服务集中在 `web/feihua/index.ts`，由 Vite 的 `configureServer` 挂载。页面只从该文件导入类型。`bun run dev` 启动本地编辑器。`web/index.tsx` 启动 SPA 并引入统一样式 `web/index.css`。`web/feihua/index.tsx` 对应 `/feihua`，布局和子组件放在 `web/feihua/components/`。
+- `web/` 存放 TSX 页面与组件、入口 `index.html` 和统一样式。飞花的编辑、核查、前沿和报告服务集中在 `web/feihua/index.ts`，由 Vite 的 `configureServer` 挂载。页面只从该文件导入类型。`bun run dev` 启动本地编辑器。`web/index.tsx` 启动 SPA 并引入统一样式 `web/index.css`。`web/feihua/index.tsx` 对应 `/feihua`，各页的布局、子组件和共享界面工具统一放在 `web/components/`。
 - 飞花的核心代码只保留 `feihua/index.ts`（预处理、字根表与码表导出）和 `feihua/score.ts`（独立评分）。命令行和网页复用这两个模块。设计与运行见 [AGENTS.md](feihua/AGENTS.md)，约束和评分规则见 [PROBLEM.md](feihua/PROBLEM.md)。
 - `snow2/`、`qingyun/` 和 `snow4/` 分别维护独立的 `score.ts` 与 `PROBLEM.md`。二拼的设计与运行见 [AGENTS.md](snow2/AGENTS.md)。修改约束、编码或目标时，同步更新问题说明。
 - 飞花的输入、默认解和导出文件位于 `feihua/output/`。用 `bun run feihua` 生成输入，用 `bun run feihua:export` 从解生成字根表和码表。

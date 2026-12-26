@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { 搜索, 筛选 } from "../common/ui";
-import { use飞花, 根 } from "./components/model";
+import { use飞花, 根 } from "../components/model";
+import { 搜索, 筛选 } from "../components/ui";
 
 const 名 = ["1 声母", "2 首根", "3 次根", "4 第三根"];
 export default function 统计页() {

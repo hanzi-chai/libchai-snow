@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { 列表, 搜索, 筛选 } from "../common/ui";
-import { type 编辑, 编辑器 } from "./components/editors";
-import { use飞花, 图, 根, 根号 } from "./components/model";
+import { type 编辑, 编辑器 } from "../components/editors";
+import { use飞花, 图, 根, 根号 } from "../components/model";
+import { 列表, 搜索, 筛选 } from "../components/ui";
 export default function 字根页() {
 	const { 数据, 索引, 保存, 忙 } = use飞花();
 	const [当前, 打开] = useState<编辑>();

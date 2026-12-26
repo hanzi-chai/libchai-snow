@@ -1,18 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import {
-	列表,
-	字形图,
-	拆分色,
-	拆分色序,
-	搜索,
-	搜索条件,
-	筛选,
-} from "../../common/ui";
-import type { 报告 } from "../index.ts";
+import type { 报告 } from "../feihua/index.ts";
 import { 编码表 } from "./codes";
 import { 指标页 } from "./metrics";
 import { 根图 } from "./root-icon";
+import { 列表, 字形图, 拆分色, 拆分色序, 搜索, 搜索条件, 筛选 } from "./ui";
 
 type 字形 = 报告["字形"][number];
 type 成员 = 报告["重码组"][number]["成员"][number];

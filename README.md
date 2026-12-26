@@ -4,7 +4,7 @@
 
 | 方案 | 优化内容 | 文档 |
 | --- | --- | --- |
-| 冰雪飞花 | 联合调整声母布局、字根键位和部件拆分，综合优化单字选重率、词重码率、码长、当量和键频分布。 | [设计与运行](feihua/AGENTS.md) · [问题说明](feihua/PROBLEM.md) |
+| 冰雪飞花 | 联合调整声母布局、字根键位和部件拆分，综合优化单字选重率、词重码率、码长和当量。 | [设计与运行](feihua/AGENTS.md) · [问题说明](feihua/PROBLEM.md) |
 | 冰雪二拼 | 用声母、带调韵母和连续笔画字根编码，减少 `minimal` 字集的全码选重数。 | [设计与运行](snow2/AGENTS.md) · [问题说明](snow2/PROBLEM.md) |
 | 冰雪清韵 | 联合安排字根、声韵元素和补码，兼顾简繁选重、码长、手感和记忆难度。 | [问题说明](qingyun/PROBLEM.md) |
 | 冰雪四拼手机键位 | 在 17,280 种手机布局中，按相邻键对的使用频数降低平均按键转移代价。 | [问题说明](snow4/PROBLEM.md) |
@@ -42,11 +42,15 @@ bun run feihua:export
 
 各方案的 `PROBLEM.md` 约定输入、解文件和评分规则。比较不同解时使用同一份冻结输入和评分器。飞花的 `feihua/score.ts` 提供独立评分函数。
 
+## 本地优化实验
+
+`bun run experiment create feihua` 创建独立快照，`bun run monitor` 打开只读监控页。求解器环境、任务队列、解库、对照工具和截止时间的用法见 [优化工具说明](optimize/README.md)。这些工具不依赖特定 Agent 框架。
+
 ## 本地方案编辑器
 
 运行 `bun run dev` 启动 Vite，访问[飞花编辑器](http://localhost:4185/feihua)。可用 `bun run dev --port 4186 --open /feihua` 指定端口并打开浏览器。启动服务和保存修改都会重新生成输入。
 
-- `web/index.tsx` 启动 React 和 React Router，统一引入 `web/index.css`。Vite 按 `web/<方案>/*.tsx` 自动生成路由，各方案的 `components/layout.tsx` 提供布局。增加方案目录后重启服务。
-- `web/common/` 提供共享组件。`vite.config.mts` 通过 `configureServer` 挂载 `web/feihua/index.ts` 的 `/api/feihua/` 接口，复用 `feihua/` 的输入生成、评分与导出逻辑。`bun run build` 将前端构建到 `output/web/`，编辑需要本地服务。
+- `web/index.tsx` 启动 React 和 React Router，统一引入 `web/index.css`。Vite 按 `web/<方案>/*.tsx` 自动生成路由，`web/components/<方案>-layout.tsx` 提供布局。增加方案目录后重启服务。
+- `web/components/` 集中存放布局、子组件和共享界面工具。`vite.config.mts` 通过 `configureServer` 挂载 `web/feihua/index.ts` 的 `/api/feihua/` 接口，复用 `feihua/` 的输入生成、评分与导出逻辑。`bun run build` 将前端构建到 `output/web/`，编辑需要本地服务。
 - `common/` 存放不可分单元、形托和归并登记。动态候选字根和扩展拆分的开关保存在 `feihua/extended-splits.yaml`。形托标注流程见[形托标注指引](common/SHAPE.md)。
 - 在[报告与后处理](http://localhost:4185/feihua/report)选择本地解或读取默认解，可交互查看指标、拆分和编码并下载产物。在[帕累托前沿](http://localhost:4185/feihua/report?view=frontier)可比较默认解及 `feihua/output/solutions/` 下的其他 JSON 解。

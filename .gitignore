@@ -6,3 +6,5 @@ output/
 *.png
 
 /common/linear-equivalence.txt
+
+/optimize/.venv/

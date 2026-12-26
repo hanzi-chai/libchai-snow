@@ -1,8 +1,8 @@
 import { Fragment, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { 搜索, 搜索条件, 筛选 } from "../../common/ui";
-import type { 报告 } from "../index.ts";
+import type { 报告 } from "../feihua/index.ts";
 import { 根图 } from "./root-icon";
+import { 搜索, 搜索条件, 筛选 } from "./ui";
 
 function 建表(数据: 报告) {
 	const 读音 = new Map<

@@ -10,7 +10,13 @@
 		"feihua:export": "bun feihua/index.ts --export",
 		"check": "biome check . --error-on-warnings",
 		"check:fix": "biome check . --write --error-on-warnings",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"feihua:score": "bun feihua/score.ts",
+		"experiment": "bun optimize/experiment.ts",
+		"solutions": "bun optimize/solutions.ts",
+		"jobs": "bun optimize/jobs.ts",
+		"verify": "bun optimize/verify.ts",
+		"monitor": "vite --mode monitor --port 4186 --open /optimize"
 	},
 	"dependencies": {
 		"@types/node": "^24.12.0",

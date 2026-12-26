@@ -80,6 +80,7 @@ import {
 	正根规则,
 	独立正根,
 	生成码表和字根表,
+	生成码表行,
 	穷举候选,
 	笔名键,
 	笔形签名,
@@ -96,15 +97,18 @@ import {
 	type FeihuaData,
 	loadData,
 	score,
-	准备分析,
+	准备编码,
 	取声母比例,
 	均衡一级简码码长,
 	按首键分组,
 	汇总评分,
-	type 简码选项,
+	type 简码规则,
+	统计词,
+	计算指标,
 	计算最优简码,
 	计算首键最优简码,
 	让全码,
+	键表,
 	type 飞花输入,
 } from "../../feihua/score.ts";
 
@@ -1407,12 +1411,18 @@ function 配置版本(原文: 配置原文) {
 // 固定布局下的简码分配和前沿
 /** 固定布局，枚举简码分配，再按完整双目标合并前沿。 */
 
+// λ 的两个极限取邻近开区间上的最优解。
+function 加权比较(λ: number) {
+	return (省键: number, 减重: number) =>
+		λ === Infinity ? 减重 || 省键 : λ === 0 ? 省键 || 减重 : 省键 + λ * 减重;
+}
+
 function 加权选项(
 	data: FeihuaData,
 	全码: string[],
 	纯码长: Uint8Array,
 	ρ: number,
-): 简码选项 & { 允许二简: (i: number) => boolean } {
+): 简码规则 & { 允许二简: (i: number) => boolean } {
 	const { 字频, 频序权重: 权 } = data;
 	const 基准 = new Map<string, number>();
 	for (const [i, 长] of 纯码长.entries())
@@ -1422,7 +1432,7 @@ function 加权选项(
 	return {
 		允许二简,
 		排序: (a, b) => 权[b] - 权[a] || 字频[b] - 字频[a],
-		选重收益(组, j, 长, 态) {
+		收益(组, j, 长, 态) {
 			const i = 组[j];
 			if (长 === 2 && !允许二简(i)) return -Infinity;
 			if (!让全码(长)) return 0;
@@ -1440,7 +1450,7 @@ const 默认最大权重 = 5;
 function* 枚举分配(
 	data: FeihuaData,
 	全码: string[],
-	选项: 简码选项,
+	选项: 简码规则,
 	上限 = 默认最大权重,
 ) {
 	const 简长 = new Uint8Array(全码.length);
@@ -1448,7 +1458,11 @@ function* 枚举分配(
 	const 分界 = new Map<number, number[][]>();
 	function 求解(组: number[], λ: number) {
 		for (const i of 组) 简长[i] = 0;
-		return 计算首键最优简码(组, data, 全码, 简长, { ...选项, λ });
+		const { 省键, 附加 } = 计算首键最优简码(组, data, 全码, 简长, {
+			...选项,
+			比较: 加权比较(λ),
+		});
+		return { 省键, 减重: 附加 };
 	}
 	type 直线 = ReturnType<typeof 求解>;
 	function 细分(组: number[], 左: 直线, 右: 直线) {
@@ -1500,7 +1514,12 @@ function 读取布局() {
 		文件列表.unshift("solution.json");
 	if (!文件列表.length) return;
 	const 哈希 = createHash("sha256");
-	for (const 文件 of ["input.json", "../distribution.txt", ...文件列表]) {
+	for (const 文件 of [
+		"input.json",
+		"../score.ts",
+		"../../common/linear-equivalence.txt",
+		...文件列表,
+	]) {
 		哈希
 			.update(文件)
 			.update("\0")
@@ -1556,7 +1575,9 @@ function 扩展前沿() {
 	let evaluated = 0;
 	for (const source of 文件列表) {
 		const 解 = JSON.parse(readFileSync(join(输出目录, source), "utf8"));
-		const { 全码, 复算 } = 准备分析(解, 数据);
+		const 方案 = 准备编码(解, 数据);
+		const { 全码 } = 方案;
+		const 词 = 统计词(数据, 方案);
 		const 纯码长 = 计算最优简码(数据, 全码);
 		const 已见 = new Set<string>();
 		const 分配: 分配点[] = [];
@@ -1571,8 +1592,7 @@ function 扩展前沿() {
 			if (已见.has(标识)) return;
 			已见.add(标识);
 			evaluated++;
-			const 结果 = 复算(简长);
-			const 分数 = 汇总评分(结果);
+			const 分数 = 汇总评分(方案, 计算指标(数据, 方案, 简长, 词));
 			if (!分数.valid) throw Error(分数.error);
 			const 点 = {
 				...分数,
@@ -1602,7 +1622,7 @@ function 扩展前沿() {
 			});
 			if (前沿.some((p) => 不劣(p, 分数))) return;
 			前沿 = 前沿.filter((p) => !不劣(分数, p));
-			const 码表 = 结果.码表行
+			const 码表 = 生成码表行(数据, 全码, 简长)
 				.map(
 					({ 字, 声母, 全码, 简码 }) =>
 						`${字}\t${声母}\t${全码}\t${简码 ?? ""}\n`,
@@ -1627,7 +1647,7 @@ function 扩展前沿() {
 			b.objectives.balanced_average_code_length,
 	);
 	if (读取布局()?.版本 !== 版本)
-		throw Error("输入、键频目标或解已更新，请重新扩展");
+		throw Error("输入、评分规则或解已更新，请重新扩展");
 	mkdirSync(目录, { recursive: true });
 	const frontier = 前沿.map(({ 码表, ...点 }, i) => {
 		const codes = `codes-${i + 1}.tsv`;
@@ -1701,7 +1721,7 @@ type 前沿选择 = Pick<图点, "布局" | "weight"> & { 版本: string };
 function 读取前沿点({ 版本, 布局, weight }: 前沿选择) {
 	const 轮 = 读取布局();
 	if (!轮 || 轮.版本 !== 版本)
-		throw Error("输入、键频目标或解已更新，请刷新后重新选点。");
+		throw Error("输入、评分规则或解已更新，请刷新后重新选点。");
 	const { 原始, 结果 } = 读取记录(轮);
 	const 原解 = 原始.find((p) => p.布局 === 布局);
 	if (!原解) throw Error("所选布局不在本轮前沿上。");
@@ -1721,7 +1741,7 @@ async function 前沿接口(响应: ServerResponse, 路径: string, 版本?: str
 		if (版本 !== 轮.版本)
 			return 响应
 				.writeHead(409)
-				.end("输入、键频目标或解已更新，请刷新后重试。");
+				.end("输入、评分规则或解已更新，请刷新后重试。");
 
 		运行中 = true;
 
@@ -1731,7 +1751,7 @@ async function 前沿接口(响应: ServerResponse, 路径: string, 版本?: str
 			运行中 = false;
 		}
 		if (读取布局()?.版本 !== 版本)
-			throw Error("输入、键频目标或解已更新，请刷新后重试。");
+			throw Error("输入、评分规则或解已更新，请刷新后重试。");
 	}
 	const { 原始, 结果 } = 读取记录(轮);
 	if (路径 !== "/frontier") {
@@ -1779,6 +1799,63 @@ async function 前沿接口(响应: ServerResponse, 路径: string, 版本?: str
 
 // 交互报告及附加下载文件
 export type 报告 = ReturnType<typeof 生成报告>["报告数据"];
+function 统计按键({ 评分数据, 码表行, analysis }: 导出数据) {
+	const 陈 = Object.fromEntries(
+		readFileSync(join(默认数据目录, "equivalence.txt"), "utf8")
+			.trimEnd()
+			.split("\n")
+			.map((行) => {
+				const [键对, 值] = 行.split("\t");
+				return [键对, Number(值)];
+			}),
+	);
+	function 计算<T>(
+		行: T[],
+		取码: (项: T) => string,
+		频率: (项: T, i: number) => number,
+	) {
+		const 分布 = Object.fromEntries([...`${键表}_`].map((k) => [k, 0]));
+		let 键数 = 0,
+			总 = 0,
+			组合 = 0;
+		for (const [i, 项] of 行.entries()) {
+			const 码 = 取码(项),
+				按键 = 码.length === 1 ? `${码}_` : 码,
+				频 = 频率(项, i);
+			for (const k of 按键) 分布[k] += 频;
+			键数 += 频 * 按键.length;
+			let 当量 = 0;
+			for (let j = 1; j < 按键.length; j++)
+				当量 += 陈[按键.slice(j - 1, j + 1)];
+			总 += 频 * 当量;
+			组合 += 频 * (按键.length - 1);
+		}
+		for (const k of Object.keys(分布)) 分布[k] /= 键数;
+		return { 陈当量: 总 / 组合, 分布 };
+	}
+	const 单字 = 计算(
+		码表行,
+		(行) => 行.简码 ?? 行.全码,
+		(_, i) => 评分数据.字频[i],
+	);
+	const 词 = 计算(评分数据.词, analysis.词码, (w) => w.frequency);
+	const 混合 = (a: number, b: number) => 0.9 * a + 0.1 * b;
+	return {
+		陈当量: {
+			单字陈当量: 单字.陈当量,
+			词陈当量: 词.陈当量,
+			混合陈当量: 混合(单字.陈当量, 词.陈当量),
+		},
+		按键分布: {
+			单字: 单字.分布,
+			词: 词.分布,
+			混合: Object.fromEntries(
+				Object.entries(单字.分布).map(([k, v]) => [k, 混合(v, 词.分布[k])]),
+			),
+		},
+	};
+}
+
 function 生成报告(
 	数据: 导出数据,
 	快照路径: string,
@@ -1803,35 +1880,35 @@ function 生成报告(
 	} = 数据;
 	const { 字库, 冻结 } = 输入;
 	const λ = 前沿?.点.weight ?? 0;
+	const m = analysis.metrics;
 	if (
 		前沿 &&
 		((前沿.点.objectives.balanced_average_code_length !== undefined &&
-			analysis.均衡码长 !== 前沿.点.objectives.balanced_average_code_length) ||
+			m.balanced_average_code_length !==
+				前沿.点.objectives.balanced_average_code_length) ||
 			(前沿.点.objectives.character_exponential_collision_rate !== undefined &&
-				analysis.单字指数重码率 !==
+				m.character_exponential_collision_rate !==
 					前沿.点.objectives.character_exponential_collision_rate))
 	)
 		throw Error("复算指标与选中的前沿点不一致，请重新扩展后再生成。");
+	const { 陈当量, 按键分布 } = 统计按键(数据);
 	const 导出指标 = {
 		...(前沿 && { λ, ρ: 前沿.点.rho ?? undefined }),
-		综合损失: analysis.综合损失,
-		最大落后度: analysis.最大落后度,
-		平均落后度: analysis.平均落后度,
-		实际选重数: analysis.实际选重数,
-		全码选重数: analysis.全码选重数,
-		单字重码率: analysis.单字重码率,
-		单字指数重码率: analysis.单字指数重码率,
-		词重码率: analysis.词重码率,
-		均衡码长: analysis.均衡码长,
-		单字键均当量: analysis.单字键均当量,
-		词键均当量: analysis.词键均当量,
-		混合键均当量: analysis.混合键均当量,
-		按键分布偏离: analysis.按键分布偏离,
-		单字陈当量: analysis.单字陈当量,
-		词陈当量: analysis.词陈当量,
-		混合陈当量: analysis.混合陈当量,
-		扩展拆分部件数: analysis.扩展拆分部件数,
-		平均码长: analysis.平均码长,
+		综合损失: m.lse,
+		最大落后度: m.max_shortfall,
+		平均落后度: m.mean_shortfall,
+		实际选重数: m.actual_collisions,
+		全码选重数: m.full_code_collisions,
+		单字重码率: m.character_collision_rate,
+		单字指数重码率: m.character_exponential_collision_rate,
+		词重码率: m.word_collision_rate,
+		均衡码长: m.balanced_average_code_length,
+		单字键均当量: m.character_equivalence,
+		词键均当量: m.word_equivalence,
+		混合键均当量: m.mixed_equivalence,
+		...陈当量,
+		扩展拆分部件数: m.extended_split_count,
+		平均码长: m.average_code_length,
 		小集合记忆成本: analysis.小集合记忆成本,
 		总字根数: analysis.总字根数,
 		补集合记忆成本: analysis.补集合记忆成本,
@@ -2242,7 +2319,7 @@ function 生成报告(
 					试排.fill(0);
 					计算首键最优简码(组, 评分数据, 全码, 试排, {
 						...选项,
-						指定: { 索引: i, 长度 },
+						限长: (j) => (j === i ? 长度 : 0),
 					});
 					if (试排[i] !== 长度) throw Error(`未能指定简码：${字}${码}`);
 					const 新 = 损失(组, 试排);
@@ -2284,14 +2361,10 @@ function 生成报告(
 	const 报告指标 = { ...其余指标, 单字实际指数选重率 };
 	const 报告数据 = {
 		编码条目: 生成编码诊断(),
-		版本: 1 as const,
+		版本: 2 as const,
 		来源: 快照路径,
 		指标: 报告指标,
-		按键分布: {
-			单字: analysis.单字按键分布,
-			词: analysis.词按键分布,
-			混合: analysis.按键分布,
-		},
+		按键分布,
 		统计: {
 			minimal字数: 权威码.size,
 			字声母数: 码表行.length,
@@ -2550,7 +2623,7 @@ if (import.meta.main && process.argv[2] === "report") {
 
 					选项 = {
 						...加权选项(评分数据, 全码, 纯码长, 前沿.点.rho ?? Infinity),
-						λ: 前沿.点.weight,
+						比较: 加权比较(前沿.点.weight),
 					};
 					return 计算最优简码(评分数据, 全码, 选项);
 				}
