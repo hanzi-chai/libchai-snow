@@ -1,8 +1,34 @@
 /** 飞花独立评分。直接使用冻结输入的 ID、解的实际键面和字符串编码。 */
 import { readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
-import type { Solution, SolutionScoreResult } from "libchai-evolve";
+import { join } from "node:path";
 
+const 目标区间 = {
+	character_exponential_collision_rate: [0.01, 0.02],
+	word_collision_rate: [0.03, 0.04],
+	balanced_average_code_length: [2.15, 2.25],
+	mixed_equivalence: [0.2, 0.25],
+	key_distribution_loss: [0.1, 0.2],
+} as const;
+type 目标值 = Record<keyof typeof 目标区间, number>;
+function 聚合目标(原始目标: 目标值) {
+	const 各项目标落后度 = {} as 目标值;
+	for (const 名 of Object.keys(目标区间) as (keyof 目标值)[]) {
+		const [理想, 可接受] = 目标区间[名];
+		各项目标落后度[名] = (原始目标[名] - 理想) / (可接受 - 理想);
+	}
+	const 值 = Object.values(各项目标落后度);
+	const 最大落后度 = Math.max(...值);
+	const 温度 = 5;
+	const 和 = 值.reduce((和, x) => 和 + Math.exp(温度 * (x - 最大落后度)), 0);
+	return {
+		综合损失: 最大落后度 + Math.log(和 / 值.length) / 温度,
+		最大落后度,
+		平均落后度: 值.reduce((和, x) => 和 + x, 0) / 值.length,
+		各项目标落后度,
+	};
+}
+
+const 二码数字 = new Set("二三四五六七八九十");
 const 小集合键 = "aoeiuv;/";
 const 大集合键 = "bpmfdtnlgkhjqxzcsryw";
 export const 键表 = `${小集合键 + 大集合键},.`;
@@ -23,7 +49,6 @@ export type 求解字根 = {
 	initials?: string[];
 	shape_keys?: string[];
 	finals?: string[];
-	key_name?: boolean;
 };
 type 正根拆分 = ({ root: string } | { initial: string }) & {
 	rest: string[];
@@ -62,7 +87,6 @@ type 映射 = Record<string, string>;
 type 解文件 = {
 	initial_keys: 映射;
 	assignments: 映射;
-	key_name_roots: 映射;
 	extended_splits: Record<string, number>;
 };
 function 检查(条件: unknown, 消息: string): asserts 条件 {
@@ -74,17 +98,12 @@ function 对象(x: unknown): x is Record<string, unknown> {
 }
 
 function 校验结构(x: unknown): asserts x is 解文件 {
-	const 字段 = [
-		"initial_keys",
-		"assignments",
-		"key_name_roots",
-		"extended_splits",
-	];
+	const 字段 = ["initial_keys", "assignments", "extended_splits"];
 	检查(
 		对象(x) &&
 			Object.keys(x).length === 字段.length &&
 			字段.every((k) => 对象(x[k])),
-		`解须恰好包含四个对象 ${字段.join("、")}`,
+		`解须恰好包含三个对象 ${字段.join("、")}`,
 	);
 }
 
@@ -122,12 +141,17 @@ export function loadData(路径: string) {
 			字频.push((c.frequency / 总频数) * 占比[j]);
 			频序权重.push((指数[i] / 总权重) * 占比[j]);
 			当量权重.push(Math.exp(-i / 500) * 占比[j]);
-			return { 字序号: i, 声母 };
+			return { 字序号: i, 声母, 必为二码: 二码数字.has(c.char) };
 		});
 	});
 	const 词 = [...words].sort((a, b) => b.frequency - a.frequency);
 	const 总词频 = 词.reduce((和, w) => 和 + w.frequency, 0);
+	const 理想 = 行表("distribution.txt").map((行) => {
+		const [键, 比例, 低, 高] = 行.split("\t");
+		return { 键, 目标: Number(比例) / 100, 低: Number(低), 高: Number(高) };
+	});
 	return {
+		理想,
 		输入,
 		根表,
 		成字根,
@@ -169,10 +193,10 @@ function 校验声键(声键: Record<string, string>) {
 	}
 }
 
-export type 记忆方式 = "键名" | "声母" | "形托" | "韵母" | "无理";
+export type 记忆方式 = "免计" | "声母" | "形托" | "韵母" | "无理";
 function 主根成本(方式: 记忆方式, 小集合: boolean) {
 	switch (方式) {
-		case "键名":
+		case "免计":
 		case "声母":
 			return 0;
 		case "形托":
@@ -186,7 +210,7 @@ function 主根成本(方式: 记忆方式, 小集合: boolean) {
 
 function 布局(data: FeihuaData, 解: 解文件) {
 	const { 输入, 根表 } = data;
-	const { initial_keys: 声键, assignments: 安排, key_name_roots: 键名 } = 解;
+	const { initial_keys: 声键, assignments: 安排 } = 解;
 	const { "0": 零, ...非零 } = 声键;
 	校验声键(非零);
 	检查(
@@ -232,7 +256,7 @@ function 布局(data: FeihuaData, 解: 解文件) {
 			} else 方式 = "无理";
 		}
 		const 在小集合 = 小集合键.includes(键[id]);
-		if (在小集合 && r.small_memory_free) 方式 = "键名";
+		if (在小集合 && r.small_memory_free) 方式 = "免计";
 		记忆分组.set(id, { 方式, 附形: [] });
 		if (在小集合) 小集合记忆成本 += 主根成本(方式, true);
 		else 补集合记忆成本 += 主根成本(方式, false);
@@ -275,24 +299,11 @@ function 布局(data: FeihuaData, 解: 解文件) {
 				!r.weak || 值.startsWith("^"),
 				`弱字根 ${id} 落补集合须使用声母锚点或作为一级附形`,
 			);
-			// 附形落在自身声母键时仍按拆分取码，不产生额外的键名字。
+			// 附形落在自身声母键时仍按拆分取码。
 			if (r.initials?.some((s) => 声键[s] === k))
 				检查(值.startsWith("^"), `字根 ${id} 须使用声母锚点`);
 			else 直取根.add(id);
 		}
-	}
-	for (const [k, id] of Object.entries(键名)) {
-		const r = 根表.get(id);
-		检查(
-			r?.key_name &&
-				!r.weak &&
-				r.initials?.length === 1 &&
-				声键[r.initials[0]] === k &&
-				键[id] === k &&
-				锚点.has(id),
-			`无效键名字根 ${k} → ${id}`,
-		);
-		直取根.add(id);
 	}
 	const 同笔键 = new Set(输入.same_stroke_roots.map((id) => 键[id]));
 	检查(
@@ -373,7 +384,7 @@ function 编码(
 		if (root && 直取根.has(root)) {
 			const k = 键[root];
 			检查(
-				解.key_name_roots[k] === root || !initials.some((s) => 声键[s] === k),
+				!initials.some((s) => 声键[s] === k),
 				`补集合直取根与「${char}」声母同键`,
 			);
 			return k;
@@ -435,6 +446,11 @@ function 更优(甲: 方案, 乙: 方案 | undefined, λ?: number) {
 	);
 }
 
+// 三简仍可缩短输入，但选重时保留在全码组内。
+export function 让全码(简长: number) {
+	return 简长 === 1 || 简长 === 2;
+}
+
 export interface 简码选项 {
 	指定?: { 索引: number; 长度: number };
 	// 后处理可为同一全码组指定处理顺序和额外收益。
@@ -476,8 +492,17 @@ export function 计算首键最优简码(
 			选项?.排序 ?? ((a, b) => 字频[b] - 字频[a] || 频序权重[b] - 频序权重[a]),
 		);
 		for (const [j, i] of 条目.entries()) {
-			if (!字频[i]) continue;
-			const 指定 = 选项?.指定?.索引 === i ? 选项.指定.长度 : 0;
+			// 两键全码保留全码，不再分配一级简码。
+			if (层 === 2) continue;
+			if (!字频[i]) {
+				检查(!字[i].必为二码, "零频数字无法分配二简");
+				continue;
+			}
+			const 指定 = 字[i].必为二码
+				? 2
+				: 选项?.指定?.索引 === i
+					? 选项.指定.长度
+					: 0;
 			const 新表: 方案[] = 指定 ? [] : 表.slice();
 			for (let 长 = 1; 长 < 层; 长++) {
 				const 位 = 1 << (长 - 1);
@@ -534,6 +559,7 @@ export function 计算首键最优简码(
 		return 表;
 	}
 	const 最优 = 求解(根, 1, 0)[0];
+	检查(最优, "无法满足数字二码约束，请检查二简冲突或全码占位");
 	最优.写入();
 	return { 省键: 最优.值, 减重: 最优.减重 };
 }
@@ -580,11 +606,7 @@ function 读取表() {
 			return [键对, Number(值)];
 		}),
 	);
-	const 理想 = 行表("distribution.txt").map((行) => {
-		const [键, 比例, 低, 高] = 行.split("\t");
-		return { 键, 目标: Number(比例) / 100, 低: Number(低), 高: Number(高) };
-	});
-	return { 线性, 陈, 理想 };
+	return { 线性, 陈 };
 }
 // 每键占五位，整串最多四键。一级简码未列入表中，当量为零。
 function 码号(码: string) {
@@ -645,6 +667,7 @@ export function 准备分析(解: unknown, data: FeihuaData) {
 	}
 	const 词重码率 = 选重词频 / data.总词频;
 	const 全码选重数 = 字.length - new Set(全码).size;
+	const 扩展拆分部件数 = Object.keys(解.extended_splits).length;
 	return {
 		全码,
 		复算(简长: Uint8Array) {
@@ -656,7 +679,17 @@ export function 准备分析(解: unknown, data: FeihuaData) {
 			const 码表行 = 字.map(({ 字序号, 声母 }, i) => {
 				const 长 = 简长[i];
 				const 码 = 长 ? 全码[i].slice(0, 长) : 全码[i];
-				const 分组 = 长 === 1 || 长 === 2 ? 码 : 全码[i];
+				if (字[i].必为二码)
+					检查(
+						码.length === 2,
+						`数字「${输入.chars[字序号].char}」必须为二码字`,
+					);
+				if (全码[i].length === 2)
+					检查(
+						长 === 0,
+						`两键全码「${输入.chars[字序号].char}」不能分配一级简码`,
+					);
+				const 分组 = 让全码(长) ? 码 : 全码[i];
 				const 频 = 字频[i],
 					权 = 频序权重[i];
 				const 前 = 首选.get(分组);
@@ -680,18 +713,22 @@ export function 准备分析(解: unknown, data: FeihuaData) {
 				词按键分布: Record<string, number> = {},
 				按键分布: Record<string, number> = {};
 			let 按键分布偏离 = 0;
-			for (const { 键, 目标, 低, 高 } of 当量表.理想) {
+			for (const { 键, 目标, 低, 高 } of data.理想) {
 				单字按键分布[键] = 单字.占比(键);
 				词按键分布[键] = 词.占比(键);
 				按键分布[键] = 混合(单字按键分布[键], 词按键分布[键]);
 				const 差 = 按键分布[键] - 目标;
 				按键分布偏离 += 差 > 0 ? 差 * 高 : -差 * 低;
 			}
-			const 按键分布惩罚 = 0.01 * 按键分布偏离;
-			const 扩展拆分部件数 = Object.keys(解.extended_splits).length;
-			const 扩展拆分惩罚 = 0.0001 * 扩展拆分部件数;
-			const 原均衡平均码长 = 均衡码长 + 扩展拆分惩罚;
-			const 当量惩罚 = 0.18 * 单字.线性 + 0.02 * 词.线性;
+			const 混合键均当量 = 混合(单字.线性, 词.线性);
+			const 原始目标 = {
+				character_exponential_collision_rate: 单字指数重码率,
+				word_collision_rate: 词重码率,
+				balanced_average_code_length: 均衡码长,
+				mixed_equivalence: 混合键均当量,
+				key_distribution_loss: 按键分布偏离,
+			};
+
 			return {
 				...方案,
 				解,
@@ -702,10 +739,9 @@ export function 准备分析(解: unknown, data: FeihuaData) {
 				单字重码率,
 				单字指数重码率,
 				词重码率,
-				混合重码率: 单字指数重码率 + 0.1 * 词重码率,
 				单字键均当量: 单字.线性,
 				词键均当量: 词.线性,
-				原始混合键均当量: 混合(单字.线性, 词.线性),
+				混合键均当量,
 				单字陈当量: 单字.陈,
 				词陈当量: 词.陈,
 				混合陈当量: 混合(单字.陈, 词.陈),
@@ -713,13 +749,10 @@ export function 准备分析(解: unknown, data: FeihuaData) {
 				词按键分布,
 				按键分布,
 				按键分布偏离,
-				按键分布惩罚,
 				平均码长: 单字.码长,
-				原均衡平均码长,
+				均衡码长,
 				扩展拆分部件数,
-				扩展拆分惩罚,
-				当量惩罚,
-				编码效率: 原均衡平均码长 + 当量惩罚 + 按键分布惩罚,
+				...聚合目标(原始目标),
 			};
 		},
 	};
@@ -755,23 +788,27 @@ export function score(solution: unknown, data: FeihuaData) {
 
 export function 汇总评分(analysis: FeihuaAnalysis) {
 	const objectives = {
-		code_efficiency: analysis.编码效率,
-		mixed_collision_rate: analysis.混合重码率,
+		character_exponential_collision_rate: analysis.单字指数重码率,
+		word_collision_rate: analysis.词重码率,
+		balanced_average_code_length: analysis.均衡码长,
+		mixed_equivalence: analysis.混合键均当量,
+		key_distribution_loss: analysis.按键分布偏离,
 	};
 	const metrics = {
+		lse: analysis.综合损失,
+		max_shortfall: analysis.最大落后度,
+		mean_shortfall: analysis.平均落后度,
 		actual_collisions: analysis.实际选重数,
 		full_code_collisions: analysis.全码选重数,
 		character_collision_rate: analysis.单字重码率,
 		character_exponential_collision_rate: analysis.单字指数重码率,
 		word_collision_rate: analysis.词重码率,
+		balanced_average_code_length: analysis.均衡码长,
 		character_equivalence: analysis.单字键均当量,
 		word_equivalence: analysis.词键均当量,
-		raw_mixed_equivalence: analysis.原始混合键均当量,
+		mixed_equivalence: analysis.混合键均当量,
 		key_distribution: analysis.按键分布,
 		key_distribution_loss: analysis.按键分布偏离,
-		key_distribution_penalty: analysis.按键分布惩罚,
-		base_balanced_average_code_length: analysis.原均衡平均码长,
-		equivalence_penalty: analysis.当量惩罚,
 		character_chen_equivalence: analysis.单字陈当量,
 		word_chen_equivalence: analysis.词陈当量,
 		mixed_chen_equivalence: analysis.混合陈当量,
@@ -780,7 +817,6 @@ export function 汇总评分(analysis: FeihuaAnalysis) {
 		complement_memory_cost: analysis.补集合记忆成本,
 		average_code_length: analysis.平均码长,
 		extended_split_count: analysis.扩展拆分部件数,
-		extended_split_penalty: analysis.扩展拆分惩罚,
 	};
 	const error = 预算错误(analysis);
 	if (error) return { valid: false as const, metrics, error };
@@ -794,31 +830,7 @@ export function 汇总评分(analysis: FeihuaAnalysis) {
 
 const 输出目录 = join(import.meta.dirname, "output");
 let 数据: FeihuaData | undefined;
-function 独立评分(solution: Solution) {
+export default function evaluate(solution: unknown) {
 	数据 ??= loadData(输出目录);
 	return score(solution, 数据);
-}
-// libchai-evolve 的 metrics 只接受数值，按键拆开输出同一份分布。
-export default function evaluate(solution: Solution): SolutionScoreResult {
-	const 结果 = 独立评分(solution);
-	if (!("metrics" in 结果)) return 结果;
-	const { key_distribution, ...metrics } = 结果.metrics;
-	const 键频 = Object.fromEntries(
-		Object.entries(key_distribution).map(([键, 占比]) => [
-			`key_frequency_${键}`,
-			占比,
-		]),
-	);
-	return { ...结果, metrics: { ...metrics, ...键频 } };
-}
-
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
-	const 路径 = process.argv[2] ?? join(输出目录, "solution.json");
-	if (["-h", "--help"].includes(路径))
-		console.log("用法：bun feihua/score.ts [解.json]");
-	else {
-		const 结果 = 独立评分(JSON.parse(readFileSync(路径, "utf8")));
-		console.log(JSON.stringify(结果, null, 2));
-		process.exitCode = 结果.valid ? 0 : 1;
-	}
 }

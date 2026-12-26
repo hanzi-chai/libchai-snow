@@ -1,19 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { 帕累托前沿 } from "./components/frontier";
-import { use飞花 } from "./components/model";
+import { use飞花, 请求, 请求后处理 } from "./components/model";
 import { 求解报告 } from "./components/results";
-import { 导出文件, 请求后处理 } from "./exports";
-import type { 报告 } from "./postprocess";
-import "./report.css";
+import type { 报告 } from "./index.ts";
 
 const 地址 = "/api/feihua/exports/";
-async function 取报告(): Promise<报告 | undefined> {
-	const r = await fetch(`${地址}report.json`);
-	if (r.status === 204) return;
-	if (!r.ok) throw Error(await r.text());
-	return r.json();
-}
+const 取报告 = () => 请求<报告>("exports/report.json");
 export default function 结果页() {
 	const [参数] = useSearchParams();
 	const 前沿 = 参数.get("view") === "frontier";
@@ -96,7 +89,7 @@ function 报告页() {
 				{结果 && (
 					<div className="行">
 						下载{" "}
-						{Object.entries(导出文件).map(([文件, 名]) => (
+						{Object.entries(数据.导出文件).map(([文件, 名]) => (
 							<a key={文件} download={文件} href={地址 + 文件}>
 								{名}
 							</a>

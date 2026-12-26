@@ -1,19 +1,15 @@
 import { useEffect, useState } from "react";
-import type { 配置数据 } from "../common/glyph-config";
-import { 字形图, 搜索, 搜索条件 } from "../common/ui";
-import { use飞花 } from "./components/model";
+import { 字形图, 拆分色, 搜索, 搜索条件 } from "../common/ui";
+import { 请求 } from "./components/model";
+import type { 配置数据 } from "./index.ts";
 export default function 配置页() {
 	const [词, 查询] = useState("");
 	const [分区, 设置] = useState<配置数据>([]);
 	const [消息, 提示] = useState("正在生成字形对照…");
-	const {
-		数据: { 配色 },
-	} = use飞花();
 	useEffect(() => {
-		fetch("/api/feihua/config")
-			.then(async (r) => {
-				if (!r.ok) throw Error(await r.text());
-				设置(await r.json());
+		请求<配置数据>("config")
+			.then((数据) => {
+				设置(数据 ?? []);
 				提示("没有匹配结果");
 			})
 			.catch((e) => 提示(String(e)));
@@ -69,9 +65,8 @@ export default function 配置页() {
 																<字形图
 																	路径={g.路径}
 																	大小={86}
-																	分色={g.路径.map(
-																		(_, i) =>
-																			配色[(g.色序[i] ?? 0) % 配色.length],
+																	分色={g.路径.map((_, i) =>
+																		拆分色(g.色序[i] ?? 0),
 																	)}
 																/>
 																<code>{g.结构}</code>

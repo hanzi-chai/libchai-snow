@@ -138,7 +138,11 @@ export default function 统计页() {
 									{((100 * g.条目) / 表.length).toFixed(2)}%
 									<div
 										className="条"
-										style={{ width: `${(g.条目 / 项[0].条目) * 100}%` }}
+										style={
+											{
+												"--ratio": `${(g.条目 / 项[0].条目) * 100}%`,
+											} as React.CSSProperties
+										}
 									/>
 								</td>
 								<td>

@@ -1,5 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+export const 拆分色序 = (i: number) => 1 + (i % 7);
+export const 拆分色 = (i: number) =>
+	i < 0 ? "var(--unassigned)" : `var(--split-${拆分色序(i)})`;
+
 export function 字形图({
 	路径,
 	分色 = [],

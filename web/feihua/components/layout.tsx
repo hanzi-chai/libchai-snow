@@ -1,7 +1,6 @@
-import "../editor.css";
 import { useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet } from "react-router";
-import { 建索引, type 操作, type 核查数据, 飞花 } from "./model";
+import { 建索引, type 操作, type 核查数据, 请求, 飞花 } from "./model";
 
 const 页面 = [
 	["", "字根与决策空间"],
@@ -14,27 +13,13 @@ const 页面 = [
 	["config", "配置"],
 	["report", "求解结果"],
 ];
-async function 请求(path: string, body?: object) {
-	const r = await fetch(
-		`/api/feihua/${path}`,
-		body
-			? {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(body),
-				}
-			: {},
-	);
-	if (!r.ok) throw Error((await r.text()) || r.statusText);
-	return r.json();
-}
 export default function 飞花页面() {
 	const [数据, 更新] = useState<核查数据>();
 	const [消息, 提示] = useState("");
 	const [忙, 等待] = useState(false);
 	const 索引 = useMemo(() => 数据 && 建索引(数据), [数据]);
 	useEffect(() => {
-		请求("data")
+		请求<核查数据>("data")
 			.then(更新)
 			.catch((e) => 提示(String(e)));
 	}, []);
@@ -47,8 +32,8 @@ export default function 飞花页面() {
 		等待(true);
 		提示("正在重新生成输入…");
 		try {
-			const id = await 请求("save", { 版本, ...操作 });
-			更新(await 请求("data"));
+			const id = await 请求<string | number>("save", { 版本, ...操作 });
+			更新(await 请求<核查数据>("data"));
 			提示(`已保存 · ${id}`);
 			return true;
 		} catch (e) {

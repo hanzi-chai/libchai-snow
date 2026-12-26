@@ -1,32 +1,40 @@
 {
 	"$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
-	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
 	"files": {
 		"includes": [
 			"feihua/**/*.ts",
-			"feihua/**/*.json",
-			"feihua/**/*.html",
 			"qingyun/**/*.ts",
 			"snow2/**/*.ts",
 			"snow4/**/*.ts",
 			"common/**/*.ts",
-			"feihua/**/*.tsx",
-			"common/**/*.tsx",
+			"web/**/*.ts",
+			"web/**/*.tsx",
 			"vite.config.mts",
-			"index.tsx",
 			"*.json"
 		]
 	},
 	"linter": {
 		"rules": {
-			"style": { "noNonNullAssertion": "error" },
-			"suspicious": { "noExplicitAny": "error" }
+			"style": {
+				"noNonNullAssertion": "error"
+			},
+			"suspicious": {
+				"noExplicitAny": "error"
+			}
 		}
 	},
 	"overrides": [
 		{
 			"includes": ["package-lock.json"],
-			"formatter": { "indentStyle": "space", "indentWidth": 2 }
+			"formatter": {
+				"indentStyle": "space",
+				"indentWidth": 2
+			}
 		}
 	]
 }

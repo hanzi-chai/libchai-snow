@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { 搜索, 搜索条件, 筛选 } from "../../common/ui";
-import type { 报告 } from "../postprocess";
+import type { 报告 } from "../index.ts";
 import { 根图 } from "./root-icon";
 
 function 建表(数据: 报告) {
@@ -102,6 +102,8 @@ export function 编码表({ 数据 }: { 数据: 报告 }) {
 					改={设("因")}
 					选项={[
 						"全码占位",
+						"数字二码",
+						"两码全码",
 						"码长",
 						...(λ ? ["选重", "二简门槛"] : []),
 						"零频",
@@ -110,9 +112,9 @@ export function 编码表({ 数据 }: { 数据: 报告 }) {
 				/>
 				<button
 					type="button"
-					onClick={() => 改({ ...初始, 前: "500", 长: "超过两码" })}
+					onClick={() => 改({ ...初始, 前: "620", 长: "超过两码" })}
 				>
-					前 500 条中超过两码
+					前 620 条中超过两码
 				</button>
 				<button type="button" onClick={() => 改(初始)}>
 					重置
@@ -169,7 +171,7 @@ export function 编码表({ 数据 }: { 数据: 报告 }) {
 												<span
 													key={码位 + 1}
 													title={`${e.label} · ${e.name} → ${e.key}`}
-													style={{ color: `var(--${e.colorRole})` }}
+													data-role={e.colorRole}
 												>
 													{e.colorRole === "initial" ? (
 														e.name
@@ -257,9 +259,13 @@ export function 编码表({ 数据 }: { 数据: 报告 }) {
 																<p>
 																	{v.原因 === "零频"
 																		? "本首键频数为零，不能出简。"
-																		: v.原因 === "二简门槛"
-																			? `本条频数乘以 ρ（${ρ}）仍低于纯码长分配中此二简的占位频数。`
-																			: "全码始终保留，不能分配同码简码。"}
+																		: v.原因 === "数字二码"
+																			? "数字二到十必须保留两码，不能改用一简或让出二简。"
+																			: v.原因 === "两码全码"
+																				? "全码为两键的条目保留全码，不能分配一级简码。"
+																				: v.原因 === "二简门槛"
+																					? `本条频数乘以 ρ（${ρ}）仍低于纯码长分配中此二简的占位频数。`
+																					: "全码始终保留，不能分配同码简码。"}
 																</p>
 															)}
 														</section>

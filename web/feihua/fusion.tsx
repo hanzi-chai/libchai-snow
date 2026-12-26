@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { 列表, 搜索, 筛选 } from "../common/ui";
-import { use飞花, 编号 } from "./components/model";
-import type { 融合候选 } from "./preprocess";
+import { use飞花, 编号, 请求 } from "./components/model";
+import type { 融合候选 } from "./index.ts";
 
 type 取法 = 融合候选["取法"][number];
 const 根号 = (x: 取法) => x.正根.split("-")[1] ?? x.正根;
@@ -179,11 +179,9 @@ export default function 融合页() {
 		const 控制 = new AbortController();
 		设置(undefined);
 		报错("");
-		fetch("/api/feihua/fusion", { signal: 控制.signal })
-			.then(async (r) => {
-				if (!r.ok) throw Error(await r.text());
-				const v = await r.json();
-				if (v.版本 !== 版本) throw Error("配置已更新，请刷新页面。");
+		请求<{ 版本: string; 候选: 融合候选[] }>("fusion", undefined, 控制.signal)
+			.then((v) => {
+				if (v?.版本 !== 版本) throw Error("配置已更新，请刷新页面。");
 				if (!控制.signal.aborted) 设置(v.候选);
 			})
 			.catch((e) => {
@@ -277,8 +275,8 @@ export default function 融合页() {
 			<details className="card card-body">
 				<summary>
 					继承原单元，正根跨越顶层分部 ·{" "}
-					<span style={{ color: 红 }}>红色为正根</span> ·{" "}
-					<span style={{ color: 绿 }}>绿色为余笔</span>
+					<span className="融合正根">红色为正根</span> ·{" "}
+					<span className="融合余笔">绿色为余笔</span>
 				</summary>
 				<p>
 					排除第一部已经是可落在小集合外的字根的字。按融合前的分部树继承各部件单元，整字须能用核心根覆盖。正根至少从两部取笔，余拆显示只用小集合必选根时的首选结果。

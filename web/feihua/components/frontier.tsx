@@ -1,32 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { 请求后处理 } from "../exports";
-import type { 前沿数据, 图点 } from "../frontier-api";
-import { use飞花 } from "./model";
+import type { 前沿数据, 图点 } from "../index.ts";
+import { use飞花, 请求, 请求后处理 } from "./model";
 
 const 地址 = "/api/feihua/frontier";
 const 名称 = (x: string) => x.replace(/\.json$/, "");
-const 效率 = (p: 图点) => p.objectives.code_efficiency;
-const 重码 = (p: 图点) => p.objectives.mixed_collision_rate;
+const 码长 = (p: 图点) => p.objectives.balanced_average_code_length;
+const 重码 = (p: 图点) => p.objectives.character_exponential_collision_rate;
+const 综合 = (p: 图点) => p.metrics.lse;
 const 百分比 = (x: number) => `${(x * 100).toFixed(4)}%`;
 const 权重 = (x: number | null) =>
 	x === null ? "∞" : String(+x.toPrecision(6));
-const 按效率 = (a: 图点, b: 图点) => 效率(a) - 效率(b);
+const 按码长 = (a: 图点, b: 图点) => 码长(a) - 码长(b);
 
-async function 获取(版本?: string): Promise<前沿数据 | undefined> {
-	const r = await fetch(
-		地址,
-		版本
-			? {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ 版本 }),
-				}
-			: {},
-	);
-	if (!r.ok) throw Error(await r.text());
-	if (r.status !== 204) return r.json();
-}
+const 获取 = (版本?: string) =>
+	请求<前沿数据>("frontier", 版本 ? { 版本 } : undefined);
 
 function 曲线({
 	点,
@@ -47,13 +35,13 @@ function 曲线({
 		return () => 观察.disconnect();
 	}, []);
 	const 全部 = [...点, ...原始];
-	const 左 = Math.min(...全部.map(效率)),
-		右 = Math.max(...全部.map(效率));
+	const 左 = Math.min(...全部.map(码长)),
+		右 = Math.max(...全部.map(码长));
 	const 下 = Math.min(...全部.map(重码)),
 		上 = Math.max(...全部.map(重码));
 	const 横 = (比例: number) => 62 + 比例 * (宽 - 94);
 	const 纵 = (比例: number) => 307 - 比例 * 274;
-	const x = (p: 图点) => 横((效率(p) - 左) / (右 - 左 || 1));
+	const x = (p: 图点) => 横((码长(p) - 左) / (右 - 左 || 1));
 	const y = (p: 图点) => 纵((重码(p) - 下) / (上 - 下 || 1));
 	function 折线(列: 图点[], 色: string, 虚线 = false) {
 		return (
@@ -74,7 +62,7 @@ function 曲线({
 			width="100%"
 			height="364"
 			role="img"
-			aria-label="编码效率和混合重码率的帕累托前沿，越靠左下越好"
+			aria-label="均衡平均码长和单字指数选重率的帕累托前沿，越靠左下越好"
 			onPointerDown={(e) => {
 				const 框 = e.currentTarget.getBoundingClientRect();
 				const 距离 = (p: 图点) =>
@@ -84,10 +72,10 @@ function 曲线({
 		>
 			<title>点选查看分配，或用下方滑块逐点浏览</title>
 			<text x={6} y={15}>
-				混合重码率 ↓
+				单字指数选重率 ↓
 			</text>
 			<text x={宽 / 2 + 14} y={355} textAnchor="middle">
-				编码效率（越小越好）
+				均衡平均码长（越小越好）
 			</text>
 			{Array.from({ length: 上 === 下 ? 1 : 6 }, (_, i) => i / 5).map((t) => (
 				<g key={t}>
@@ -118,7 +106,7 @@ function 曲线({
 					fill={p.codes ? "var(--accent)" : "#87b8de"}
 				>
 					<title>
-						{名称(p.布局)} · λ = {权重(p.weight)} · {效率(p).toFixed(6)} ·{" "}
+						{名称(p.布局)} · λ = {权重(p.weight)} · {码长(p).toFixed(6)} ·{" "}
 						{百分比(重码(p))}
 					</title>
 				</circle>
@@ -165,8 +153,8 @@ function 浏览({
 			...p,
 			interval: 数据.分配[p.布局]?.[0].interval ?? p.interval,
 		}))
-		.sort(按效率);
-	const 上限 = Math.max(...原始.map(效率));
+		.sort(按码长);
+	const 上限 = Math.max(...原始.map(码长));
 	const 点: 图点[] = 布局
 		? 数据.分配[布局].map((p) => ({
 				...p,
@@ -174,7 +162,7 @@ function 浏览({
 				codes: 全局.find((q) => q.布局 === 布局 && q.weight === p.weight)
 					?.codes,
 			}))
-		: 全局.filter((p) => !放大 || 效率(p) <= 上限);
+		: 全局.filter((p) => !放大 || 码长(p) <= 上限);
 	const 看原始 = !点.length || (!布局 && 选点?.weight === 0 && !选点.codes);
 	const 列 = 看原始 ? 原始 : 点;
 	const 当前 = 选点 ?? 列[Math.floor(列.length / 2)];
@@ -195,7 +183,7 @@ function 浏览({
 	return (
 		<>
 			<div className="行 前沿选项">
-				<span className="原线">○ 原前沿</span>
+				<span className="原线">○ 原始布局</span>
 				{全局.length > 0 && (
 					<>
 						<span className="新线">● 扩展前沿</span>
@@ -220,10 +208,10 @@ function 浏览({
 								aria-pressed={放大}
 								onClick={() => {
 									缩放(!放大);
-									if (!放大 && 效率(当前) > 上限) 选择(undefined);
+									if (!放大 && 码长(当前) > 上限) 选择(undefined);
 								}}
 							>
-								{放大 ? "显示全部" : "放大原前沿范围"}
+								{放大 ? "显示全部" : "放大原始布局范围"}
 							</button>
 						)}
 					</>
@@ -234,7 +222,7 @@ function 浏览({
 					<曲线 点={点} 原始={原始} 当前={当前} 选择={选择} />
 					<div className="行 前沿滑块">
 						<small>
-							{看原始 ? "浏览原前沿" : 布局 ? "按 λ 浏览" : "按编码效率浏览"}
+							{看原始 ? "浏览原始布局" : 布局 ? "按 λ 浏览" : "按均衡码长浏览"}
 						</small>
 						<input
 							aria-label="逐点浏览"
@@ -277,8 +265,12 @@ function 浏览({
 						<tbody>
 							{(
 								[
-									["编码效率", (p) => 效率(p).toFixed(6)],
-									["混合重码率", (p) => 百分比(重码(p))],
+									[
+										"综合损失 (LSE)",
+										(p) => (综合(p) !== undefined ? 综合(p).toFixed(6) : "—"),
+									],
+									["均衡平均码长", (p) => 码长(p).toFixed(6)],
+									["单字指数选重率", (p) => 百分比(重码(p))],
 									["实际码长", (p) => p.metrics.average_code_length.toFixed(6)],
 									[
 										"单字选重率",
@@ -338,7 +330,11 @@ export function 帕累托前沿() {
 				const d = await 获取();
 				if (!有效) return;
 				更新(d);
-				提示(d ? "" : "尚未找到飞花求解记录。");
+				提示(
+					d
+						? ""
+						: "请将解放到 feihua/output/solution.json 或 feihua/output/solutions/ 下，然后刷新。",
+				);
 				if (d?.运行中) 定时 = window.setTimeout(加载, 1500);
 			} catch (e) {
 				提示(String(e));
@@ -356,7 +352,7 @@ export function 帕累托前沿() {
 		提示("");
 		try {
 			const d = await 获取(数据.版本);
-			if (!d) throw Error("未找到求解记录。");
+			if (!d) throw Error("未找到解文件。");
 			更新(d);
 			提示("已重新计算并保存扩展前沿。");
 		} catch (e) {
@@ -388,9 +384,7 @@ export function 帕累托前沿() {
 				<h2>帕累托前沿</h2>
 				{数据 && (
 					<>
-						<small>
-							{数据.批次} / {数据.名称}
-						</small>
+						<small>feihua/output/</small>
 						<button
 							type="button"
 							className="主"

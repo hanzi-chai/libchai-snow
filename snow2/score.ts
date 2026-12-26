@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import type { Solution, SolutionScoreResult } from "libchai-evolve";
 
 export const 声键 = "bpmfdtnlgkhjqxzcsrwyv";
 export const 形键 = "aeiou;/";
@@ -335,8 +334,8 @@ export function score(解: unknown, 数据: 数据) {
 
 let 冻结数据: 数据 | undefined;
 
-export default function evaluate(solution: Solution): SolutionScoreResult {
-	冻结数据 ??= loadData(join(import.meta.dirname, "data"));
+export default function evaluate(solution: unknown) {
+	冻结数据 ??= loadData(join(import.meta.dirname, "../output/snow2"));
 	return score(solution, 冻结数据);
 }
 
@@ -353,7 +352,7 @@ if (
 			"用法：bun snow2/score.ts <solution.json> [--input input.json]",
 		);
 	const 数据 = 读取数据(values.input);
-	let 结果: SolutionScoreResult;
+	let 结果: ReturnType<typeof score>;
 	try {
 		结果 = score(JSON.parse(readFileSync(positionals[0], "utf8")), 数据);
 	} catch (错误) {

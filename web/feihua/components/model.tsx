@@ -1,6 +1,26 @@
 import { createContext, useContext } from "react";
-import { 字形图, 搜索条件 } from "../../common/ui";
-import type { 核查数据 } from "../preprocess";
+import { 字形图, 拆分色, 搜索条件 } from "../../common/ui";
+import type { 后处理请求, 核查数据 } from "../index.ts";
+
+export async function 请求<T>(
+	路径: string,
+	正文?: object,
+	signal?: AbortSignal,
+): Promise<T | undefined> {
+	const r = await fetch(`/api/feihua/${路径}`, {
+		signal,
+		...(正文 && {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(正文),
+		}),
+	});
+	if (!r.ok) throw Error((await r.text()) || r.statusText);
+	return r.status === 204 ? undefined : r.json();
+}
+export function 请求后处理(版本: string, 操作: 后处理请求) {
+	return 请求<void>("postprocess", { 版本, ...操作 });
+}
 
 export type { 核查数据 };
 export type 归并 = 核查数据["归并编辑"]["记录"][number];
@@ -68,7 +88,7 @@ export function 图({
 	正部?: number[];
 	大?: boolean;
 }) {
-	const { 索引, 数据 } = use飞花();
+	const { 索引 } = use飞花();
 	const 路径 = 索引.路径.get(id) ?? [];
 	return (
 		<字形图
@@ -80,11 +100,7 @@ export function 图({
 							正部.includes(i + 1) ? "var(--positive)" : "var(--remainder1)",
 						)
 					: 组.length
-						? 路径.map(
-								(_, i) =>
-									数据.配色[组.findIndex((g) => g.includes(i + 1))] ??
-									"#c5ced8",
-							)
+						? 路径.map((_, i) => 拆分色(组.findIndex((g) => g.includes(i + 1))))
 						: []
 			}
 		/>

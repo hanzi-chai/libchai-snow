@@ -1,7 +1,15 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { 列表, 字形图, 搜索, 搜索条件, 筛选 } from "../../common/ui";
-import type { 报告 } from "../postprocess";
+import {
+	列表,
+	字形图,
+	拆分色,
+	拆分色序,
+	搜索,
+	搜索条件,
+	筛选,
+} from "../../common/ui";
+import type { 报告 } from "../index.ts";
 import { 编码表 } from "./codes";
 import { 指标页 } from "./metrics";
 import { 根图 } from "./root-icon";
@@ -19,13 +27,12 @@ const 链接 = (id: string, 基本 = false) =>
 	`?view=${基本 ? "components" : "characters"}&id=${id}`;
 const 差异名 = (s: string) =>
 	s ? `第 ${[...s].join("、")} 位元素不同` : "第 2–4 位元素一样";
-const 色 = (i: number) => `var(--split-${1 + (i % 7)})`;
 function 基本卡({ 数据, 项 }: { 数据: 报告; 项: 字形 }) {
 	const [突出, 标] = useState<number>();
 	const 分色 = 项.paths.map(() => "#acbac6");
 	for (const [i, 根] of 项.完整拆分.entries())
 		for (const 笔 of 根.笔画)
-			if (突出 === undefined || 突出 === i) 分色[笔] = 色(i);
+			if (突出 === undefined || 突出 === i) 分色[笔] = 拆分色(i);
 	return (
 		<article className="card component">
 			<div className="card-head">
@@ -46,7 +53,7 @@ function 基本卡({ 数据, 项 }: { 数据: 报告; 项: 字形 }) {
 						const 内容 = (
 							<span
 								className="chip basic-root"
-								style={{ color: 色(i) }}
+								data-split={拆分色序(i)}
 								title={`${根.名称} · 笔序 ${根.笔画.map((n) => n + 1).join("、")}`}
 								onPointerEnter={() => 标(i)}
 								onPointerLeave={() => 标(undefined)}
@@ -118,7 +125,7 @@ function 字卡({
 								<span
 									className="chip element"
 									key={码位 + 1}
-									style={{ color: `var(--${e.colorRole})` }}
+									data-role={e.colorRole}
 								>
 									<small>{e.label}</small>
 									{e.colorRole === "initial" ? (

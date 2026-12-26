@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { 报告 } from "../postprocess";
+import type { 报告 } from "../index.ts";
 
 type 明细 = [string, number | string][];
 function 数值(v: number | string) {
@@ -8,9 +8,9 @@ function 数值(v: number | string) {
 function 比例(v: number) {
 	return `${(100 * v).toFixed(4)}%`;
 }
-function 行({ 项, 累加 = false }: { 项: 明细; 累加?: boolean }) {
+function 行({ 项 }: { 项: 明细 }) {
 	return (
-		<dl className={累加 ? "metric-sum" : ""}>
+		<dl>
 			{项.map(([名, 值]) => (
 				<div key={名} className="metric-row">
 					<dt>{名}</dt>
@@ -29,24 +29,10 @@ function 分组(标题: string, 各行: 明细, 附录?: React.ReactNode) {
 		</section>
 	);
 }
-function 累加(
-	目标: string,
-	各项: [string, number, number][],
-	结果: string,
-	格式: (v: number) => string,
-) {
-	const 项: 明细 = 各项.map(([名, 值, 权], i) => [
-		权 === 1 ? 名 : `${名} × ${权}`,
-		`${i ? "＋ " : ""}${格式(值 * 权)}`,
-	]);
-	return <行 项={[...项, [目标, 结果]]} 累加 />;
-}
 export function 指标页({ 数据 }: { 数据: 报告 }) {
 	const [选中, 选] = useState("");
 	const { 指标: m, 按键分布 } = 数据;
-	const 效率 = m.编码效率.toFixed(6),
-		离散 = 比例(m.混合重码率);
-	const 均衡码长 = m.原均衡平均码长 - m.扩展拆分惩罚;
+	const 落后 = m.各项目标落后度;
 	const 上限 = Math.ceil(
 		100 *
 			Math.max(...Object.values(按键分布).flatMap((表) => Object.values(表))),
@@ -74,10 +60,8 @@ export function 指标页({ 数据 }: { 数据: 报告 }) {
 				onPointerEnter={() => 选(键)}
 				onPointerLeave={() => 选("")}
 				title={`${名} · ${比例(值)}`}
-				style={{
-					background: `rgb(${色.join(",")})`,
-					color: 位置 > 2.6 ? "white" : "#0a2942",
-				}}
+				data-dark={位置 > 2.6}
+				style={{ "--heat": `rgb(${色.join(",")})` } as React.CSSProperties}
 			>
 				<b>{名}</b>
 				<span>
@@ -110,70 +94,63 @@ export function 指标页({ 数据 }: { 数据: 报告 }) {
 				<section className="card">
 					<dl className="metric-head">
 						<div>
-							<dt>编码效率（越低越好）</dt>
-							<dd>{效率}</dd>
+							<dt>综合损失（LogSumExp，越低越好）</dt>
+							<dd>{m.综合损失.toFixed(6)}</dd>
 						</div>
 						<div>
-							<dt>混合重码率</dt>
-							<dd>{离散}</dd>
+							<dt>最大 / 平均落后度</dt>
+							<dd>
+								{m.最大落后度.toFixed(4)} / {m.平均落后度.toFixed(4)}
+							</dd>
 						</div>
 					</dl>
 				</section>
-				{分组(
-					"离散",
+				{分组("五项原始目标与标准化落后度（a→0, r→1）", [
 					[
-						["单字实际选重数", m.实际选重数],
-						["单字全码选重数", m.全码选重数],
-						["单字实际选重率", 比例(m.单字重码率)],
-						["单字实际指数选重率", 比例(m.单字实际指数选重率)],
-						["词重码率", 比例(m.词重码率)],
+						"单字实际指数选重率（1% .. 2%）",
+						`${比例(m.单字实际指数选重率)}（s = ${落后.character_exponential_collision_rate.toFixed(4)}）`,
 					],
-					累加(
-						"混合重码率",
-						[
-							["单字实际指数选重率", m.单字实际指数选重率, 1],
-							["词重码率", m.词重码率, 0.1],
-						],
-						离散,
-						(v) => `${(100 * v).toFixed(6)}%`,
-					),
-				)}
+					[
+						"词重码率（3% .. 4%）",
+						`${比例(m.词重码率)}（s = ${落后.word_collision_rate.toFixed(4)}）`,
+					],
+					[
+						"均衡平均码长（2.15 .. 2.25）",
+						`${m.均衡码长.toFixed(6)}（s = ${落后.balanced_average_code_length.toFixed(4)}）`,
+					],
+					[
+						"混合线性当量 9:1（0.20 .. 0.25）",
+						`${m.混合键均当量.toFixed(6)}（s = ${落后.mixed_equivalence.toFixed(4)}）`,
+					],
+					[
+						"按键分布偏离量（10% .. 20%）",
+						`${比例(m.按键分布偏离)}（s = ${落后.key_distribution_loss.toFixed(4)}）`,
+					],
+				])}
+				{分组("离散明细", [
+					["单字实际选重数", m.实际选重数],
+					["单字全码选重数", m.全码选重数],
+					["单字实际选重率", 比例(m.单字重码率)],
+					["单字实际指数选重率", 比例(m.单字实际指数选重率)],
+					["词重码率", 比例(m.词重码率)],
+				])}
 				{分组(
-					"效率",
+					"效率与当量明细",
 					[
 						["单字实际平均码长", m.平均码长],
-						["均衡平均码长（一级简码计 1.5 键）", 均衡码长],
+						["均衡平均码长（一级简码计 1.5 键）", m.均衡码长],
 						["扩展拆分部件数", m.扩展拆分部件数],
-						["扩展拆分惩罚", m.扩展拆分惩罚],
-						["基础均衡码长（含扩展拆分惩罚）", m.原均衡平均码长],
 						["单字键均当量", m.单字键均当量],
 						["词键均当量", m.词键均当量],
-						["原始混合线性当量", m.原始混合键均当量],
-						["当量惩罚", m.当量惩罚],
+						["混合线性当量（9:1）", m.混合键均当量],
 						["按键分布偏离量", m.按键分布偏离],
 						["单字陈当量", m.单字陈当量],
 						["词陈当量", m.词陈当量],
 						["混合陈当量", m.混合陈当量],
 					],
-					<>
-						<p className="metric-note">
-							陈当量仅供参考。下方按未舍入的数值计算。
-						</p>
-						{累加(
-							"编码效率",
-							[
-								["均衡平均码长", 均衡码长, 1],
-								["扩展拆分部件数", m.扩展拆分部件数, 0.0001],
-								["单字键均当量", m.单字键均当量, 0.18],
-								["词键均当量", m.词键均当量, 0.02],
-								["按键分布偏离量", m.按键分布偏离, 0.01],
-							],
-							效率,
-							(v) => v.toFixed(6),
-						)}
-					</>,
+					<p className="metric-note">陈当量仅供参考。</p>,
 				)}
-				{分组("字根与记忆成本", [
+				{分组("预算与记忆成本", [
 					["总字根数", m.总字根数],
 					["小集合记忆成本", m.小集合记忆成本],
 					["补集合记忆成本", m.补集合记忆成本],

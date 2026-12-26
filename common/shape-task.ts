@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { 生成笔画路径, 默认分类器 } from "hanzi-chai";
-import { 准备飞花, 输出目录, 键域 } from "../feihua/preprocess.ts";
+import { 准备飞花, 输出目录, 键域 } from "../feihua/index.ts";
 import type { 飞花输入 } from "../feihua/score.ts";
 import { 比较笔画顺序 } from "./glyphs.ts";
 import { 批注, 斜线段 } from "./shape-codex.ts";
@@ -52,12 +52,9 @@ function 生成() {
 	const 输入: 飞花输入 = JSON.parse(
 		readFileSync(join(输出目录, "input.json"), "utf8"),
 	);
-	const 结果 = 准备飞花(
-		new Map(输入.chars.map((c) => [c.char, c.frequency])),
-		false,
-	);
+	const 结果 = 准备飞花(new Map(输入.chars.map((c) => [c.char, c.frequency])));
 	if (!isDeepStrictEqual(输入, 结果.输入))
-		throw Error("请先运行 bun run feihua --cli 更新冻结输入");
+		throw Error("请先运行 bun run feihua 更新冻结输入");
 	const 旧答复 = join(输出目录, "shape", "answers.tsv");
 	const 已看 =
 		values.remaining && existsSync(旧答复)

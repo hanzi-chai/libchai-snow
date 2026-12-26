@@ -1,5 +1,5 @@
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
@@ -404,20 +404,13 @@ async function 主程序() {
 	const { values } = parseArgs({
 		options: {
 			input: { type: "string" },
-			"problem-dir": { type: "string" },
 			output: { type: "string", default: "output/snow2/solution.json" },
 			seconds: { type: "string" },
-			"time-budget": { type: "string" },
 			seed: { type: "string", default: "42" },
 			threads: { type: "string", short: "t", default: "10" },
 			init: { type: "string" },
 		},
 	});
-	if (
-		(values.input && values["problem-dir"]) ||
-		(values.seconds && values["time-budget"])
-	)
-		throw Error("数据路径与时间预算分别只需指定一种参数");
 	const 线程数 = Number(values.threads);
 	if (
 		!/^\d+$/u.test(values.threads) ||
@@ -427,13 +420,8 @@ async function 主程序() {
 		throw Error("线程数应为正整数");
 	if (!/^\d+$/u.test(values.seed) || Number(values.seed) > 0xffffffff)
 		throw Error("随机种子应为 0 至 4294967295 的整数");
-	const 秒 = 预算秒数(values.seconds ?? values["time-budget"] ?? "60");
-	const 输入路径 = resolve(
-		values.input ??
-			(values["problem-dir"] === undefined
-				? "output/snow2/input.json"
-				: join(values["problem-dir"], "data", "input.json")),
-	);
+	const 秒 = 预算秒数(values.seconds ?? "60");
+	const 输入路径 = resolve(values.input ?? "output/snow2/input.json");
 	const 输出路径 = resolve(values.output);
 	if (输出路径 === 输入路径) throw Error("解文件不能覆盖冻结输入");
 	const 输入 = 读取数据(输入路径);

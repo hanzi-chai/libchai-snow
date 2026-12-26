@@ -4,7 +4,7 @@
 
 ## 冻结输入
 
-`data/input.json` 使用 UTF-8 JSON，协议版本为 `4`。所有数组索引从 0 开始。
+`output/snow2/input.json` 使用 UTF-8 JSON，协议版本为 `4`。所有数组索引从 0 开始。
 
 | 字段 | 内容 |
 | --- | --- |
@@ -38,5 +38,3 @@
 ## 运行协议
 
 本地使用 `bun snow2/preprocess.ts` 冻结输入，使用 `bun snow2/solver.ts` 求解，使用 `bun snow2/score.ts <solution.json> --input <input.json>` 独立评分。本地求解默认 10 线程共用 60 秒的搜索时限，输出选重最少的解。详细取码和后处理见 [设计说明](AGENTS.md)。
-
-`libchai-evolve` 的独立候选使用单文件 Rust，可用标准库、`serde_json` 和 `serde`，单核串行执行。候选接受框架的 `--problem-dir`、`--time-budget`、`--seed`、`--threads 1`、`--output` 及可选的 `--init`、`--meta`。从问题目录读取 `data/input.json`，在给定墙钟预算内写出解 JSON。

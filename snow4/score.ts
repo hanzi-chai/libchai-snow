@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Solution, SolutionScoreResult } from "libchai-evolve";
 
 const 固定 = "bpmdtn";
 const 三键组 = ["gkh", "jqx", "zcs", "wyv"];
@@ -103,7 +102,7 @@ export function score(解: unknown, data: 数据) {
 
 let 冻结数据: 数据 | undefined;
 
-export default function evaluate(solution: Solution): SolutionScoreResult {
+export default function evaluate(solution: unknown) {
 	冻结数据 ??= loadData(join(import.meta.dirname, "data"));
 	return score(solution, 冻结数据);
 }

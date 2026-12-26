@@ -4,13 +4,13 @@
 
 ## 项目结构
 
-本仓库维护冰雪系列中文输入方案的优化问题。本地工具用 Bun 运行 TypeScript。内部标识符优先使用中文，框架接口和 JSON 协议使用规定的英文字段。
+本仓库维护冰雪系列中文输入方案的优化问题。本地工具用 Bun 运行 TypeScript。内部标识符优先使用中文，JSON 协议使用规定的英文字段。
 
-- `common/` 维护共享的单元、形托、归并和 GF 0011 部首表，以及编辑服务和 React 组件。`bun run dev` 启动本地编辑器。根目录 `index.tsx` 启动 SPA。各方案目录下的 `*.tsx` 页面按文件自动路由，`feihua/index.tsx` 对应 `/feihua`。布局及子组件放在 `feihua/components/`。
-- `feihua/` 存放飞花的前沿扩展、独立评分、输入预处理和展示工具。设计与运行见 [AGENTS.md](feihua/AGENTS.md)，约束和评分协议见 [PROBLEM.md](feihua/PROBLEM.md)。
+- `common/` 维护共享的单元、形托、归并和 GF 0011 部首表，以及字形与数据工具。
+- `web/` 存放 TSX 页面与组件、入口 `index.html` 和统一样式。飞花的编辑、核查、前沿和报告服务集中在 `web/feihua/index.ts`，由 Vite 的 `configureServer` 挂载。页面只从该文件导入类型。`bun run dev` 启动本地编辑器。`web/index.tsx` 启动 SPA 并引入统一样式 `web/index.css`。`web/feihua/index.tsx` 对应 `/feihua`，布局和子组件放在 `web/feihua/components/`。
+- 飞花的核心代码只保留 `feihua/index.ts`（预处理、字根表与码表导出）和 `feihua/score.ts`（独立评分）。命令行和网页复用这两个模块。设计与运行见 [AGENTS.md](feihua/AGENTS.md)，约束和评分规则见 [PROBLEM.md](feihua/PROBLEM.md)。
 - `snow2/`、`qingyun/` 和 `snow4/` 分别维护独立的 `score.ts` 与 `PROBLEM.md`。二拼的设计与运行见 [AGENTS.md](snow2/AGENTS.md)。修改约束、编码或目标时，同步更新问题说明。
-- 飞花的输入、解和导出文件平铺在 `feihua/output/`。`libchai-evolve` 可直接加载 `feihua/`，通过 `--problem-dir` 传入问题目录，求解器按方案说明读取 `output/input.json`。
-- `common/prepare-evolve.ts` 将二拼、清韵或四拼组装为框架问题目录，默认生成到 `output/evolve/`。
+- 飞花的输入、默认解和导出文件位于 `feihua/output/`。用 `bun run feihua` 生成输入，用 `bun run feihua:export` 从解生成字根表和码表。
 
 ## 飞花文档维护
 
@@ -30,11 +30,9 @@
 
 ## 运行与检查
 
-执行 `npm run check` 和 `npm run typecheck` 检查 TypeScript。使用 Bun 执行预处理、求解、评分和框架 CLI。共用环境和问题目录准备见 [README.md](README.md)，飞花和二拼的运行命令见各自的 `AGENTS.md`。
+执行 `npm run check` 和 `npm run typecheck` 检查 TypeScript。使用 Bun 执行预处理和导出。网页改动还需运行 `bun run build`。共用环境准备见 [README.md](README.md)，飞花和二拼的运行命令见各自的 `AGENTS.md`。
 
-修改编码或评分器时，使用对应的冻结输入和解通过框架 CLI 复算。要改动飞花的编码或展示，先读[飞花设计说明](feihua/AGENTS.md)，并使用对应输入检查码表和指标。若缺少真实方案数据，说明验证使用的样例和缺失的数据。
-
-本地安装的 `libchai-evolve` 框架评估候选时用 Cargo 缓存 JSON 依赖，再用 `rustc` 编译候选文件。单文件候选可使用标准库、`serde_json` 和带派生宏的 `serde`，须单核串行执行，并实现在问题说明中约定的命令行与解文件协议。
+修改编码或评分器时，使用对应的冻结输入和解调用方案的 `score.ts` 复算。要改动飞花的编码或展示，先读[飞花设计说明](feihua/AGENTS.md)，并使用对应输入检查码表和指标。若缺少真实方案数据，说明验证使用的样例和缺失的数据。
 
 ## 汉典字源采集
 
