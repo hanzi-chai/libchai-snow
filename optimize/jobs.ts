@@ -13,6 +13,7 @@ import {
 	事务,
 	type 任务,
 	入口,
+	type 实验,
 	实验目录,
 	type 库,
 	当前实验,
@@ -20,6 +21,7 @@ import {
 	时长,
 	目录,
 	编号,
+	谱系名,
 	资源上限,
 	输出,
 	问题目录,
@@ -55,7 +57,11 @@ function 内存(s: string) {
 	if (!m) throw Error("内存单位 M 或 G");
 	return 编号(m[1]) * (m[2]?.toUpperCase() === "G" ? 1024 : 1);
 }
-function 通知() {
+function 编号列表(s: string) {
+	return [...new Set(s.split(",").map(编号))];
+}
+function 通知(db: 库) {
+	if (在线(db)) return;
 	const fd = openSync(join(目录, "scheduler.log"), "a");
 	try {
 		const p = spawn(process.execPath, [脚本, "worker"], {
@@ -67,11 +73,21 @@ function 通知() {
 		closeSync(fd);
 	}
 }
-function 信号(pid: number, signal: NodeJS.Signals) {
+function 信号(pid: number, signal: NodeJS.Signals, identity?: string | null) {
 	try {
 		process.kill(-pid, signal);
 	} catch (e) {
-		if ((e as NodeJS.ErrnoException).code !== "ESRCH") throw e;
+		const code = (e as NodeJS.ErrnoException).code;
+		if (code === "ESRCH") return;
+		if (code !== "EPERM") throw e;
+		// 进程组可能已消失或包含无权清理的进程。只向仍能核实身份的主进程重试。
+		console.warn(`无法向进程组 ${pid} 发送 ${signal}：${e}`);
+		if (!identity || 身份(pid) !== identity) return;
+		try {
+			process.kill(pid, signal);
+		} catch (err) {
+			if ((err as NodeJS.ErrnoException).code !== "ESRCH") console.warn(err);
+		}
 	}
 }
 function 采样() {
@@ -112,7 +128,7 @@ async function 调度(db: 库) {
 	for (const j of 查询(db))
 		if (j.state !== "queued") {
 			if (j.pid && j.identity && 身份(j.pid) === j.identity)
-				信号(j.pid, "SIGKILL");
+				信号(j.pid, "SIGKILL", j.identity);
 			结束(j.id, "failed", "上次调度中断");
 		}
 	const 保持唤醒 =
@@ -126,8 +142,7 @@ async function 调度(db: 库) {
 		process.on(s, () => {
 			退出 = true;
 		});
-	function 启动(j: 任务) {
-		const e = 当前实验(db, String(j.experiment));
+	function 启动(j: 任务, e: 实验) {
 		const work = join(实验目录(e.id), "workspaces", String(j.id));
 		mkdirSync(work, { recursive: true });
 		const [cmd, ...args]: string[] = JSON.parse(j.command);
@@ -137,6 +152,9 @@ async function 调度(db: 库) {
 			SNOW_HOME: 目录,
 			SNOW_EXPERIMENT: String(e.id),
 			SNOW_JOB: String(j.id),
+			SNOW_INDEX: String(j.idx ?? 0),
+			SNOW_LINEAGE: j.lineage ?? undefined,
+			SNOW_AFTER: JSON.parse(j.dependencies).join(","),
 			SNOW_WORK: work,
 			SNOW_PROBLEM: 问题目录(e),
 			SNOW_INPUT: join(问题目录(e), "output/input.json"),
@@ -169,20 +187,29 @@ async function 调度(db: 库) {
 			).run(pid, 身份(pid), Date.now(), j.id);
 			p.once("exit", (code, signal) => {
 				信号(pid, "SIGKILL");
-				const why = db
-					.prepare("SELECT reason FROM jobs WHERE id=?")
-					.get(j.id)?.reason;
-				结束(
-					j.id,
-					why ? String(why) : code === 0 ? "done" : "failed",
-					why ? String(why) : (signal ?? (code === 0 ? null : `exit ${code}`)),
-				);
+				事务(db, () => {
+					const why = db
+						.prepare("SELECT reason FROM jobs WHERE id=?")
+						.get(j.id)?.reason;
+					结束(
+						j.id,
+						why ? String(why) : code === 0 ? "done" : "failed",
+						why
+							? String(why)
+							: (signal ?? (code === 0 ? null : `exit ${code}`)),
+					);
+				});
 				停止中.delete(j.id);
 			});
 		} finally {
 			closeSync(fd);
 		}
 	}
+	// 同一批通常有相同的前驱。每轮调度对每组依赖只查一次，失败优先于等待。
+	const 前驱 = db.prepare(`
+		SELECT id, state IN ('queued','running','stopping') AS waiting
+		FROM jobs WHERE id IN (SELECT value FROM json_each(?)) AND state != 'done'
+		ORDER BY waiting LIMIT 1`);
 	try {
 		for (;;) {
 			const groups = 采样();
@@ -193,18 +220,29 @@ async function 调度(db: 库) {
 					return true;
 				}
 				const free = { ...资源上限(db) };
-				for (const j of jobs) {
-					if (j.state === "queued" || !j.pid) continue;
+				const 实验表 = new Map<number, 实验>();
+				function 所属实验(j: 任务) {
+					const e =
+						实验表.get(j.experiment) ?? 当前实验(db, String(j.experiment));
+					实验表.set(e.id, e);
+					return e;
+				}
+				const 并发 = new Map<number, number>();
+				const 占用 = (j: 任务) => {
 					free.cpu -= j.cpu;
 					free.memory -= j.memory;
 					free.gpu -= j.gpu;
+					if (j.batch) 并发.set(j.batch, (并发.get(j.batch) ?? 0) + 1);
+				};
+				for (const j of jobs) {
+					if (j.state === "queued" || !j.pid) continue;
+					占用(j);
 					const { rss, usage } = groups.get(j.pid) ?? { rss: 0, usage: 0 };
 					db.prepare(
 						"UPDATE jobs SET rss=?,peak=max(peak,?),usage=? WHERE id=?",
 					).run(rss, rss, usage, j.id);
 					const now = Date.now();
-					const deadline =
-						当前实验(db, String(j.experiment)).deadline ?? Infinity;
+					const deadline = 所属实验(j).deadline ?? Infinity;
 					let reason = j.reason;
 					if (!reason) {
 						if (退出) reason = "cancelled";
@@ -223,26 +261,36 @@ async function 调度(db: 库) {
 								"UPDATE jobs SET state='stopping',reason=? WHERE id=?",
 							).run(reason, j.id);
 							停止中.set(j.id, now);
-							信号(j.pid, "SIGTERM");
+							信号(j.pid, "SIGTERM", j.identity);
 						} else if (now - (停止中.get(j.id) ?? now) > 2000)
-							信号(j.pid, "SIGKILL");
+							信号(j.pid, "SIGKILL", j.identity);
 					}
 				}
+				const 依赖 = new Map<string, ReturnType<typeof 前驱.get>>();
 				for (const j of jobs) {
 					if (j.state !== "queued") continue;
-					const deadline =
-						当前实验(db, String(j.experiment)).deadline ?? Infinity;
-					if (退出 || Date.now() >= deadline) {
+					const e = 所属实验(j);
+					if (退出 || Date.now() >= (e.deadline ?? Infinity)) {
 						结束(j.id, 退出 ? "cancelled" : "timeout", "未启动");
 						continue;
 					}
+					if (j.dependencies !== "[]") {
+						if (!依赖.has(j.dependencies))
+							依赖.set(j.dependencies, 前驱.get(j.dependencies));
+						const 未完成 = 依赖.get(j.dependencies);
+						if (未完成) {
+							if (!未完成.waiting)
+								结束(j.id, "cancelled", `前驱任务 ${未完成.id} 未成功`);
+							continue;
+						}
+					}
+					if (j.batch && j.parallel && (并发.get(j.batch) ?? 0) >= j.parallel)
+						continue;
 					if (j.cpu > free.cpu || j.memory > free.memory || j.gpu > free.gpu)
 						continue;
 					try {
-						启动(j);
-						free.cpu -= j.cpu;
-						free.memory -= j.memory;
-						free.gpu -= j.gpu;
+						启动(j, e);
+						占用(j);
 					} catch (e) {
 						结束(j.id, "failed", String(e));
 					}
@@ -262,7 +310,7 @@ async function 调度(db: 库) {
 	const [操作, ...args] = process.argv.slice(2);
 	if (操作 === "worker") return 调度(db);
 	if (操作 === "resume") {
-		通知();
+		通知(db);
 		return;
 	}
 	if (操作 === "configure") {
@@ -307,20 +355,21 @@ async function 调度(db: 库) {
 		return;
 	}
 	if (操作 === "cancel") {
-		const id = 编号(args[0]);
-		const r = db
-			.prepare(
-				"UPDATE jobs SET reason='cancelled',state=CASE WHEN state='queued' THEN 'cancelled' ELSE 'stopping' END,finished=CASE WHEN state='queued' THEN ? END WHERE id=? AND state IN ('queued','running')",
-			)
-			.run(Date.now(), id);
-		if (!r.changes) throw Error("未找到可取消的任务");
-		通知();
-		return 输出({ id });
+		const 目标 = 编号列表(args.join(","));
+		const 取消 = db.prepare(
+			"UPDATE jobs SET reason='cancelled',state=CASE WHEN state='queued' THEN 'cancelled' ELSE 'stopping' END,finished=CASE WHEN state='queued' THEN ? END WHERE id=? AND state IN ('queued','running')",
+		);
+		const ids = 事务(db, () =>
+			目标.filter((id) => 取消.run(Date.now(), id).changes),
+		);
+		if (!ids.length) throw Error("未找到可取消的任务");
+		通知(db);
+		return 输出(目标.length === 1 ? { id: ids[0] } : { ids });
 	}
 	const i = args.indexOf("--");
 	if (操作 !== "submit" || i < 0 || !args[i + 1])
 		throw Error(
-			"用法：jobs submit [--cpu 2 --memory 2G --gpu --time 30m] -- COMMAND ... | stats | list | logs ID | cancel ID | resume",
+			"用法：jobs submit [--cpu 2 --memory 2G --gpu --time 30m] [--count N --parallel P --lineage NAME --after ID,ID] -- COMMAND ... | stats | list | logs ID | cancel ID... | resume",
 		);
 	const { values: v } = parseArgs({
 		args: args.slice(0, i),
@@ -330,35 +379,68 @@ async function 调度(db: 库) {
 			memory: { type: "string" },
 			time: { type: "string" },
 			experiment: { type: "string" },
+			count: { type: "string" },
+			parallel: { type: "string" },
+			lineage: { type: "string" },
+			after: { type: "string" },
 		},
 	});
-	const e = 当前实验(db, v.experiment);
-	if (e.deadline && Date.now() >= e.deadline) throw Error("实验已截止");
 	const memory = 内存(v.memory ?? "2G"),
 		cpu = 编号(v.cpu ?? "1"),
 		gpu = Number(!!v.gpu);
+	const duration = 时长(v.time ?? "30m");
+	const count = 编号(v.count ?? "1");
+	const parallel = v.parallel === undefined ? null : 编号(v.parallel);
+	const lineage = 谱系名(v.lineage);
+	const after = v.after === undefined ? [] : 编号列表(v.after);
+	const dependencies = JSON.stringify(after);
 	const cmd = args.slice(i + 1);
-	const id = 事务(db, () => {
+	const command = JSON.stringify(cmd);
+	const cwd = process.cwd();
+	const ids = 事务(db, () => {
+		const e = 当前实验(db, v.experiment);
+		const created = Date.now();
+		if (e.deadline !== null && created >= e.deadline) throw Error("实验已截止");
 		const 容量 = 资源上限(db);
 		if (cpu > 容量.cpu || memory > 容量.memory)
 			throw Error(`超过容量 ${JSON.stringify(容量)}`);
-		return Number(
-			db
-				.prepare(
-					"INSERT INTO jobs(experiment,state,cpu,memory,gpu,duration,command,cwd,created) VALUES(?,'queued',?,?,?,?,?,?,?)",
-				)
-				.run(
-					e.id,
-					cpu,
-					memory,
-					gpu,
-					时长(v.time ?? "30m"),
-					JSON.stringify(cmd),
-					process.cwd(),
-					Date.now(),
-				).lastInsertRowid,
+		// 只能依赖本实验已存在的任务，禁止自引用及环。
+		const 前驱 = db.prepare("SELECT experiment FROM jobs WHERE id=?");
+		for (const id of after)
+			if (前驱.get(id)?.experiment !== e.id)
+				throw Error(`本实验中不存在前驱任务 ${id}`);
+		const 提交 = db.prepare(
+			`INSERT INTO jobs(experiment,state,cpu,memory,gpu,duration,command,cwd,created,lineage,batch,idx,parallel,dependencies)
+			VALUES(?,'queued',?,?,?,?,?,?,?,?,?,?,?,?)`,
 		);
+		const ids: number[] = [];
+		for (let idx = 0; idx < count; idx++) {
+			const name = lineage?.replaceAll("{i}", String(idx)) ?? null;
+			const result = 提交.run(
+				e.id,
+				cpu,
+				memory,
+				gpu,
+				duration,
+				command,
+				cwd,
+				created,
+				name,
+				ids[0] ?? null,
+				idx,
+				parallel,
+				dependencies,
+			);
+			ids.push(Number(result.lastInsertRowid));
+		}
+		if (count > 1)
+			db.prepare("UPDATE jobs SET batch=id WHERE id=?").run(ids[0]);
+		return ids;
 	});
-	通知();
-	输出({ id, command: basename(cmd[0]), log: 日志(id) });
+	通知(db);
+	输出(
+		count === 1
+			? { id: ids[0], command: basename(cmd[0]), log: 日志(ids[0]) }
+			: { ids, command: basename(cmd[0]) },
+	);
 });

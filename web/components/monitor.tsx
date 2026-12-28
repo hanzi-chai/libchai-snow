@@ -27,13 +27,13 @@ export function 持续(ms: number) {
 		.join(":");
 }
 type 已有实验 = Extract<监控, { e: unknown }>;
-function 走势({ curve }: 已有实验) {
+function 走势({ curve, e, now }: 已有实验) {
 	if (!curve.length) return <p className="muted">还没有通过评分的解。</p>;
 	const first = curve[0],
 		last = curve[curve.length - 1];
+	const end = Math.max(last.created, Math.min(now, e.deadline ?? now));
 	const x = (t: number) =>
-		10 +
-		(780 * (t - first.created)) / Math.max(last.created - first.created, 1);
+		10 + (780 * (t - first.created)) / Math.max(end - first.created, 1);
 	const y = (n: number) =>
 		10 + (86 * (first.loss - n)) / (first.loss - last.loss || 1);
 	return (
@@ -56,7 +56,8 @@ function 走势({ curve }: 已有实验) {
 						curve
 							.slice(1)
 							.map((r) => `H${x(r.created)}V${y(r.loss)}`)
-							.join("")
+							.join("") +
+						"H790"
 					}
 				/>
 				{curve.map((r) => (
@@ -67,9 +68,7 @@ function 走势({ curve }: 已有实验) {
 						r="3"
 						fill="#147566"
 					>
-						<title>
-							#{r.id} · {时间(r.created)} · {r.loss}
-						</title>
+						<title>{`#${r.id} · ${new Date(r.created).toLocaleString("zh-CN")} · ${r.loss}`}</title>
 					</circle>
 				))}
 			</svg>
@@ -80,12 +79,15 @@ function 走势({ curve }: 已有实验) {
 				<span>
 					最佳 {last.loss.toFixed(6)} · {时间(last.created)}
 				</span>
+				<span>最佳已保持 {持续(end - last.created)}</span>
 			</figcaption>
 		</figure>
 	);
 }
 export function 实验面板(d: 已有实验) {
-	const { e, best, capacity: c, usage: u, count, jobs } = d;
+	const { e, best, capacity: c, usage: u, count, jobs, lineages } = d;
+	const 谱系数 = lineages.filter((r) => r.lineage !== null).length;
+	const 任务有谱系 = jobs.some((j) => j.lineage !== null);
 	const keys = Object.keys(best[0]?.objectives ?? {}).filter(
 		(k) =>
 			k !== e.metric && (e.scheme !== "feihua" || Object.hasOwn(指标名, k)),
@@ -123,9 +125,49 @@ export function 实验面板(d: 已有实验) {
 				</h2>
 				<走势 {...d} />
 			</section>
+			{谱系数 > 0 && (
+				<section>
+					<details key={e.id} open={lineages.length <= 8}>
+						<summary>
+							谱系进展 <small>已标注 {谱系数} 个谱系</small>
+						</summary>
+						<table>
+							<thead>
+								<tr>
+									<th>谱系</th>
+									<th>最佳解</th>
+									<th>{目标} ↓</th>
+									<th title="同一解可以计入多个谱系">提交 / 谱系内去重解</th>
+									<th>任务数</th>
+									<th>预留 CPU 线程时</th>
+									<th>预留 GPU 小时</th>
+								</tr>
+							</thead>
+							<tbody>
+								{lineages.map((r) => (
+									<tr key={r.lineage ?? ""}>
+										<td>{r.lineage ?? "未标注"}</td>
+										<td>{r.best ? `#${r.best.id}` : "—"}</td>
+										<td>{r.best?.loss.toFixed(7) ?? "—"}</td>
+										<td>
+											{r.submissions} / {r.solutions}
+										</td>
+										<td>{r.jobs}</td>
+										<td>{r.cpuHours.toFixed(3)}</td>
+										<td>{r.gpuHours.toFixed(3)}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</details>
+				</section>
+			)}
 			<section>
 				<h2>
-					任务 <small>优先显示活跃任务，最多 100 条</small>
+					任务{" "}
+					<small>
+						共 {d.jobCount} 条，优先显示运行中和排队的任务，最多 100 条
+					</small>
 				</h2>
 				{!jobs.length ? (
 					<p className="muted">还没有提交任务。</p>
@@ -136,6 +178,7 @@ export function 实验面板(d: 已有实验) {
 								{[
 									"编号",
 									"程序",
+									...(任务有谱系 ? ["谱系"] : []),
 									"状态",
 									"耗时",
 									"线程",
@@ -153,11 +196,10 @@ export function 实验面板(d: 已有实验) {
 								<tr key={j.id}>
 									<td>#{j.id}</td>
 									<td>{j.command}</td>
+									{任务有谱系 && <td>{j.lineage ?? "—"}</td>}
 									<td data-state={j.state}>{状态[j.state] ?? j.state}</td>
 									<td>
-										{j.started
-											? 持续((j.finished ?? Date.now()) - j.started)
-											: "—"}
+										{j.started ? 持续((j.finished ?? d.now) - j.started) : "—"}
 									</td>
 									<td>{j.cpu}</td>
 									<td>{j.finished ? "—" : `${j.usage.toFixed(1)}%`}</td>

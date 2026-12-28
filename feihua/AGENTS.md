@@ -192,7 +192,7 @@ bun common/shape-task.ts --review
 
 独立评分器仅读取冻结输入和相邻 `common/linear-equivalence.txt`。接口见 [PROBLEM.md](PROBLEM.md)。评分器与网页共用前缀树 DP，网页在 `web/feihua/index.ts` 提供前沿加权和指定简码试排的规则，并在生成报告时计算陈当量和实际按键分布，二者仅供参考。码表行与字根图分组在 `index.ts` 导出时生成。
 
-本地实验的快照、求解器、队列、解库与复算见 [优化工具说明](../optimize/README.md)。实验与编辑器输出分开，选用实验解时须核对当前问题版本。
+本地实验的快照、求解器、队列、解库与复算见 [优化实验指南](../optimize/AGENTS.md)。实验与编辑器输出分开，选用实验解时须核对当前问题版本。
 
 完整决策变量、硬约束（小集合记忆成本 ≤ 40、总字根数 ≤ 400、补集合记忆成本 ≤ 30）、编码生成、简码前缀树 DP 及四项原始目标的无量纲标准化与 LogSumExp 聚合见 [PROBLEM.md](PROBLEM.md)。
 

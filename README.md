@@ -44,7 +44,7 @@ bun run feihua:export
 
 ## 本地优化实验
 
-`bun run experiment create feihua` 创建独立快照，`bun run monitor` 打开只读监控页。求解器环境、任务队列、解库、对照工具和截止时间的用法见 [优化工具说明](optimize/README.md)。这些工具不依赖特定 Agent 框架。
+`bun run experiment create feihua` 创建独立快照，`bun run monitor` 打开只读监控页。求解器环境、任务队列、解库、对照工具和截止时间的用法见 [优化实验指南](optimize/AGENTS.md)。这些工具不依赖特定 Agent 框架。
 
 ## 本地方案编辑器
 

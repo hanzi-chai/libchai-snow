@@ -9,6 +9,7 @@ import {
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { 等待, 简报 } from "./progress.ts";
 import {
 	事务,
 	入口,
@@ -22,12 +23,23 @@ import {
 	问题目录,
 } from "./store.ts";
 
-const 输入路径: Record<string, string> = {
+// 无预生成输入的方案由评分器直接读取原表并生成可冻结的 JSON。
+const 输入路径: Record<string, string | null> = {
+	example: null,
 	feihua: "feihua/output",
 	snow2: "output/snow2",
 	snow4: "snow4/data",
 	qingyun: "qingyun/data",
 };
+async function 读取输入(方案: string, 文件?: string) {
+	if (文件 !== undefined) return readFileSync(文件);
+	const 目录 = 输入路径[方案];
+	if (目录 !== null) return readFileSync(join(根, 目录, "input.json"));
+	const { loadData } = await import(
+		pathToFileURL(join(根, 方案, "score.ts")).href
+	);
+	return Buffer.from(JSON.stringify(loadData()));
+}
 function 文件表(方案: string, 快照?: string) {
 	return [
 		`${方案}/PROBLEM.md`,
@@ -77,13 +89,36 @@ if (import.meta.main)
 				input: { type: "string" },
 				time: { type: "string" },
 				metric: { type: "string" },
+				since: { type: "string" },
+				event: { type: "string" },
 			},
 		});
+		if (v.since !== undefined && 操作 !== "digest")
+			throw Error("--since 用于 experiment digest");
+		if (v.event !== undefined && 操作 !== "wait")
+			throw Error("--event 用于 experiment wait");
 		const db = 打开();
 		if (操作 === "list")
 			return 输出(
 				db.prepare("SELECT * FROM experiments ORDER BY id DESC").all(),
 			);
+		if (操作 === "digest" || 操作 === "wait") {
+			const e = 当前实验(db, v.experiment);
+			if (操作 === "wait")
+				return 输出(
+					await 等待(
+						db,
+						e,
+						v.time === undefined ? undefined : 时长(v.time),
+						v.event,
+					),
+				);
+			const since =
+				v.since === undefined
+					? e.created
+					: Math.max(e.created, Date.now() - 时长(v.since));
+			return 输出(简报(db, e, since));
+		}
 		if (操作 === "show" || 操作 === "check") {
 			const e = 当前实验(db, v.experiment);
 			if (操作 === "check") await 评分器(e);
@@ -91,23 +126,24 @@ if (import.meta.main)
 		}
 		if (操作 !== "create" || !Object.hasOwn(输入路径, 方案))
 			throw Error(
-				"用法：experiment create [feihua|snow2|snow4|qingyun] [--input FILE] [--time 12h] [--metric KEY] 或 list/show/check",
+				"用法：experiment create [方案] [--input FILE] [--time 12h] [--metric KEY] | list | show | check | digest [--since 6h] | wait [--event best,error,idle] [--time 6h]",
 			);
 		const metric =
 			v.metric ??
 			(
 				{
+					example: "total_collisions",
 					feihua: "lse",
 					snow2: "total_collisions",
 					snow4: "mean_pair_cost",
 				} as Record<string, string>
 			)[方案];
 		if (!metric) throw Error("请用 --metric 指定最小化目标");
-		const input = v.input ?? join(根, 输入路径[方案], "input.json");
+		const input = await 读取输入(方案, v.input);
 		const files = new Map(
 			文件表(方案).map((f) => [
 				f,
-				readFileSync(f.endsWith("input.json") ? input : join(根, f)),
+				f.endsWith("input.json") ? input : readFileSync(join(根, f)),
 			]),
 		);
 		const created = Date.now(),

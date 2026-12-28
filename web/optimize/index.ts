@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, join } from "node:path";
+import { 谱系统计 } from "../../optimize/progress.ts";
 import {
 	type 任务,
 	type 实验,
@@ -16,14 +17,17 @@ function 读取(id: number) {
 	if (!existsSync(join(目录, "history.sqlite"))) return empty;
 	const db = 打开(true);
 	try {
+		// 让同一次刷新的曲线、任务和统计共用一个只读快照，关闭连接时释放。
+		db.exec("BEGIN");
 		const experiments = db
 			.prepare("SELECT * FROM experiments ORDER BY id DESC")
 			.all() as unknown as 实验[];
 		const e = experiments.find((x) => x.id === id) ?? experiments[0];
 		if (!e) return empty;
+		const now = Date.now();
 		const jobs = db
 			.prepare(
-				"SELECT * FROM jobs WHERE experiment=? ORDER BY state IN ('running','stopping','queued') DESC,id DESC LIMIT 100",
+				"SELECT * FROM jobs WHERE experiment=? ORDER BY state IN ('running','stopping') DESC,state='queued' DESC,id DESC LIMIT 100",
 			)
 			.all(e.id) as unknown as 任务[];
 		const usage = db
@@ -41,18 +45,21 @@ function 读取(id: number) {
 				"SELECT id,created,loss FROM (SELECT id,created,loss,min(loss) OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prev FROM solutions WHERE experiment=?) WHERE prev IS NULL OR loss<prev ORDER BY id",
 			)
 			.all(e.id) as unknown as Pick<成绩, "id" | "created" | "loss">[];
-		const count = Number(
-			db
-				.prepare("SELECT count(*) AS n FROM solutions WHERE experiment=?")
-				.get(e.id)?.n,
-		);
+		const counts = db
+			.prepare(
+				"SELECT (SELECT count(*) FROM solutions WHERE experiment=?) AS solutions, (SELECT count(*) FROM jobs WHERE experiment=?) AS jobs",
+			)
+			.get(e.id, e.id);
 		return {
 			experiments,
 			e,
+			now,
 			capacity: 资源上限(db),
 			usage,
-			count,
+			count: Number(counts?.solutions),
 			curve,
+			jobCount: Number(counts?.jobs),
+			lineages: 谱系统计(db, e.id, e.created, now),
 			best: best.map(({ id, source, loss, created, note, result }) => ({
 				id,
 				source,
@@ -64,6 +71,7 @@ function 读取(id: number) {
 			jobs: jobs.map(
 				({
 					id,
+					lineage,
 					state,
 					command,
 					cpu,
@@ -77,6 +85,7 @@ function 读取(id: number) {
 					finished,
 				}) => ({
 					id,
+					lineage: lineage ?? null,
 					state,
 					command: basename(JSON.parse(command)[0]),
 					cpu,
