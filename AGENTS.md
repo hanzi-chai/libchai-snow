@@ -7,7 +7,8 @@
 本仓库维护冰雪系列中文输入方案的优化问题。本地工具用 Bun 运行 TypeScript。内部标识符优先使用中文，JSON 协议使用规定的英文字段。
 
 - `common/` 维护共享的单元、形托、归并和 GF 0011 部首表，以及字形与数据工具。
-- `optimize/` 提供各方案共用的本地优化工具。冻结实验、批量调度与接续、谱系与自定义距离、事件等待和资源统计见 [优化实验指南](optimize/AGENTS.md)。
+- `optimize/` 提供各方案共用的本地优化工具。冻结实验、研究方向、独立审计提醒、任务调度和解库见[优化实验指南](optimize/AGENTS.md)。多 Agent 实验的组织方式见[提示词模板](optimize/PROMPT.md)。
+- `experiments/` 存放各轮本地实验。主 Agent 自拟实验名，每个同名子目录独立保存冻结快照、数据库、任务、日志和研究材料。实验命令统一使用 `bun run experiment NAME 子命令`，不带参数时列出所有实验。
 - `example/` 是最小化三码选重数的示例，键位约束、解格式和评分见 [问题说明](example/PROBLEM.md)。
 - `web/` 存放 TSX 页面与组件、入口 `index.html` 和统一样式。飞花的编辑、核查、前沿和报告服务集中在 `web/feihua/index.ts`，由 Vite 的 `configureServer` 挂载。页面只从该文件导入类型。`bun run dev` 启动本地编辑器。`web/index.tsx` 启动 SPA 并引入统一样式 `web/index.css`。`web/feihua/index.tsx` 对应 `/feihua`，各页的布局、子组件和共享界面工具统一放在 `web/components/`。
 - 飞花的核心代码只保留 `feihua/index.ts`（预处理、字根表与码表导出）和 `feihua/score.ts`（独立评分）。命令行和网页复用这两个模块。设计与运行见 [AGENTS.md](feihua/AGENTS.md)，约束和评分规则见 [PROBLEM.md](feihua/PROBLEM.md)。

@@ -9,26 +9,25 @@ import {
 import { cpus, totalmem } from "node:os";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
+import { 查方向, 研究待办 } from "./research.ts";
 import {
 	事务,
 	type 任务,
-	入口,
 	type 实验,
 	实验目录,
 	type 库,
 	当前实验,
-	打开,
 	时长,
-	目录,
 	编号,
 	谱系名,
 	资源上限,
 	输出,
+	进行中实验,
 	问题目录,
 } from "./store.ts";
 
-const 脚本 = join(import.meta.dirname, "jobs.ts");
-const 日志 = (id: number) => join(目录, `job-${id}.log`);
+const 脚本 = join(import.meta.dirname, "experiment.ts");
+const 日志 = (db: 库, id: number) => join(实验目录(db.实验名), `job-${id}.log`);
 const 查询 = (db: 库) =>
 	db
 		.prepare(
@@ -62,9 +61,9 @@ function 编号列表(s: string) {
 }
 function 通知(db: 库) {
 	if (在线(db)) return;
-	const fd = openSync(join(目录, "scheduler.log"), "a");
+	const fd = openSync(join(实验目录(db.实验名), "scheduler.log"), "a");
 	try {
-		const p = spawn(process.execPath, [脚本, "worker"], {
+		const p = spawn(process.execPath, [脚本, db.实验名, "jobs", "worker"], {
 			detached: true,
 			stdio: ["ignore", fd, fd],
 		});
@@ -143,17 +142,18 @@ async function 调度(db: 库) {
 			退出 = true;
 		});
 	function 启动(j: 任务, e: 实验) {
-		const work = join(实验目录(e.id), "workspaces", String(j.id));
+		const work = join(实验目录(e.name), "workspaces", String(j.id));
 		mkdirSync(work, { recursive: true });
 		const [cmd, ...args]: string[] = JSON.parse(j.command);
 		const n = String(j.cpu);
 		const env = {
 			...process.env,
-			SNOW_HOME: 目录,
-			SNOW_EXPERIMENT: String(e.id),
+			SNOW_EXPERIMENT_DIR: 实验目录(e.name),
+			SNOW_EXPERIMENT: e.name,
 			SNOW_JOB: String(j.id),
 			SNOW_INDEX: String(j.idx ?? 0),
 			SNOW_LINEAGE: j.lineage ?? undefined,
+			SNOW_DIRECTION: j.direction == null ? undefined : String(j.direction),
 			SNOW_AFTER: JSON.parse(j.dependencies).join(","),
 			SNOW_WORK: work,
 			SNOW_PROBLEM: 问题目录(e),
@@ -171,7 +171,7 @@ async function 调度(db: 库) {
 			RAYON_NUM_THREADS: n,
 			NUMBA_NUM_THREADS: n,
 		};
-		const fd = openSync(日志(j.id), "a");
+		const fd = openSync(日志(db, j.id), "a");
 		try {
 			const p = spawn(cmd, args, {
 				cwd: j.cwd,
@@ -220,13 +220,7 @@ async function 调度(db: 库) {
 					return true;
 				}
 				const free = { ...资源上限(db) };
-				const 实验表 = new Map<number, 实验>();
-				function 所属实验(j: 任务) {
-					const e =
-						实验表.get(j.experiment) ?? 当前实验(db, String(j.experiment));
-					实验表.set(e.id, e);
-					return e;
-				}
+				const e = 当前实验(db);
 				const 并发 = new Map<number, number>();
 				const 占用 = (j: 任务) => {
 					free.cpu -= j.cpu;
@@ -242,7 +236,7 @@ async function 调度(db: 库) {
 						"UPDATE jobs SET rss=?,peak=max(peak,?),usage=? WHERE id=?",
 					).run(rss, rss, usage, j.id);
 					const now = Date.now();
-					const deadline = 所属实验(j).deadline ?? Infinity;
+					const deadline = e.deadline ?? Infinity;
 					let reason = j.reason;
 					if (!reason) {
 						if (退出) reason = "cancelled";
@@ -250,7 +244,7 @@ async function 调度(db: 库) {
 							reason = "timeout";
 						else if (rss > j.memory) reason = "memory";
 						else if (
-							(statSync(日志(j.id), { throwIfNoEntry: false })?.size ?? 0) >
+							(statSync(日志(db, j.id), { throwIfNoEntry: false })?.size ?? 0) >
 							128 * 2 ** 20
 						)
 							reason = "log-limit";
@@ -269,7 +263,6 @@ async function 调度(db: 库) {
 				const 依赖 = new Map<string, ReturnType<typeof 前驱.get>>();
 				for (const j of jobs) {
 					if (j.state !== "queued") continue;
-					const e = 所属实验(j);
 					if (退出 || Date.now() >= (e.deadline ?? Infinity)) {
 						结束(j.id, 退出 ? "cancelled" : "timeout", "未启动");
 						continue;
@@ -305,9 +298,46 @@ async function 调度(db: 库) {
 		db.prepare("DELETE FROM scheduler WHERE pid=?").run(process.pid);
 	}
 }
-入口(async () => {
-	const db = 打开();
-	const [操作, ...args] = process.argv.slice(2);
+// 任务状态也供独立探索者查询，只提示主控待办，不展开提议和审计结论。
+function 提醒(db: 库, e: 实验, now: number) {
+	const { action, audit, proposals } = 研究待办(db, e, now);
+	if (action)
+		return {
+			name: e.name,
+			auditDue: audit.due,
+			proposals: proposals.length,
+			action,
+		};
+}
+
+const 取消任务 = `
+	UPDATE jobs SET reason='cancelled',
+		state=CASE WHEN state='queued' THEN 'cancelled' ELSE 'stopping' END,
+		finished=CASE WHEN state='queued' THEN ? END
+	WHERE state IN ('queued','running')`;
+
+// 手动截止与提交、调度共用写锁。截止后队列不能被其他 Agent 再次填入。
+export function 停止实验(db: 库) {
+	const result = 事务(db, () => {
+		const e = 当前实验(db);
+		const now = Date.now();
+		const deadline = Math.min(e.deadline ?? Infinity, now);
+		if (deadline !== e.deadline)
+			db.prepare("UPDATE experiment SET deadline=?").run(deadline);
+		const cancelled = Number(db.prepare(取消任务).run(now).changes);
+		const stopping = Number(
+			db.prepare("SELECT count(*) AS n FROM jobs WHERE state='stopping'").get()
+				?.n,
+		);
+		return { name: e.name, deadline, cancelled, stopping };
+	});
+	if (result.stopping) 通知(db);
+	return result;
+}
+
+export async function 任务命令(db: 库, [操作, ...args]: string[]) {
+	if (["worker", "resume", "stats", "list"].includes(操作) && args.length)
+		throw Error("参数过多");
 	if (操作 === "worker") return 调度(db);
 	if (操作 === "resume") {
 		通知(db);
@@ -344,21 +374,30 @@ async function 调度(db: 库) {
 				free.memory -= j.memory;
 			}
 
-		return 输出(
-			操作 === "list"
-				? db.prepare("SELECT * FROM jobs ORDER BY id DESC LIMIT 100").all()
-				: { capacity: 资源上限(db), free, online: 在线(db), active },
-		);
+		if (操作 === "list")
+			return 输出(
+				db.prepare("SELECT * FROM jobs ORDER BY id DESC LIMIT 100").all(),
+			);
+		const now = Date.now();
+		const e = 当前实验(db);
+		const reminder =
+			e.deadline === null || now < e.deadline ? 提醒(db, e, now) : undefined;
+		return 输出({
+			capacity: 资源上限(db),
+			free,
+			online: 在线(db),
+			reminder,
+			active,
+		});
 	}
 	if (操作 === "logs") {
-		process.stdout.write(readFileSync(日志(编号(args[0]))));
+		if (args.length !== 1) throw Error("请指定一个任务编号");
+		process.stdout.write(readFileSync(日志(db, 编号(args[0]))));
 		return;
 	}
 	if (操作 === "cancel") {
 		const 目标 = 编号列表(args.join(","));
-		const 取消 = db.prepare(
-			"UPDATE jobs SET reason='cancelled',state=CASE WHEN state='queued' THEN 'cancelled' ELSE 'stopping' END,finished=CASE WHEN state='queued' THEN ? END WHERE id=? AND state IN ('queued','running')",
-		);
+		const 取消 = db.prepare(`${取消任务} AND id=?`);
 		const ids = 事务(db, () =>
 			目标.filter((id) => 取消.run(Date.now(), id).changes),
 		);
@@ -369,7 +408,7 @@ async function 调度(db: 库) {
 	const i = args.indexOf("--");
 	if (操作 !== "submit" || i < 0 || !args[i + 1])
 		throw Error(
-			"用法：jobs submit [--cpu 2 --memory 2G --gpu --time 30m] [--count N --parallel P --lineage NAME --after ID,ID] -- COMMAND ... | stats | list | logs ID | cancel ID... | resume",
+			"用法：jobs submit [--cpu 2 --memory 2G --gpu --time 30m] [--count N --parallel P --direction ID --lineage NAME --after ID,ID] -- COMMAND ... | stats | list | logs ID | cancel ID... | resume",
 		);
 	const { values: v } = parseArgs({
 		args: args.slice(0, i),
@@ -378,10 +417,10 @@ async function 调度(db: 库) {
 			gpu: { type: "boolean" },
 			memory: { type: "string" },
 			time: { type: "string" },
-			experiment: { type: "string" },
 			count: { type: "string" },
 			parallel: { type: "string" },
 			lineage: { type: "string" },
+			direction: { type: "string" },
 			after: { type: "string" },
 		},
 	});
@@ -392,32 +431,31 @@ async function 调度(db: 库) {
 	const count = 编号(v.count ?? "1");
 	const parallel = v.parallel === undefined ? null : 编号(v.parallel);
 	const lineage = 谱系名(v.lineage);
+	const direction = v.direction === undefined ? null : 编号(v.direction);
 	const after = v.after === undefined ? [] : 编号列表(v.after);
 	const dependencies = JSON.stringify(after);
 	const cmd = args.slice(i + 1);
 	const command = JSON.stringify(cmd);
 	const cwd = process.cwd();
-	const ids = 事务(db, () => {
-		const e = 当前实验(db, v.experiment);
+	const { ids, reminder } = 事务(db, () => {
 		const created = Date.now();
-		if (e.deadline !== null && created >= e.deadline) throw Error("实验已截止");
+		const e = 进行中实验(db, created);
+		if (direction !== null) 查方向(db, direction);
 		const 容量 = 资源上限(db);
 		if (cpu > 容量.cpu || memory > 容量.memory)
 			throw Error(`超过容量 ${JSON.stringify(容量)}`);
 		// 只能依赖本实验已存在的任务，禁止自引用及环。
-		const 前驱 = db.prepare("SELECT experiment FROM jobs WHERE id=?");
+		const 前驱 = db.prepare("SELECT 1 FROM jobs WHERE id=?");
 		for (const id of after)
-			if (前驱.get(id)?.experiment !== e.id)
-				throw Error(`本实验中不存在前驱任务 ${id}`);
+			if (!前驱.get(id)) throw Error(`本实验中不存在前驱任务 ${id}`);
 		const 提交 = db.prepare(
-			`INSERT INTO jobs(experiment,state,cpu,memory,gpu,duration,command,cwd,created,lineage,batch,idx,parallel,dependencies)
-			VALUES(?,'queued',?,?,?,?,?,?,?,?,?,?,?,?)`,
+			`INSERT INTO jobs(state,cpu,memory,gpu,duration,command,cwd,created,lineage,batch,idx,parallel,dependencies,direction)
+			VALUES('queued',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		);
 		const ids: number[] = [];
 		for (let idx = 0; idx < count; idx++) {
 			const name = lineage?.replaceAll("{i}", String(idx)) ?? null;
 			const result = 提交.run(
-				e.id,
 				cpu,
 				memory,
 				gpu,
@@ -430,17 +468,18 @@ async function 调度(db: 库) {
 				idx,
 				parallel,
 				dependencies,
+				direction,
 			);
 			ids.push(Number(result.lastInsertRowid));
 		}
 		if (count > 1)
 			db.prepare("UPDATE jobs SET batch=id WHERE id=?").run(ids[0]);
-		return ids;
+		return { ids, reminder: 提醒(db, e, created) };
 	});
 	通知(db);
-	输出(
-		count === 1
-			? { id: ids[0], command: basename(cmd[0]), log: 日志(ids[0]) }
-			: { ids, command: basename(cmd[0]) },
-	);
-});
+	输出({
+		...(count === 1 ? { id: ids[0], log: 日志(db, ids[0]) } : { ids }),
+		command: basename(cmd[0]),
+		reminder,
+	});
+}

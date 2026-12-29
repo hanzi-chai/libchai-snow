@@ -1,4 +1,5 @@
-import { type 实验, type 库, 库版本, 资源上限 } from "./store.ts";
+import { 研究待办 } from "./research.ts";
+import { type 实验, type 库, 当前实验, 资源上限 } from "./store.ts";
 
 interface 谱系 {
 	lineage: string | null;
@@ -12,13 +13,7 @@ interface 谱系 {
 }
 
 // 任务按实际运行区间折算申报资源。提交按提交时间归组，同一解可归属多个谱系。
-export function 谱系统计(
-	db: 库,
-	experiment: number,
-	since: number,
-	now: number,
-) {
-	if (库版本(db) < 1) return [];
+export function 谱系统计(db: 库, since: number, now: number) {
 	const groups = new Map<string | null, 谱系>();
 	function 取(lineage: string | null) {
 		let g = groups.get(lineage);
@@ -42,11 +37,11 @@ export function 谱系统计(
 		WITH work AS (
 			SELECT lineage, cpu, gpu,
 				max(0, min(coalesce(finished, ?), ?) - max(coalesce(started, ?), ?)) AS ms
-			FROM jobs WHERE experiment=? AND created<=? AND (finished IS NULL OR finished>=?)
+			FROM jobs WHERE created<=? AND (finished IS NULL OR finished>=?)
 		)
 		SELECT lineage, count(*) AS jobs, sum(cpu*ms)/3600000.0 AS cpuHours,
 			sum(gpu*ms)/3600000.0 AS gpuHours FROM work GROUP BY lineage`)
-		.all(now, now, now, since, experiment, now, since);
+		.all(now, now, now, since, now, since);
 	for (const r of jobs) Object.assign(取(r.lineage as string | null), r);
 	const results = db
 		.prepare(`
@@ -54,13 +49,13 @@ export function 谱系统计(
 			SELECT s.id, s.loss, t.lineage, t.created,
 				row_number() OVER (PARTITION BY t.lineage ORDER BY s.loss, s.id) AS rank
 			FROM solutions s JOIN submissions t ON t.solution=s.id
-			WHERE s.experiment=? AND t.created<=?
+			WHERE t.created<=?
 		)
 		SELECT lineage, count(*) FILTER (WHERE created>=?) AS submissions,
 			count(DISTINCT id) FILTER (WHERE created>=?) AS solutions,
 			min(loss) FILTER (WHERE created<?) AS previousLoss,
 			min(id) FILTER (WHERE rank=1) AS id, min(loss) AS loss FROM ranked GROUP BY lineage`)
-		.all(experiment, now, since, since, since);
+		.all(now, since, since, since);
 	for (const r of results) {
 		const name = r.lineage as string | null;
 		if (!r.submissions && !groups.has(name)) continue;
@@ -74,52 +69,54 @@ export function 谱系统计(
 }
 
 const 异常 = "state IN ('failed','timeout','memory','log-limit')";
-export function 简报(db: 库, e: 实验, since: number, reason?: string) {
+export function 简报(db: 库, since: number, reason?: string) {
 	db.exec("BEGIN");
 	try {
+		const e = 当前实验(db);
 		const now = Date.now();
 		const remainingMs =
 			e.deadline === null ? null : Math.max(0, e.deadline - now);
-		const groups = 谱系统计(db, e.id, since, now);
+		const groups = 谱系统计(db, since, now);
 		const jobs = db
 			.prepare(`
-			SELECT state, count(*) AS n FROM jobs WHERE experiment=? AND created<=?
+			SELECT state, count(*) AS n FROM jobs WHERE created<=?
 			AND (finished IS NULL OR finished>=?) GROUP BY state`)
-			.all(e.id, now, since);
+			.all(now, since);
 		const errors = db
 			.prepare(`
-			SELECT id, state, reason FROM jobs WHERE experiment=? AND ${异常}
+			SELECT id, state, reason FROM jobs WHERE ${异常}
 			AND finished BETWEEN ? AND ? ORDER BY finished DESC,id DESC LIMIT 5`)
-			.all(e.id, since, now);
+			.all(since, now);
 		const best = db.prepare(`
-			SELECT id, loss, created FROM solutions WHERE experiment=? AND created<?
+			SELECT id, loss, created FROM solutions WHERE created<?
 			ORDER BY loss,id LIMIT 1`);
 		const solutions = db
 			.prepare(
-				"SELECT count(*) AS n FROM solutions WHERE experiment=? AND created BETWEEN ? AND ?",
+				"SELECT count(*) AS n FROM solutions WHERE created BETWEEN ? AND ?",
 			)
-			.get(e.id, since, now)?.n;
+			.get(since, now)?.n;
 		// 只累计已申报且未用完的时限，不预测依赖、排队和提前退出。
 		const pending = db
 			.prepare(`
 			WITH tasks AS (
 				SELECT cpu, gpu, max(0,min(duration-(?-coalesce(started,?)),?)) AS ms
-				FROM jobs WHERE experiment=? AND state IN ('running','queued')
+				FROM jobs WHERE state IN ('running','queued')
 			)
 			SELECT total(cpu*ms)/3600000 AS cpuHours, total(gpu*ms)/3600000 AS gpuHours FROM tasks`)
-			.get(now, now, remainingMs ?? Number.MAX_SAFE_INTEGER, e.id);
+			.get(now, now, remainingMs ?? Number.MAX_SAFE_INTEGER);
 		return {
-			experiment: e.id,
-			reason,
+			name: e.name,
+			reason: reason && remainingMs === 0 ? "deadline" : reason,
 			since,
 			now,
 			deadline: e.deadline,
 			remainingMs,
+			research: 研究待办(db, e, now),
 			capacity: 资源上限(db),
 			pending,
 			metric: e.metric,
-			previous: best.get(e.id, since) ?? null,
-			best: best.get(e.id, now + 1) ?? null,
+			previous: best.get(since) ?? null,
+			best: best.get(now + 1) ?? null,
 			solutions,
 			submissions: groups.reduce((n, g) => n + g.submissions, 0),
 			jobs: Object.fromEntries(jobs.map((r) => [r.state, r.n])),
@@ -139,17 +136,18 @@ export async function 等待(
 	e: 实验,
 	time?: number,
 	event = "best,error,idle",
+	computeOnly = false,
 ) {
 	const events = new Set(event.split(","));
 	for (const name of events)
 		if (!["best", "error", "idle"].includes(name))
 			throw Error("--event 可用 best、error、idle，多个用逗号分隔");
 	const read = db.prepare(`
-		SELECT (SELECT min(loss) FROM solutions WHERE experiment=?) AS best,
-			(SELECT count(*) FROM jobs WHERE experiment=? AND ${异常}) AS errors,
-			EXISTS(SELECT 1 FROM jobs WHERE experiment=? AND state IN ('queued','running','stopping')) AS active`);
+		SELECT (SELECT min(loss) FROM solutions) AS best,
+			(SELECT count(*) FROM jobs WHERE ${异常}) AS errors,
+			EXISTS(SELECT 1 FROM jobs WHERE state IN ('queued','running','stopping')) AS active`);
 	const 获取 = () =>
-		read.get(e.id, e.id, e.id) as {
+		read.get() as {
 			best: number | null;
 			errors: number;
 			active: number;
@@ -158,19 +156,26 @@ export async function 等待(
 	const end = Math.min(e.deadline ?? Infinity, since + (time ?? Infinity));
 	const start = 获取();
 	for (let current = start; ; current = 获取()) {
+		// 人工收尾会提前截止，已经在等待的子任务也要及时返回。
+		const latest = 当前实验(db);
 		const now = Date.now();
-		if (e.deadline !== null && now >= e.deadline)
-			return 简报(db, e, since, "deadline");
+		if (latest.deadline !== null && now >= latest.deadline)
+			return 简报(db, since, "deadline");
+		// --event 只过滤计算事件。不能因自定义事件、错过提交时间或重新启动而漏掉主控待办。
+		if (!computeOnly) {
+			const { audit, proposals } = 研究待办(db, latest, now);
+			if (audit.due) return 简报(db, since, "audit");
+			if (proposals.length) return 简报(db, since, "direction");
+		}
 		if (events.has("error") && current.errors > start.errors)
-			return 简报(db, e, since, "error");
+			return 简报(db, since, "error");
 		if (
 			events.has("best") &&
 			(current.best ?? Infinity) < (start.best ?? Infinity)
 		)
-			return 简报(db, e, since, "best");
-		if (events.has("idle") && !current.active)
-			return 简报(db, e, since, "idle");
-		if (now >= end) return 简报(db, e, since, "time");
+			return 简报(db, since, "best");
+		if (events.has("idle") && !current.active) return 简报(db, since, "idle");
+		if (now >= end) return 简报(db, since, "time");
 		await new Promise((resolve) =>
 			setTimeout(resolve, Math.min(1000, end - now)),
 		);

@@ -44,7 +44,9 @@ bun run feihua:export
 
 ## 本地优化实验
 
-`bun run experiment create feihua` 创建独立快照，`bun run monitor` 打开只读监控页。求解器环境、任务队列、解库、对照工具和截止时间的用法见 [优化实验指南](optimize/AGENTS.md)。这些工具不依赖特定 Agent 框架。
+由主 Agent 为每轮实验取名，替换命令中的 `NAME`。`bun run experiment NAME create feihua` 在 `experiments/NAME/` 创建独立的数据库、快照和任务目录。单独运行 `bun run experiment` 可列出所有实验，用 `bun run experiment NAME digest` 查看进展。默认不设总时限，在会话中说停后由主 Agent 执行 `bun run experiment NAME stop`。
+
+`bun run monitor` 打开本地监控页，可按实验查看进展和审计状态，也可用一句话提议研究方向。提议交由主 Agent 评估，不会直接启动程序。命令行与实验管理见[优化实验指南](optimize/AGENTS.md)，组织多 Agent 实验可参考[提示词模板](optimize/PROMPT.md)。
 
 ## 本地方案编辑器
 

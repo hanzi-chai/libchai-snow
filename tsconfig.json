@@ -15,5 +15,11 @@
 		"forceConsistentCasingInFileNames": true,
 		"types": ["node"]
 	},
-	"exclude": ["node_modules", "output", "output-*", "**/node_modules/*"]
+	"exclude": [
+		"node_modules",
+		"output",
+		"output-*",
+		"experiments",
+		"**/node_modules/*"
+	]
 }

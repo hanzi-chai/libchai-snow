@@ -1,5 +1,6 @@
 node_modules
 output/
+experiments/
 .DS_Store
 *.log
 *.svg

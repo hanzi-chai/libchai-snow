@@ -1,24 +1,23 @@
 import { createHash } from "node:crypto";
-import {
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { 任务命令, 停止实验 } from "./jobs.ts";
 import { 等待, 简报 } from "./progress.ts";
+import { 审计周期, 研究命令, 研究待办 } from "./research.ts";
 import {
-	事务,
 	入口,
 	type 实验,
+	实验列表,
+	实验名称,
 	实验目录,
+	建库,
 	当前实验,
 	打开,
 	时长,
 	根,
+	目录,
 	输出,
 	问题目录,
 } from "./store.ts";
@@ -40,15 +39,11 @@ async function 读取输入(方案: string, 文件?: string) {
 	);
 	return Buffer.from(JSON.stringify(loadData()));
 }
-function 文件表(方案: string, 快照?: string) {
+function 文件表(方案: string) {
 	return [
 		`${方案}/PROBLEM.md`,
 		`${方案}/score.ts`,
 		`${方案}/output/input.json`,
-		// 旧快照按创建时的文件顺序校验摘要。
-		...(方案 === "feihua" && 快照 && existsSync(join(快照, "distribution.txt"))
-			? ["feihua/distribution.txt"]
-			: []),
 		...(方案 === "feihua" ? ["common/linear-equivalence.txt"] : []),
 	];
 }
@@ -68,7 +63,7 @@ export interface 分数 {
 export async function 评分器(e: 实验) {
 	const dir = 问题目录(e);
 	const files = new Map(
-		文件表(e.scheme, dir).map((f) => [f, readFileSync(join(dir, "..", f))]),
+		文件表(e.scheme).map((f) => [f, readFileSync(join(dir, "..", f))]),
 	);
 	if (摘要(files) !== e.hash) throw Error("冻结文件校验失败");
 	const { score, loadData } = await import(
@@ -77,100 +72,135 @@ export async function 评分器(e: 实验) {
 	const data = loadData(join(dir, "output"));
 	return (x: unknown, details = false): 分数 => score(x, data, details);
 }
+async function 创建(name: string, args: string[]) {
+	const {
+		values: v,
+		positionals: [方案 = "feihua", ...extra],
+	} = parseArgs({
+		args,
+		allowPositionals: true,
+		options: {
+			input: { type: "string" },
+			metric: { type: "string" },
+			time: { type: "string" },
+			"audit-every": { type: "string" },
+		},
+	});
+	if (extra.length || !Object.hasOwn(输入路径, 方案))
+		throw Error(
+			"用法：bun run experiment NAME create SCHEME [--input FILE] [--metric KEY] [--time 12h] [--audit-every 2h|off]",
+		);
+	const metric =
+		v.metric ??
+		(
+			{
+				example: "total_collisions",
+				feihua: "lse",
+				snow2: "total_collisions",
+				snow4: "mean_pair_cost",
+			} as Record<string, string>
+		)[方案];
+	if (!metric) throw Error("请用 --metric 指定最小化目标");
+	const auditEvery = 审计周期(v["audit-every"] ?? "2h");
+	const time = v.time === undefined ? null : 时长(v.time);
+	const input = await 读取输入(方案, v.input);
+	const files = new Map(
+		文件表(方案).map((f) => [
+			f,
+			f.endsWith("input.json") ? input : readFileSync(join(根, f)),
+		]),
+	);
+	const dir = 实验目录(name);
+	mkdirSync(目录, { recursive: true });
+	// 目录创建成功才拥有清理权。并发同名创建的失败者不能影响先创建的实验。
+	try {
+		mkdirSync(dir);
+	} catch (err) {
+		if ((err as NodeJS.ErrnoException).code === "EEXIST")
+			throw Error(`实验目录「${name}」已存在，请换一个名称`);
+		throw err;
+	}
+	try {
+		for (const [file, data] of files) {
+			const path = join(dir, "problem", file);
+			mkdirSync(dirname(path), { recursive: true });
+			writeFileSync(path, data, { mode: 0o444, flag: "wx" });
+		}
+		mkdirSync(join(dir, "workspaces"));
+		const created = Date.now();
+		建库({
+			name,
+			scheme: 方案,
+			hash: 摘要(files),
+			metric,
+			created,
+			deadline: time === null ? null : created + time,
+			auditEvery,
+		});
+	} catch (err) {
+		rmSync(dir, { recursive: true, force: true });
+		throw err;
+	}
+}
+
+const 用法 =
+	"用法：bun run experiment NAME create SCHEME | show | check | stop | digest [--since 6h] | wait [--event best,error,idle] [--time 6h] [--compute-only] | research ... | jobs ... | solutions ... | verify ...。不带参数列出实验。";
 if (import.meta.main)
 	入口(async () => {
-		const {
-			values: v,
-			positionals: [操作, 方案 = "feihua"],
-		} = parseArgs({
-			allowPositionals: true,
-			options: {
-				experiment: { type: "string" },
-				input: { type: "string" },
-				time: { type: "string" },
-				metric: { type: "string" },
-				since: { type: "string" },
-				event: { type: "string" },
-			},
-		});
-		if (v.since !== undefined && 操作 !== "digest")
-			throw Error("--since 用于 experiment digest");
-		if (v.event !== undefined && 操作 !== "wait")
-			throw Error("--event 用于 experiment wait");
-		const db = 打开();
-		if (操作 === "list")
-			return 输出(
-				db.prepare("SELECT * FROM experiments ORDER BY id DESC").all(),
-			);
-		if (操作 === "digest" || 操作 === "wait") {
-			const e = 当前实验(db, v.experiment);
-			if (操作 === "wait")
+		const [raw, op, ...args] = process.argv.slice(2);
+		if (raw === undefined) return 输出(实验列表());
+		const name = 实验名称(raw);
+		if (!op) throw Error(用法);
+		if (op === "create") await 创建(name, args);
+		const db = 打开(name);
+		try {
+			switch (op) {
+				case "jobs":
+					return await 任务命令(db, args);
+				case "research":
+					return 研究命令(db, args);
+				case "solutions":
+					return await (await import("./solutions.ts")).解命令(db, args);
+				case "verify":
+					return await (await import("./verify.ts")).对照命令(db, args);
+			}
+			const e = 当前实验(db);
+			if (op === "wait") {
+				const { values: v } = parseArgs({
+					args,
+					options: {
+						event: { type: "string" },
+						time: { type: "string" },
+						"compute-only": { type: "boolean" },
+					},
+				});
 				return 输出(
 					await 等待(
 						db,
 						e,
 						v.time === undefined ? undefined : 时长(v.time),
 						v.event,
+						v["compute-only"],
 					),
 				);
-			const since =
-				v.since === undefined
-					? e.created
-					: Math.max(e.created, Date.now() - 时长(v.since));
-			return 输出(简报(db, e, since));
-		}
-		if (操作 === "show" || 操作 === "check") {
-			const e = 当前实验(db, v.experiment);
-			if (操作 === "check") await 评分器(e);
-			return 输出({ ...e, path: 问题目录(e) });
-		}
-		if (操作 !== "create" || !Object.hasOwn(输入路径, 方案))
-			throw Error(
-				"用法：experiment create [方案] [--input FILE] [--time 12h] [--metric KEY] | list | show | check | digest [--since 6h] | wait [--event best,error,idle] [--time 6h]",
-			);
-		const metric =
-			v.metric ??
-			(
-				{
-					example: "total_collisions",
-					feihua: "lse",
-					snow2: "total_collisions",
-					snow4: "mean_pair_cost",
-				} as Record<string, string>
-			)[方案];
-		if (!metric) throw Error("请用 --metric 指定最小化目标");
-		const input = await 读取输入(方案, v.input);
-		const files = new Map(
-			文件表(方案).map((f) => [
-				f,
-				f.endsWith("input.json") ? input : readFileSync(join(根, f)),
-			]),
-		);
-		const created = Date.now(),
-			deadline = v.time ? created + 时长(v.time) : null;
-		const hash = 摘要(files);
-		const e = 事务(db, () => {
-			const id = Number(
-				db
-					.prepare(
-						"INSERT INTO experiments(scheme,hash,metric,created,deadline) VALUES(?,?,?,?,?)",
-					)
-					.run(方案, hash, metric, created, deadline).lastInsertRowid,
-			);
-			const dir = 实验目录(id);
-			mkdirSync(dir);
-			try {
-				for (const [name, data] of files) {
-					const path = join(dir, "problem", name);
-					mkdirSync(dirname(path), { recursive: true });
-					writeFileSync(path, data, { mode: 0o444, flag: "wx" });
-				}
-				mkdirSync(join(dir, "workspaces"));
-				return 当前实验(db, String(id));
-			} catch (err) {
-				rmSync(dir, { recursive: true });
-				throw err;
 			}
-		});
-		输出({ ...e, path: 问题目录(e) });
+			if (op === "digest") {
+				const { values: v } = parseArgs({
+					args,
+					options: { since: { type: "string" } },
+				});
+				const since =
+					v.since === undefined
+						? e.created
+						: Math.max(e.created, Date.now() - 时长(v.since));
+				return 输出(简报(db, since));
+			}
+			if (op !== "create" && args.length) throw Error(用法);
+			if (op === "stop") return 输出(停止实验(db));
+			if (op !== "create" && op !== "show" && op !== "check") throw Error(用法);
+			if (op === "check") await 评分器(e);
+			输出({ ...e, path: 问题目录(e), research: 研究待办(db, e, Date.now()) });
+		} finally {
+			db.close();
+		}
 	});

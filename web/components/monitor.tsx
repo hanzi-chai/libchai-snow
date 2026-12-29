@@ -1,4 +1,6 @@
 import type { 监控 } from "../optimize/index.ts";
+import { 成绩曲线 } from "./monitor-curve";
+import { 研究面板 } from "./monitor-research";
 
 const 指标名: Record<string, string> = {
 	lse: "综合损失",
@@ -32,46 +34,9 @@ function 走势({ curve, e, now }: 已有实验) {
 	const first = curve[0],
 		last = curve[curve.length - 1];
 	const end = Math.max(last.created, Math.min(now, e.deadline ?? now));
-	const x = (t: number) =>
-		10 + (780 * (t - first.created)) / Math.max(end - first.created, 1);
-	const y = (n: number) =>
-		10 + (86 * (first.loss - n)) / (first.loss - last.loss || 1);
 	return (
 		<figure>
-			<svg
-				aria-label="历史最佳损失"
-				viewBox="0 0 800 110"
-				role="img"
-				preserveAspectRatio="none"
-			>
-				{[10, 53, 96].map((v) => (
-					<path key={v} d={`M10 ${v}H790`} stroke="var(--line)" />
-				))}
-				<path
-					fill="none"
-					stroke="#147566"
-					strokeWidth="2.6"
-					d={
-						`M10 ${y(first.loss)}` +
-						curve
-							.slice(1)
-							.map((r) => `H${x(r.created)}V${y(r.loss)}`)
-							.join("") +
-						"H790"
-					}
-				/>
-				{curve.map((r) => (
-					<circle
-						key={r.id}
-						cx={x(r.created)}
-						cy={y(r.loss)}
-						r="3"
-						fill="#147566"
-					>
-						<title>{`#${r.id} · ${new Date(r.created).toLocaleString("zh-CN")} · ${r.loss}`}</title>
-					</circle>
-				))}
-			</svg>
+			<成绩曲线 key={e.name} curve={curve} start={e.created} end={end} />
 			<figcaption>
 				<span>
 					首解 {first.loss.toFixed(6)} · {时间(first.created)}
@@ -88,6 +53,7 @@ export function 实验面板(d: 已有实验) {
 	const { e, best, capacity: c, usage: u, count, jobs, lineages } = d;
 	const 谱系数 = lineages.filter((r) => r.lineage !== null).length;
 	const 任务有谱系 = jobs.some((j) => j.lineage !== null);
+	const 任务有方向 = jobs.some((j) => j.direction !== null);
 	const keys = Object.keys(best[0]?.objectives ?? {}).filter(
 		(k) =>
 			k !== e.metric && (e.scheme !== "feihua" || Object.hasOwn(指标名, k)),
@@ -125,9 +91,10 @@ export function 实验面板(d: 已有实验) {
 				</h2>
 				<走势 {...d} />
 			</section>
+			<研究面板 key={e.name} {...d} />
 			{谱系数 > 0 && (
 				<section>
-					<details key={e.id} open={lineages.length <= 8}>
+					<details key={e.name} open={lineages.length <= 8}>
 						<summary>
 							谱系进展 <small>已标注 {谱系数} 个谱系</small>
 						</summary>
@@ -178,6 +145,7 @@ export function 实验面板(d: 已有实验) {
 								{[
 									"编号",
 									"程序",
+									...(任务有方向 ? ["方向"] : []),
 									...(任务有谱系 ? ["谱系"] : []),
 									"状态",
 									"耗时",
@@ -196,6 +164,9 @@ export function 实验面板(d: 已有实验) {
 								<tr key={j.id}>
 									<td>#{j.id}</td>
 									<td>{j.command}</td>
+									{任务有方向 && (
+										<td>{j.direction ? `#${j.direction}` : "—"}</td>
+									)}
 									{任务有谱系 && <td>{j.lineage ?? "—"}</td>}
 									<td data-state={j.state}>{状态[j.state] ?? j.state}</td>
 									<td>
@@ -254,7 +225,7 @@ export function 实验面板(d: 已有实验) {
 				)}
 				{!best.length && (
 					<code>
-						bun run solutions submit --experiment {e.id} solution.json
+						bun run experiment {e.name} solutions submit solution.json
 					</code>
 				)}
 			</section>

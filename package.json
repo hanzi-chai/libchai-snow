@@ -13,9 +13,6 @@
 		"typecheck": "tsc --noEmit",
 		"feihua:score": "bun feihua/score.ts",
 		"experiment": "bun optimize/experiment.ts",
-		"solutions": "bun optimize/solutions.ts",
-		"jobs": "bun optimize/jobs.ts",
-		"verify": "bun optimize/verify.ts",
 		"monitor": "vite --mode monitor --port 4186 --open /optimize"
 	},
 	"dependencies": {

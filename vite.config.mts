@@ -38,7 +38,7 @@ export default defineConfig({
 		host: "127.0.0.1",
 		port: 4185,
 		cors: false,
-		watch: { ignored: ["**/output/**"] },
+		watch: { ignored: ["**/output/**", "**/experiments/**"] },
 		fs: {
 			deny: [
 				".env",
@@ -49,6 +49,7 @@ export default defineConfig({
 				"**/web/optimize/index.ts",
 				"**/optimize/.venv/**",
 				"**/output/**",
+				"**/experiments/**",
 				"**/*.{yaml,txt,lock}",
 			],
 		},

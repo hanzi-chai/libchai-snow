@@ -8,4 +8,4 @@
 
 只有完整编码相同才算重码。每组有 `n` 个字就贡献 `n - 1` 次选重。最小化 `objectives.total_collisions`，即汉字总数减去不同完整编码数，不按字频加权。根序列相同的字必然同码，因此汉字总数减去不同根序列数是选重数的下界。
 
-在仓库根目录运行 `bun example/score.ts solution.json` 评分，省略文件名时从标准输入读取。用 `bun run experiment create example` 可创建[优化实验](../optimize/AGENTS.md)。冻结输入的 `dynamic` 是动态字根数组，`fixed` 和 `chars` 分别是固定字根到键位、汉字到字根序列的映射。
+在仓库根目录运行 `bun example/score.ts solution.json` 评分，省略文件名时从标准输入读取。用 `bun run experiment NAME create example` 可创建[优化实验](../optimize/AGENTS.md)，将 `NAME` 换为实验名称。冻结输入的 `dynamic` 是动态字根数组，`fixed` 和 `chars` 分别是固定字根到键位、汉字到字根序列的映射。

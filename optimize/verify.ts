@@ -3,18 +3,16 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { type 分数, 评分器 } from "./experiment.ts";
-import { 入口, 当前实验, 打开, 时长, 输出, 问题目录 } from "./store.ts";
+import { 实验目录, type 库, 当前实验, 时长, 输出, 问题目录 } from "./store.ts";
 
-入口(async () => {
-	const args = process.argv.slice(2),
-		i = args.indexOf("--");
+export async function 对照命令(db: 库, args: string[]) {
+	const i = args.indexOf("--");
 	const { values: v, positionals } = parseArgs({
 		args: i < 0 ? args : args.slice(0, i),
 		allowPositionals: true,
 		options: {
 			solver: { type: "string" },
 			solutions: { type: "string" },
-			experiment: { type: "string" },
 			details: { type: "boolean" },
 			tolerance: { type: "string" },
 			time: { type: "string" },
@@ -25,8 +23,7 @@ import { 入口, 当前实验, 打开, 时长, 输出, 问题目录 } from "./st
 		throw Error("用法：verify [文件或目录...] [--details] -- COMMAND ...");
 	const tol = Number(v.tolerance ?? "1e-9");
 	if (!Number.isFinite(tol) || tol < 0) throw Error("误差须为非负数");
-	const db = 打开(),
-		e = 当前实验(db, v.experiment),
+	const e = 当前实验(db),
 		dir = 问题目录(e),
 		input = join(dir, "output/input.json");
 	const score = await 评分器(e);
@@ -49,8 +46,8 @@ import { 入口, 当前实验, 打开, 时长, 输出, 问题目录 } from "./st
 	const samples = files.length
 		? files.map((f) => ({ name: f, read: () => readFileSync(f, "utf8") }))
 		: db
-				.prepare("SELECT id FROM solutions WHERE experiment=? ORDER BY id")
-				.all(e.id)
+				.prepare("SELECT id FROM solutions ORDER BY id")
+				.all()
 				.map(({ id }) => ({
 					name: `#${id}`,
 					read: () =>
@@ -60,6 +57,15 @@ import { 入口, 当前实验, 打开, 时长, 输出, 问题目录 } from "./st
 				}));
 	if (!samples.length) throw Error("未找到对照解");
 	const timeout = 时长(v.time ?? "30s");
+	const env = { ...process.env };
+	if (env.SNOW_EXPERIMENT !== e.name) {
+		delete env.SNOW_JOB;
+		delete env.SNOW_LINEAGE;
+		delete env.SNOW_DIRECTION;
+		delete env.SNOW_WORK;
+		delete env.SNOW_AFTER;
+		delete env.SNOW_INDEX;
+	}
 	let failed = 0;
 	for (const { name, read } of samples) {
 		try {
@@ -72,7 +78,9 @@ import { 入口, 当前实验, 打开, 时长, 输出, 问题目录 } from "./st
 				timeout,
 				killSignal: "SIGKILL",
 				env: {
-					...process.env,
+					...env,
+					SNOW_EXPERIMENT: e.name,
+					SNOW_EXPERIMENT_DIR: 实验目录(e.name),
 					SNOW_INPUT: input,
 					SNOW_PROBLEM: dir,
 					SNOW_DETAILS: details ? "1" : "0",
@@ -144,4 +152,4 @@ import { 入口, 当前实验, 打开, 时长, 输出, 问题目录 } from "./st
 	}
 	输出({ total: samples.length, failed });
 	if (failed) process.exitCode = 1;
-});
+}
