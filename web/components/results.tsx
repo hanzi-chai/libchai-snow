@@ -8,12 +8,6 @@ import { 列表, 字形图, 拆分色, 拆分色序, 搜索, 搜索条件, 筛�
 
 type 字形 = 报告["字形"][number];
 type 成员 = 报告["重码组"][number]["成员"][number];
-const 视图 = {
-	characters: "看字",
-	components: "部件基本拆分",
-	codes: "编码条目",
-	metrics: "指标",
-};
 const 取名 = (x: 字形) => x.minimal[0] || x.名称 || x.别名[0] || x.id;
 const 链接 = (id: string, 基本 = false) =>
 	`?view=${基本 ? "components" : "characters"}&id=${id}`;
@@ -320,34 +314,8 @@ export function 求解报告({ 数据 }: { 数据: 报告 }) {
 	const [参数] = useSearchParams();
 	const 页 = 参数.get("view") ?? "characters";
 	const id = 参数.get("id") ?? "";
-	const t = 数据.统计;
 	return (
 		<section>
-			<div className="行">
-				<strong>报告 · {数据.来源.split("/").pop()}</strong>
-				{数据.指标.λ !== undefined && (
-					<span>
-						λ = {数据.指标.λ}
-						{数据.指标.ρ !== undefined && ` · ρ = ${数据.指标.ρ}`}
-					</span>
-				)}
-				<small>
-					{t.minimal字数} 字 · {t.字声母数} 字音条目 · {t.字形数} 字形 ·{" "}
-					{t.部件数} 部件
-				</small>
-			</div>
-			<nav className="行" aria-label="报告视图">
-				{Object.entries(视图).map(([k, v]) => (
-					<Link
-						className="mode"
-						aria-current={页 === k ? "page" : undefined}
-						key={k}
-						to={`?view=${k}`}
-					>
-						{v}
-					</Link>
-				))}
-			</nav>
 			{页 === "metrics" ? (
 				<指标页 数据={数据} />
 			) : 页 === "codes" ? (

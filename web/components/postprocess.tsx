@@ -1,15 +1,14 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { 报告 } from "../feihua/index.ts";
 import { use飞花, 请求, 请求后处理 } from "./model";
 import { 求解报告 } from "./results";
 
-const 地址 = "/api/feihua/exports/";
 async function 取报告() {
-	const 数据 = await 请求<报告>("exports/report.json");
+	const 数据 = await 请求<报告>("report");
 	if (数据 && 数据.版本 !== 2) throw Error("评分规则已变更，请重新生成报告。");
 	return 数据;
 }
-export function 报告页() {
+export function 报告页({ children }: { children: ReactNode }) {
 	const { 数据, 忙 } = use飞花();
 	const [结果, 更新] = useState<报告>();
 	const [文件, 选择] = useState<File>();
@@ -37,18 +36,31 @@ export function 报告页() {
 			等待(false);
 		}
 	}
+	const 统计 = 结果?.统计;
 	return (
 		<>
-			<section className="card card-body">
-				<h2>后处理</h2>
-				<p className="muted">
-					默认读取
-					feihua/output/solution.json。选择其他解不会覆盖默认解，成功后会替换上次的报告、码表和图表。
-				</p>
-				<div className="行">
+			<div className="行 结果栏">
+				{children}
+				{结果 && 统计 && (
+					<div className="报告摘要">
+						<strong title={结果.来源}>{结果.来源.split("/").pop()}</strong>
+						{结果.指标.λ !== undefined && (
+							<span>
+								λ = {结果.指标.λ}
+								{结果.指标.ρ !== undefined && ` · ρ = ${结果.指标.ρ}`}
+							</span>
+						)}
+						<span>
+							{统计.minimal字数} 字 · {统计.字声母数} 字音 · {统计.字形数} 字形
+							· {统计.部件数} 部件
+						</span>
+					</div>
+				)}
+				<div className="报告操作">
 					<input
 						type="file"
 						aria-label="选择解文件"
+						title={文件?.name ?? "未选择时使用 feihua/output/solution.json"}
 						accept=".json"
 						disabled={处理中}
 						onChange={(e) => 选择(e.target.files?.[0])}
@@ -56,24 +68,15 @@ export function 报告页() {
 					<button
 						type="button"
 						className="主"
+						title="生成后替换上次的报告、码表和图表，保留默认解"
 						disabled={忙 || 处理中}
 						onClick={生成}
 					>
-						{处理中 ? "生成中…" : "生成报告与导出文件"}
+						{处理中 ? "生成中…" : "生成报告并导出"}
 					</button>
-					<output>{消息}</output>
 				</div>
-				{结果 && (
-					<div className="行">
-						下载{" "}
-						{Object.entries(数据.导出文件).map(([文件, 名]) => (
-							<a key={文件} download={文件} href={地址 + 文件}>
-								{名}
-							</a>
-						))}
-					</div>
-				)}
-			</section>
+			</div>
+			{消息 && <output>{消息}</output>}
 			{结果 && <求解报告 数据={结果} />}
 		</>
 	);

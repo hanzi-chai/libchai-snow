@@ -223,7 +223,7 @@ bun run feihua                          # 仅生成 input.json
 
 ## 扩展帕累托前沿
 
-在[帕累托前沿](http://localhost:4185/feihua/report?view=frontier)点击「扩展前沿」。服务读取当前 `feihua/output/input.json`，复算同目录下的 `solution.json` 和 `solutions/` 中的 JSON 解。输入、评分规则或解的内容变化时，旧前沿失效。页面支持按布局浏览、对比原解、下载 JSON 和非支配点的 TSV。
+在[帕累托前沿](http://localhost:4185/feihua/report?view=frontier)点击「扩展前沿」。服务读取当前 `feihua/output/input.json`，复算同目录下的 `solution.json` 和 `solutions/` 中的 JSON 解。输入、评分规则或解的内容变化时，旧前沿失效。页面支持按布局浏览和对比原解。
 
 每个布局固定全码并保留 λ = 0 的纯码长方案。对 0 < λ ≤ 5 最小化 `L + λ C`，L 为字频加权均衡码长，C 为单字实际指数选重率。二简候选频率 F 必须满足 `ρ F ≥ B`，B 为该位置在纯码长方案中的占位字频，空位取 0。默认 ρ = 3、λ 上限 5。
 
@@ -233,9 +233,9 @@ bun run feihua                          # 仅生成 input.json
 
 ## 后处理与导出
 
-在[帕累托前沿](http://localhost:4185/feihua/report?view=frontier)选点后，可直接点击「生成报告与导出文件」。服务按输入与解的版本、布局和完整精度的 λ 读取冻结数据，使用同一套简码分配规则，复算双目标并与选中点核对。成功后替换导出产物，自动进入「报告与后处理」的指标页，保留默认解。原始解使用 λ = 0。扩展解的报告显示 λ、ρ，编码条目按相同的加权目标解释简码取舍，并标明未通过二简频率门槛的条目。
+在[帕累托前沿](http://localhost:4185/feihua/report?view=frontier)选点后，可直接点击「生成报告与导出文件」。服务按输入与解的版本、布局和完整精度的 λ 读取冻结数据，使用同一套简码分配规则，复算双目标并与选中点核对。成功后替换导出产物，自动进入「求解结果」的指标页，保留默认解。原始解使用 λ = 0。扩展解的报告显示 λ、ρ，编码条目按相同的加权目标解释简码取舍，并标明未通过二简频率门槛的条目。
 
-在 [报告与后处理](http://localhost:4185/feihua/report) 选择本地解文件并生成报告。未选择文件时读取 `feihua/output/solution.json`。选择的文件通过标准输入交给后处理，不改写默认解。生成前会核对当前配置、冻结输入、解和预算。成功后替换导出产物。页面默认展示上次生成的报告，修改配置后需要重新求解和生成。
+在[求解结果](http://localhost:4185/feihua/report) 选择本地解文件并生成报告。未选择文件时读取 `feihua/output/solution.json`。选择的文件通过标准输入交给后处理，不改写默认解。生成前会核对当前配置、冻结输入、解和预算。成功后替换导出产物。页面默认展示上次生成的报告，修改配置后需要重新求解和生成。
 
 命令行入口 `feihua/index.ts --export` 默认读写 `feihua/output/`，可用 `--solution` 和 `--input` 指定解和输入路径。`web/feihua/index.ts` 复用相同的校验、拆分与导出函数，另行生成报告数据、小鱼数据和拆分 PDF。在[指标页](http://localhost:4185/feihua/report?view=metrics)查看上次的评分和按键分布。
 

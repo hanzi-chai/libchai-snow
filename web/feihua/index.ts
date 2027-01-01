@@ -117,19 +117,6 @@ export type 后处理请求 =
 	| { 前沿: 前沿选择; 解?: never; 名称?: never }
 	| { 解?: unknown; 名称?: string; 前沿?: never };
 
-const 导出文件 = {
-	"config.yaml": "方案配置",
-	"code.txt": "码表",
-	"short-code.txt": "简码",
-	"splits.json": "拆分",
-	"分析.json": "指标 JSON",
-	"feihua-beta.json": "小鱼数据",
-	"root-chart.svg": "字根图 SVG",
-	"root-chart.png": "字根图 PNG",
-	"root-chart.pdf": "字根图 PDF",
-	"component-splits.pdf": "拆分 PDF",
-	"report.json": "报告数据",
-};
 export async function 创建飞花接口() {
 	const 初始化 = await 初始化飞花();
 	let 缓存 = 初始化.缓存;
@@ -180,13 +167,14 @@ export async function 创建飞花接口() {
 					.writeHead(200, { "Content-Type": "application/json" })
 					.end(JSON.stringify(数据));
 			}
-			if (
-				请求.method === "GET" &&
-				(路径 === "/frontier" || 路径.startsWith("/frontier/"))
-			)
-				return await 前沿接口(响应, 路径);
-			if (请求.method === "GET" && 路径.startsWith("/exports/"))
-				return 后处理.下载(路径.slice(9), 响应);
+			if (请求.method === "GET" && 路径 === "/frontier")
+				return await 前沿接口(响应);
+			if (请求.method === "GET" && 路径 === "/report") {
+				const 文件 = join(输出目录, "report.json");
+				if (!existsSync(文件)) return 响应.writeHead(204).end();
+				响应.writeHead(200, { "Content-Type": "application/json" });
+				return createReadStream(文件).pipe(响应);
+			}
 			if (
 				请求.method !== "POST" ||
 				(路径 !== "/save" && 路径 !== "/postprocess" && 路径 !== "/frontier")
@@ -200,8 +188,7 @@ export async function 创建飞花接口() {
 					return 响应.writeHead(413).end();
 			}
 			const 操作 = JSON.parse(正文);
-			if (路径 === "/frontier")
-				return await 前沿接口(响应, 路径, 操作.版本 ?? "");
+			if (路径 === "/frontier") return await 前沿接口(响应, 操作.版本 ?? "");
 			const { 版本, id, 禁用, 归并, 形托, 添加, 取法 } = 操作;
 			if (后处理.运行中)
 				return 响应.writeHead(409).end("正在生成报告，请稍后重试。");
@@ -369,21 +356,6 @@ function 创建后处理接口(目录: string) {
 	return {
 		get 运行中() {
 			return 运行中;
-		},
-		下载(名: string, 响应: ServerResponse) {
-			const 文件 = decodeURIComponent(名);
-			if (文件 === "report.json" && !existsSync(join(目录, 文件)))
-				return 响应.writeHead(204).end();
-			if (!Object.hasOwn(导出文件, 文件) || !existsSync(join(目录, 文件)))
-				return 响应.writeHead(404).end();
-			响应.writeHead(200, {
-				"Content-Type":
-					文件 === "report.json"
-						? "application/json"
-						: "application/octet-stream",
-				"Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(文件)}`,
-			});
-			createReadStream(join(目录, 文件)).pipe(响应);
 		},
 		async 生成({ 解, 名称, 前沿 }: 后处理请求) {
 			const 参数 = [import.meta.filename, "report"];
@@ -1167,7 +1139,6 @@ function 组装核查数据(结果: ReturnType<typeof 准备飞花>, 更新: 配
 		return {
 			部件: 部件列表,
 			扩展拆分,
-			导出文件,
 			复合体: 复合体核查.核查列表,
 			字: 展示.字,
 			键域,
@@ -1732,7 +1703,7 @@ function 读取前沿点({ 版本, 布局, weight }: 前沿选择) {
 }
 
 let 运行中 = false;
-async function 前沿接口(响应: ServerResponse, 路径: string, 版本?: string) {
+async function 前沿接口(响应: ServerResponse, 版本?: string) {
 	const 轮 = 读取布局();
 	if (!轮) return 响应.writeHead(204).end();
 
@@ -1754,24 +1725,6 @@ async function 前沿接口(响应: ServerResponse, 路径: string, 版本?: str
 			throw Error("输入、评分规则或解已更新，请刷新后重试。");
 	}
 	const { 原始, 结果 } = 读取记录(轮);
-	if (路径 !== "/frontier") {
-		const 名 = 路径.slice("/frontier/".length);
-		if (
-			!结果 ||
-			!(
-				名 === "frontier.json" ||
-				(/^codes-\d+\.tsv$/.test(名) &&
-					结果.frontier.some((x) => x.codes === 名))
-			) ||
-			!existsSync(join(前沿目录, 名))
-		)
-			return 响应.writeHead(404).end();
-		响应.writeHead(200, {
-			"Content-Type": "application/octet-stream",
-			"Content-Disposition": `attachment; filename="${名}"`,
-		});
-		return createReadStream(join(前沿目录, 名)).pipe(响应);
-	}
 	const 数据: 前沿数据 = {
 		版本: 轮.版本,
 		运行中,
@@ -1797,7 +1750,7 @@ async function 前沿接口(响应: ServerResponse, 路径: string, 版本?: str
 		.end(JSON.stringify(数据));
 }
 
-// 交互报告及附加下载文件
+// 交互报告及附加导出文件
 export type 报告 = ReturnType<typeof 生成报告>["报告数据"];
 function 统计按键({ 评分数据, 码表行, analysis }: 导出数据) {
 	const 陈 = Object.fromEntries(

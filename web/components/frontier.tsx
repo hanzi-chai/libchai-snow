@@ -3,7 +3,6 @@ import { useNavigate } from "react-router";
 import type { 前沿数据, 图点 } from "../feihua/index.ts";
 import { use飞花, 请求, 请求后处理 } from "./model";
 
-const 地址 = "/api/feihua/frontier";
 const 名称 = (x: string) => x.replace(/\.json$/, "");
 const 码长 = (p: 图点) => p.objectives.balanced_average_code_length;
 const 重码 = (p: 图点) => p.objectives.character_exponential_collision_rate;
@@ -287,18 +286,13 @@ function 浏览({
 							))}
 						</tbody>
 					</table>
-					<div className="行">
-						{全局.length > 0 && (
+					{全局.length > 0 && (
+						<div className="行">
 							<button type="button" onClick={() => 查看(布局 ? "" : 当前.布局)}>
 								{布局 ? "返回全局前沿" : "查看此布局"}
 							</button>
-						)}
-						{当前.codes && (
-							<a href={`${地址}/${当前.codes}`} download>
-								下载码表 TSV
-							</a>
-						)}
-					</div>
+						</div>
+					)}
 					<button
 						type="button"
 						className="主"
@@ -393,11 +387,6 @@ export function 帕累托前沿() {
 						>
 							{扩展中 ? "扩展中…" : 数据.复算数 ? "重新扩展" : "扩展前沿"}
 						</button>
-						{数据.复算数 > 0 && (
-							<a href={`${地址}/frontier.json`} download>
-								下载 JSON
-							</a>
-						)}
 					</>
 				)}
 			</div>

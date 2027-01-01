@@ -226,6 +226,26 @@ th {white-space:nowrap;color:var(--muted)}
 .融合表 button{position:absolute;bottom:3px;right:6px;font-size:.77rem;padding:.1rem .35rem;border:0}
 
 /* 求解结果 */
+.结果栏 { margin-top:0; gap:.5rem 1rem; }
+.结果栏 .mode { padding-inline:.55rem; }
+.报告摘要, .报告操作 { display:flex; align-items:center; gap:.5rem; font-size:.9rem; }
+.报告摘要 { flex-wrap:wrap; row-gap:.1rem; min-width:0; color:var(--muted); }
+.报告摘要 strong { color:var(--ink); max-width:min(14rem,100%); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.报告操作 { margin-left:auto; max-width:100%; }
+.报告操作 input { width:11.5em; min-width:0; text-overflow:ellipsis; color:var(--muted); }
+.报告操作 input::file-selector-button {
+	font:inherit; color:var(--accent); background:var(--surface); border:1px solid var(--control-line);
+	border-radius:.45rem; padding:.38rem .6rem; margin-right:.5rem; cursor:pointer;
+}
+.报告操作 button { white-space:nowrap; }
+@media (max-width:1120px) {
+	.结果栏 { column-gap:.65rem; }
+	.结果栏 .modes { gap:.15rem; }
+	.结果栏 .mode { padding-inline:.25rem; font-size:.85rem; }
+	.报告摘要, .报告操作 { font-size:.84rem; }
+	.报告操作 button { padding-inline:.45rem; }
+}
+@media (max-width:650px) { .报告操作 { margin-left:0; } }
 .characters-grid { --card-width: 21rem; }
 .components-grid { --card-width: 16rem; gap: .5rem; }
 .collision-groups { display: flex; flex-wrap: wrap; gap: .8rem; }

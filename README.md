@@ -55,4 +55,4 @@ bun run feihua:export
 - `web/index.tsx` 启动 React 和 React Router，统一引入 `web/index.css`。Vite 按 `web/<方案>/*.tsx` 自动生成路由，`web/components/<方案>-layout.tsx` 提供布局。增加方案目录后重启服务。
 - `web/components/` 集中存放布局、子组件和共享界面工具。`vite.config.mts` 通过 `configureServer` 挂载 `web/feihua/index.ts` 的 `/api/feihua/` 接口，复用 `feihua/` 的输入生成、评分与导出逻辑。`bun run build` 将前端构建到 `output/web/`，编辑需要本地服务。
 - `common/` 存放不可分单元、形托和归并登记。动态候选字根和扩展拆分的开关保存在 `feihua/extended-splits.yaml`。形托标注流程见[形托标注指引](common/SHAPE.md)。
-- 在[报告与后处理](http://localhost:4185/feihua/report)选择本地解或读取默认解，可交互查看指标、拆分和编码并下载产物。在[帕累托前沿](http://localhost:4185/feihua/report?view=frontier)可比较默认解及 `feihua/output/solutions/` 下的其他 JSON 解。
+- 在[求解结果](http://localhost:4185/feihua/report)选择本地解或读取默认解，可交互查看指标、拆分和编码。生成的文件保存在 `feihua/output/`。在[帕累托前沿](http://localhost:4185/feihua/report?view=frontier)可比较默认解及 `feihua/output/solutions/` 下的其他 JSON 解。
